@@ -6,7 +6,7 @@
     { "source": "npm:@notrico/pi-fold", "extensions": [] },
     "npm:pi-web-access",
     "npm:@gotgenes/pi-anthropic-auth",
-    "npm:pi-codex-compaction"
+    { "source": "npm:pi-codex-compaction", "extensions": [] }
   ],
   "hideThinkingBlock": true,
   "quietStartup": "header",
