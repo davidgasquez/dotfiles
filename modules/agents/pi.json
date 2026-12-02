@@ -1,6 +1,7 @@
 {
-  "defaultProvider": "radius",
-  "defaultModel": "gemini-4-neon",
+  "defaultProvider": "openai",
+  "defaultModel": "gpt-6.2-sol",
+  "defaultThinkingLevel": "high",
   "defaultTools": ["+codemode"],
   "packages": [
     { "source": "npm:@notrico/pi-fold", "extensions": [] },
