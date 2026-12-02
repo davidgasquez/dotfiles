@@ -62,6 +62,13 @@ let
     service = "t3code";
     executable = "${t3code.desktop}/bin/t3code-desktop";
   };
+  openT3Project = pkgs.writeShellApplication {
+    name = "open-t3-project";
+    text = ''
+      ${lib.getExe t3codeLauncher}
+      exec ${t3code}/bin/t3 app
+    '';
+  };
   t3codeNewThread = pkgs.writeShellApplication {
     name = "t3code-new-thread";
     runtimeInputs = [ pkgs.hyprland ];
@@ -105,6 +112,7 @@ in
     flakePackages.slacrawl
     t3code.desktop
     (lib.hiPrio t3codeLauncher)
+    openT3Project
     t3codeNewThread
     file-roller
     xfce4-settings

@@ -5,11 +5,6 @@
   ...
 }:
 
-let
-  openT3Project = pkgs.writeShellScript "open-t3-project" ''
-    t3code-desktop && exec t3 app
-  '';
-in
 {
   programs.zed-editor = {
     enable = true;
@@ -79,7 +74,7 @@ in
       }
       {
         label = "Open Project in T3 Code";
-        command = "${openT3Project}";
+        command = "open-t3-project";
         cwd = "$ZED_WORKTREE_ROOT";
         reveal = "never";
         hide = "on_success";
