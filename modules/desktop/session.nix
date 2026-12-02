@@ -10,7 +10,6 @@
 let
   inherit (config.gtk) font;
   recordingDirectory = "${config.xdg.userDirs.videos}/Recordings";
-  audioRecordingDirectory = "${config.xdg.userDirs.music}/Recordings";
   signalWaybar =
     signal:
     "-${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGRTMIN+${toString signal} waybar.service";
@@ -56,7 +55,6 @@ in
     wl-clipboard
     pavucontrol
     (toggleService "screen-record")
-    (toggleService "audio-record")
     (writeShellApplication {
       name = "open-project";
       runtimeInputs = [
@@ -191,58 +189,6 @@ in
       ];
       KillSignal = "SIGINT";
       KillMode = "mixed";
-      TimeoutStopSec = 15;
-      UMask = "0077";
-    };
-  };
-
-  systemd.user.services.audio-record = {
-    Unit = {
-      Description = "Record desktop audio and microphone";
-      PartOf = [ "graphical-session.target" ];
-      After = [ "graphical-session.target" ];
-      Requisite = [ "graphical-session.target" ];
-    };
-    Service = {
-      Type = "exec";
-      ExecStart = lib.getExe (
-        pkgs.writeShellApplication {
-          name = "audio-record-start";
-          runtimeInputs = with pkgs; [
-            coreutils
-            ffmpeg
-            pulseaudio
-          ];
-          text = ''
-            mkdir -p ${lib.escapeShellArg audioRecordingDirectory}
-            microphone=$(pactl get-default-source)
-            monitor=$(pactl get-default-sink).monitor
-            filename=${lib.escapeShellArg audioRecordingDirectory}/meeting-$(date +%Y-%m-%d_%H-%M-%S-%3N).mka
-            exec ffmpeg -nostdin -hide_banner -loglevel warning -n \
-              -thread_queue_size 1024 -nofind_stream_info -f pulse -i "$microphone" \
-              -thread_queue_size 1024 -nofind_stream_info -f pulse -i "$monitor" \
-              -map 0:a -map 1:a -c:a flac \
-              -metadata:s:a:0 title=Microphone -metadata:s:a:1 title=System \
-              -avoid_negative_ts make_zero "$filename"
-          '';
-        }
-      );
-      ExecStartPost = signalWaybar 9;
-      ExecStopPost = [
-        (signalWaybar 9)
-        (pkgs.writeShellScript "audio-record-notify" ''
-          if [ "$SERVICE_RESULT" = success ]; then
-            ${pkgs.libnotify}/bin/notify-send --app-name="Meeting recording" \
-              "Recording saved" ${lib.escapeShellArg audioRecordingDirectory}
-          else
-            ${pkgs.libnotify}/bin/notify-send --app-name="Meeting recording" --urgency=critical \
-              "Recording failed" "See journalctl --user -u audio-record.service for details."
-          fi
-        '')
-      ];
-      KillSignal = "SIGINT";
-      KillMode = "mixed";
-      SuccessExitStatus = 255;
       TimeoutStopSec = 15;
       UMask = "0077";
     };

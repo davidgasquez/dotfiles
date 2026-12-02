@@ -6,9 +6,10 @@
       url = "github:openclaw/nix-openclaw-tools";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    superwhisper = {
-      url = "github:superultrainc/superwhisper-linux-releases";
+    hex = {
+      url = "github:anomalyco/hex/v3.5.2";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
     };
     home-manager = {
       url = "github:nix-community/home-manager";

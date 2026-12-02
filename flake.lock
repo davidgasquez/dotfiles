@@ -90,6 +90,30 @@
         "type": "github"
       }
     },
+    "hex": {
+      "inputs": {
+        "home-manager": [
+          "home-manager"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795753633,
+        "narHash": "sha256-mh9XttVKshYskQnxn928tqqFxGoVnZgiu4YKmPUvw24=",
+        "owner": "anomalyco",
+        "repo": "hex",
+        "rev": "7ae9c033e251cd197f07d8503b7cc647912ef13a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anomalyco",
+        "ref": "v3.5.2",
+        "repo": "hex",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -245,33 +269,13 @@
       "inputs": {
         "catppuccin": "catppuccin",
         "disko": "disko",
+        "hex": "hex",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nix-openclaw-tools": "nix-openclaw-tools",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_2",
-        "pi": "pi",
-        "superwhisper": "superwhisper"
-      }
-    },
-    "superwhisper": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796064157,
-        "narHash": "sha256-IqmKr7My4Dr8QOVrdSjcAnFCOYtV9vOSCHCnDY+4Va0=",
-        "owner": "superultrainc",
-        "repo": "superwhisper-linux-releases",
-        "rev": "900cdef6fcb1a3b14e6a748f8cf0b9ab6c1d08c8",
-        "type": "github"
-      },
-      "original": {
-        "owner": "superultrainc",
-        "repo": "superwhisper-linux-releases",
-        "type": "github"
+        "pi": "pi"
       }
     },
     "systems": {
