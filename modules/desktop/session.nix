@@ -288,7 +288,7 @@ in
     package = null;
     portalPackage = null;
     systemd.enable = false;
-    xdph.settings.screencopy.allow_token_by_default = true;
+    xdph.settings.screencopy.allow_token_by_default = false;
     configType = "lua";
     extraConfig =
       lib.replaceStrings
