@@ -21,15 +21,11 @@ in
       "ini"
       "lua"
       "make"
-      "markdown-oxide"
       "nix"
       "sql"
       "toml"
     ];
-    extraPackages = [
-      pkgs.markdown-oxide
-      pkgs.nil
-    ];
+    extraPackages = [ pkgs.nil ];
     userSettings = builtins.fromJSON (builtins.readFile ./zed.json);
     userKeymaps = [
       {

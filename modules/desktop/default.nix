@@ -52,6 +52,7 @@ in
       "google-chrome"
       "chatgpt"
       "chatgpt-primary-runtime"
+      "obsidian"
       "spotify"
       "slack"
       "steam"
@@ -65,6 +66,7 @@ in
     ./appearance.nix
     ./waybar.nix
     ./applications.nix
+    ./obsidian.nix
     ./zed.nix
     ./codex-desktop.nix
     ./dictation
