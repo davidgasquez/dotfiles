@@ -62,18 +62,31 @@ in
         config.programs.zed-editor.package
         findutils
         coreutils
+        git
       ];
       text = ''
         [ -d "$HOME/projects" ] || exit 0
-        project=$(find -L "$HOME/projects" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' \
-          | sort \
-          | while IFS= read -r name; do
-              printf '%s\0icon\x1ffolder-development\n' "$name"
-            done \
-          | fuzzel --dmenu --only-match --no-run-if-empty \
-              --prompt='~/projects › ' --placeholder='Open') || exit 0
-        [ -n "$project" ] || exit 0
-        exec zeditor --new -- "$HOME/projects/$project"
+        mapfile -d "" -t projects < <(
+          find -L "$HOME/projects" -mindepth 1 -maxdepth 1 -type d -print0 | sort -z
+        )
+        fuzzel_status=0
+        selection=$(
+          for project in "''${projects[@]}"; do
+            name=''${project##*/}
+            icon=folder-development
+            if changes=$(git --no-optional-locks -C "$project" status --porcelain --untracked-files=normal 2>/dev/null) && [ -n "$changes" ]; then
+              icon=folder-yellow-development
+            fi
+            printf '%s\0icon\x1f%s\n' "''${name//$'\n'/ }" "$icon"
+          done | fuzzel --dmenu --index --only-match --no-run-if-empty \
+            '--override=key-bindings.custom-1=Control+Return Control+KP_Enter'
+        ) || fuzzel_status=$?
+        [[ $selection =~ ^[0-9]+$ ]] || exit 0
+        project="''${projects[selection]}"
+        case "$fuzzel_status" in
+          0) exec zeditor --new -- "$project" ;;
+          10) t3code-desktop && exec ${config.programs.t3code.package}/bin/t3 app "$project" ;;
+        esac
       '';
     })
     (writeShellApplication {
