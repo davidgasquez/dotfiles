@@ -111,6 +111,7 @@ in
   ];
 
   programs.t3code = {
+    userSettings.speechModelId = "handy-computer/parakeet-ultra-gguf";
     keybindings = [
       {
         key = "ctrl+tab";
