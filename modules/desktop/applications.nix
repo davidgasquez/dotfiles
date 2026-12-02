@@ -210,8 +210,10 @@ in
 
   xdg.mimeApps = {
     enable = true;
+    associations.added."text/csv" = "dev.zed.Zed.desktop";
     defaultApplications = {
       "inode/directory" = "thunar.desktop";
+      "text/csv" = "dev.zed.Zed.desktop";
       "text/html" = "google-chrome.desktop";
       "application/xhtml+xml" = "google-chrome.desktop";
       "video/mp4" = "mpv.desktop";
