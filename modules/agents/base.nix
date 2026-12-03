@@ -20,6 +20,7 @@ in
   imports = [
     ./claude.nix
     ./codex.nix
+    ./memex.nix
     ./pi.nix
     ./t3code.nix
   ];
