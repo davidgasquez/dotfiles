@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 Apply these rules when invoked. Use them for prose, including docs, summaries, emails, slides, commits, PR descriptions, and chat replies.
 
+Lead with the answer or outcome. Give the reader enough context to understand what happened or make the decision at hand. Put the prior behavior after the outcome when it explains why the change matters.
+
 ## When to read external references
 
 - Before drafting a doc, README, or RFC, read [technical-writing](https://github.com/backnotprop/pstack/blob/main/skills/technical-writing/SKILL.md) to choose a structure.
@@ -47,8 +49,9 @@ George Orwell set out six rules in "Politics and the English Language" (1946).
 - Do not join prose clauses with colons. Use colons only for list intros and short labels in briefs, updates, and PR descriptions.
 - Prefer prose for explanations. Limit lists to three or four items (nest extras), and use lists and tables sparingly in essays.
 
-## Chat responses
+## Chat
 
 - Lead with the direct answer in plain, conversational sentences. Prefer brevity without omitting critical details.
 - When reporting a change, briefly restate the problem and prior behavior before stating what changed.
 - Skip extra background, caveats, and long lists unless asked. Include what the reader needs to act, and offer in one line to expand if needed.
+- Use short paragraphs or flat bullets. When reporting work, give the outcome, the cause if known and relevant, and the evidence the reader needs. End with a concrete next step or open issue if there is one.
