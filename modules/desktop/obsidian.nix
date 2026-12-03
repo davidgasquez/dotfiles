@@ -51,6 +51,12 @@ let
           platform_specific_commands.default = "open-t3-project";
           shells.linux = "nixos-sh";
         }
+        {
+          id = "open-terminal";
+          alias = "Open External Terminal";
+          platform_specific_commands.default = "${lib.getExe config.programs.ghostty.package} +new-window --working-directory={{vault_path}}";
+          shells.linux = "nixos-sh";
+        }
       ];
       # The plugin's built-in shells use fixed paths such as /bin/zsh.
       custom_shells = [
@@ -185,6 +191,7 @@ in
           "editor:swap-line-down" = modShift "ArrowDown";
           "obsidian-git:push" = modShift "S";
           "obsidian-shellcommands:shell-command-open-t3-project" = modShift "A";
+          "obsidian-shellcommands:shell-command-open-terminal" = modShift "_";
         };
       communityPlugins = [
         extensions.obsidianPlugins.obsidian-hider
