@@ -139,11 +139,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796230872,
-        "narHash": "sha256-9a7gXi6n3D0sDrTLAxe7nPuGnORAJLEUD5RdYAnQaIs=",
+        "lastModified": 1796309565,
+        "narHash": "sha256-iWVYnOfaPAyAwOsmObU2mZxdvAm70yruQ+hnThl5syw=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440",
+        "rev": "782454e2b534532bf0dfbd23227cd9c98a7a7f28",
         "type": "github"
       },
       "original": {
@@ -160,11 +160,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796228076,
-        "narHash": "sha256-VmjLkxjpC5WDZUTiiKrlcMi6GQfKtS0uhcdm311QVrY=",
+        "lastModified": 1796329380,
+        "narHash": "sha256-1EucZyuO+EhI1OxoDvDJxL9dv7p+XvJdpcUV91kf5D8=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "d029fc76ac85d2ac50c66975edbc2bda5a76f36c",
+        "rev": "6a857f7c6d24407ac519eb96cbce9e198db4894b",
         "type": "github"
       },
       "original": {
@@ -203,11 +203,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795902415,
-        "narHash": "sha256-6cWF7w77ghVpT+irlLj0+3Japk/wRuqTrOgNQ8I5bNg=",
+        "lastModified": 1796271396,
+        "narHash": "sha256-//RXNJHMAWm01tJAcI6ZN6FK354ZnEu0pWTK0utCVH8=",
         "owner": "openclaw",
         "repo": "nix-openclaw-tools",
-        "rev": "3a01f255636686cc5fbb4a4943bcccb36261a08d",
+        "rev": "9a93b53b4b3c16ca7f915f8ccc6ab0915228220e",
         "type": "github"
       },
       "original": {
@@ -308,11 +308,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1796167302,
-        "narHash": "sha256-0d82s43ICPhVfvBOVnAalNPOoBIlRH/tCXR8CyybnDg=",
+        "lastModified": 1796272159,
+        "narHash": "sha256-V/y0dRW5EhsMeoTJMAG7FfWoR7H3rZKJDQWIDTpDv3A=",
         "owner": "karaolidis",
         "repo": "nix-obsidian-extensions",
-        "rev": "eed5c31a27db6f97acca540ef610275bd997e06b",
+        "rev": "50a38f621a4eee4c0af06b00b16a3192a22af453",
         "type": "github"
       },
       "original": {
@@ -329,11 +329,11 @@
         "nixpkgs-darwin-x64": "nixpkgs-darwin-x64"
       },
       "locked": {
-        "lastModified": 1795797299,
-        "narHash": "sha256-EevNAo5UMNFm9PqKnBpShkbzw+qUtSgdmd5K+bY/EGc=",
+        "lastModified": 1796299966,
+        "narHash": "sha256-2ED0qTKjbaIRfHq5Y8Rj72gGQHsTWwtDz3/cT5MwHc0=",
         "owner": "earendil-works",
         "repo": "pi",
-        "rev": "fb0fe823539f6d04850f6e34748c01f01f212e1f",
+        "rev": "867444aa64f64a5dd69efe74a620530fa5fd37ea",
         "type": "github"
       },
       "original": {
