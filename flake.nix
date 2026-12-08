@@ -11,7 +11,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     hex = {
-      url = "github:anomalyco/hex/v3.6.1";
+      url = "github:anomalyco/hex/v3.7.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

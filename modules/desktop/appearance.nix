@@ -45,7 +45,33 @@ in
 
   programs.t3code = {
     userSettings.defaultTheme = "catppuccin-frappe";
-    clientSettings.glassOpacity = 100;
+    clientSettings = {
+      glassOpacity = 100;
+      mathRenderingEnabled = true;
+      threadDetailsItems.context = true;
+      sidebarRowLayout = {
+        top = [
+          "projectIcon"
+          "projectName"
+          "spacer"
+          "time"
+        ];
+        middle = [
+          "title:wrap"
+          "spacer"
+        ];
+        bottom = [
+          "environment:wide"
+          "terminals"
+          "subagents"
+          "pullRequest"
+          "issues"
+          "agents"
+        ];
+        hidden = [ "branch:wide" ];
+        keep = [ ];
+      };
+    };
     themes.catppuccin-frappe = pkgs.fetchurl {
       url = "https://raw.githubusercontent.com/SunkenInTime/t3-themes/81470c594bb9f7c7337fb2de98fb361eb100e444/themes/catppuccin-frappe.json";
       hash = "sha256-KVoP7WKOrkRLxKVx/afTSoXQXY2BLpJRpAD89b3paLk=";

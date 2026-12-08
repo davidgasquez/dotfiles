@@ -66,7 +66,7 @@ let
     name = "open-t3-project";
     text = ''
       ${lib.getExe t3codeLauncher}
-      exec ${t3code}/bin/t3 app
+      exec ${t3code}/bin/t3 app "$@"
     '';
   };
   t3codeNewThread = pkgs.writeShellApplication {
@@ -119,7 +119,68 @@ in
   ];
 
   programs.t3code = {
-    userSettings.speechModelId = "handy-computer/parakeet-ultra-gguf";
+    userSettings = {
+      speechModelId = "handy-computer/parakeet-ultra-gguf";
+      defaultAutoPull = true;
+      branchNamePrefix = "";
+      removeAgentCreditsOnMerge = true;
+      idleCompaction = "beforeCacheExpires";
+      compactIdleThreads = true;
+      autoResumeLimitedThreads = true;
+      promptSuggestionsEnabled = true;
+      defaultModelSelection = {
+        instanceId = "codex";
+        model = "gpt-6.2-sol";
+        options = [
+          {
+            id = "reasoningEffort";
+            value = "high";
+          }
+          {
+            id = "serviceTier";
+            value = "ultrafast";
+          }
+          {
+            id = "cyberAccessProgram";
+            value = "standard";
+          }
+        ];
+      };
+      fallbackModelSelection = {
+        instanceId = "claudeAgent";
+        model = "claude-opus-5-5";
+        options = [
+          {
+            id = "effort";
+            value = "medium";
+          }
+          {
+            id = "fastMode";
+            value = true;
+          }
+        ];
+      };
+      textGenerationModelSelection = {
+        instanceId = "codex";
+        model = "gpt-6.2-sol";
+      };
+      providerInstances = {
+        pi = {
+          driver = "pi";
+          enabled = true;
+        };
+        cursor = {
+          driver = "cursor";
+          enabled = true;
+        };
+      };
+    };
+    clientSettings = {
+      notificationMode = "notifications-and-sound";
+      inAppNotificationsEnabled = true;
+      browserSearchEngine = "brave";
+      pullRequestLinksOpenInApp = false;
+    };
     keybindings = [
       {
         key = "ctrl+tab";

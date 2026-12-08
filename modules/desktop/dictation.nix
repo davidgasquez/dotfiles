@@ -8,16 +8,6 @@
 
 let
   hex = lib.getExe config.programs.hex.package;
-  parakeetUltra = pkgs.fetchurl {
-    url = "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/a1539be1b849ea7463b88343e5277b373d0c4ea9/parakeet-ultra-Q8_0.gguf";
-    hash = "sha256-AHpZdh6SWHefGJ3zlrUNErg7tbeeZt9LlVwjDS8qClk=";
-  };
-  modelSettings = pkgs.writeText "hex-model.json" (
-    builtins.toJSON {
-      "transcription.model" = "parakeet_ultra";
-      "transcription.language" = "auto";
-    }
-  );
 in
 {
   imports = [ inputs.hex.homeManagerModules.hex ];
@@ -25,26 +15,24 @@ in
   programs.hex = {
     enable = true;
     autostart = true;
-    shortcut = "option+space";
+    model = "cohere_transcribe_2";
+    language = "auto";
+    installModel = true;
     settings = {
       shortcut_mode = "toggle";
-      paste_last_hotkey = "control+option+v";
+      paste_with_shift = true;
+      transcription_device = "gpu";
+      recording_audio_behavior = "pause_media";
+      indicator_position = "bottom";
+      sound_effect_volume = 0.2;
+      sound_theme = "signature";
       "capture.enabled" = true;
-      "capture.hotkey" = "f9";
-      "labs.parakeet_ultra" = true;
+      "labs.keep_recordings" = true;
       "meetings.enabled" = true;
       "meetings.output_folder" = null;
       "meetings.summaries" = "off";
     };
   };
-
-  xdg.dataFile."hex/models/parakeet-ultra-Q8_0.gguf".source = parakeetUltra;
-
-  # Hex validates model selection before applying Labs settings in the same batch.
-  home.activation.hexModel = lib.hm.dag.entryAfter [ "hexSettings" ] ''
-    run ${lib.getExe' pkgs.coreutils "env"} HEX_APPLICATION_SUPPORT_DIR=${lib.escapeShellArg "${config.xdg.dataHome}/hex"} \
-      ${hex} settings apply ${modelSettings}
-  '';
 
   systemd.user.services.hex.Service.Environment = [
     "PATH=${

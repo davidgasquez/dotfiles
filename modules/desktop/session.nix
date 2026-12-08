@@ -85,7 +85,7 @@ in
         project="''${projects[selection]}"
         case "$fuzzel_status" in
           0) exec zeditor --new -- "$project" ;;
-          10) t3code-desktop && exec ${config.programs.t3code.package}/bin/t3 app "$project" ;;
+          10) exec open-t3-project "$project" ;;
         esac
       '';
     })

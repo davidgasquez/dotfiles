@@ -5,7 +5,7 @@ let
   notifyUpgradeFailure = pkgs.writeShellScript "notify-upgrade-failure" ''
     if [ "$(${pkgs.libnotify}/bin/notify-send -u critical -A 'default=Open in T3 Code' \
       "NixOS update failed" "$1")" = default ]; then
-      ${bin}/t3code-desktop && exec ${bin}/t3 app /etc/nixos
+      exec ${bin}/open-t3-project /etc/nixos
     fi
   '';
 in

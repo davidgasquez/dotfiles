@@ -69,7 +69,7 @@ in
     ./obsidian.nix
     ./zed.nix
     ./codex-desktop.nix
-    ./dictation
+    ./dictation.nix
   ];
 
   programs.chromium = {
