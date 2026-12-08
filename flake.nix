@@ -6,13 +6,9 @@
       url = "github:openclaw/nix-openclaw-tools";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    memex = {
-      url = "github:nicosuave/memex/v0.37.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    memex.url = "github:nicosuave/memex/v0.37.0";
     hex = {
       url = "github:anomalyco/hex/v3.7.0";
-      inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
     home-manager = {
