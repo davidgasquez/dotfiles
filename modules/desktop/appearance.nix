@@ -49,6 +49,8 @@ in
       glassOpacity = 100;
       mathRenderingEnabled = true;
       threadDetailsItems.context = true;
+      boringSidebarEnabled = true;
+      boringSidebarMultilineRows = false;
       sidebarRowLayout = {
         top = [
           "projectIcon"
