@@ -29,7 +29,7 @@ sudo -n nixos-rebuild build --flake . --no-link
 sudo -n nixos-rebuild switch --flake .
 ```
 
-A nightly GitHub workflow updates and checks `flake.lock`, then pushes it. Before each automatic upgrade, every host fast-forwards its `/etc/nixos` checkout from `origin/main` and rebuilds it without updating the lock file. Helix and Zephyr upgrade daily, catch up missed runs after sleep, and on failure start a T3 Code diagnosis thread. Running applications pick up updates when restarted, and kernel updates require a reboot; the desktops never reboot automatically. Tau upgrades at 02:00 and may reboot between 02:00 and 05:00.
+A nightly GitHub workflow updates and checks `flake.lock`, then pushes it. Before each automatic upgrade, every host fast-forwards its `/etc/nixos` checkout from `origin/main` and rebuilds it without updating the lock file. Helix and Zephyr upgrade daily, catch up missed runs after sleep, and on failure start a T3 Code diagnosis thread. Running applications pick up updates when restarted, and kernel updates require a reboot; the desktops never reboot automatically. Tau upgrades at 03:00 and may reboot between 02:00 and 05:00.
 
 ## 📜 License
 

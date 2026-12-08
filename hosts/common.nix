@@ -75,7 +75,10 @@
     dates = "weekly";
     options = "--delete-older-than 30d";
   };
-  nix.optimise.automatic = true;
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
+  };
 
   services.journald.settings.Journal = {
     SystemMaxUse = lib.mkDefault "500M";
@@ -103,6 +106,7 @@
 
   programs.git = {
     enable = true;
+    package = pkgs.gitMinimal;
     config.safe.directory = "/etc/nixos";
   };
 

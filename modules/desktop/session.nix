@@ -50,6 +50,7 @@ let
 in
 {
   home.packages = with pkgs; [
+    libnotify
     playerctl
     brightnessctl
     wl-clipboard
@@ -60,9 +61,9 @@ in
       runtimeInputs = [
         config.programs.fuzzel.package
         config.programs.zed-editor.package
+        config.programs.git.package
         findutils
         coreutils
-        git
       ];
       text = ''
         [ -d "$HOME/projects" ] || exit 0

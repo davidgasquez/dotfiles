@@ -1,6 +1,6 @@
 {
   system.autoUpgrade = {
-    dates = "02:00";
+    dates = "03:00";
     persistent = false;
     randomizedDelaySec = "15min";
     allowReboot = true;

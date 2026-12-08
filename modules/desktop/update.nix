@@ -11,7 +11,6 @@ let
 in
 {
   system.autoUpgrade.dates = "daily";
-  nix.optimise.dates = [ "weekly" ];
   systemd.services.nixos-upgrade = {
     serviceConfig.ExecCondition = "${pkgs.networkmanager}/bin/nm-online --quiet --timeout=120";
     onFailure = [ "nixos-upgrade-notify.service" ];
@@ -28,9 +27,9 @@ in
       export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
       log="journalctl -u nixos-upgrade.service --invocation=''${MONITOR_INVOCATION_ID:-0} --no-pager"
       if ${bin}/t3 thread start --title "NixOS upgrade failed on ${config.networking.hostName}" \
-        --provider claudeAgent --model claude-opus-5-5 --option effort=high /etc/nixos \
+        /etc/nixos \
         "The NixOS upgrade on ${config.networking.hostName} failed. Check $log and start with flake.nix, hosts/common.nix, and modules/desktop/update.nix. Diagnose the failure and plan a fix. Do not make changes." >/dev/null; then
-        body="Claude is diagnosing it in T3 Code."
+        body="T3 Code is diagnosing it."
       else
         body="Check $log"
       fi

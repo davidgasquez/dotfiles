@@ -4,10 +4,8 @@
   "defaultThinkingLevel": "high",
   "defaultTools": ["+codemode"],
   "packages": [
-    { "source": "npm:@notrico/pi-fold", "extensions": [] },
     "npm:pi-web-access",
-    "npm:@gotgenes/pi-anthropic-auth",
-    { "source": "npm:pi-codex-compaction", "extensions": [] }
+    "npm:@gotgenes/pi-anthropic-auth"
   ],
   "hideThinkingBlock": true,
   "quietStartup": "header",
