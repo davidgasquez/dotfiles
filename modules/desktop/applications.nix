@@ -14,7 +14,7 @@ let
         gappsWrapperArgs+=(--set NIXOS_OZONE_WL 1)
       '';
     });
-  chatgpt = withOzone pkgs.chatgpt;
+  chatgpt = withOzone (pkgs.chatgpt.override { codex = config.programs.codex.package; });
   spotify = withOzone pkgs.spotify;
   flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   grokBot = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
@@ -243,11 +243,6 @@ in
   };
   xdg.configFile."systemd/user/graphical-session.target.wants/app-com.mitchellh.ghostty.service".source =
     "${config.programs.ghostty.package}/share/systemd/user/app-com.mitchellh.ghostty.service";
-  xdg.configFile."systemd/user/app-com.mitchellh.ghostty.service.d/startup.conf".text = ''
-    [Service]
-    Type=notify
-    ExecReload=${pkgs.coreutils}/bin/kill -USR2 $MAINPID
-  '';
 
   systemd.user.services =
     lib.mapAttrs
@@ -297,7 +292,7 @@ in
   xdg.dataFile."icons/hicolor/32x32/apps/chatgpt.png".source =
     pkgs.runCommand "chatgpt-icon.png" { nativeBuildInputs = [ pkgs.imagemagick ]; }
       ''
-        magick ${pkgs.chatgpt}/share/pixmaps/chatgpt.png -resize 32x32 "$out"
+        magick ${chatgpt}/share/pixmaps/chatgpt.png -resize 32x32 "$out"
       '';
 
 }
