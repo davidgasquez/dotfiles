@@ -119,62 +119,7 @@ in
   ];
 
   programs.t3code = {
-    userSettings = {
-      speechModelId = "handy-computer/parakeet-ultra-gguf";
-      defaultAutoPull = true;
-      branchNamePrefix = "";
-      removeAgentCreditsOnMerge = true;
-      idleCompaction = "beforeCacheExpires";
-      compactIdleThreads = true;
-      autoResumeLimitedThreads = true;
-      promptSuggestionsEnabled = true;
-      defaultModelSelection = {
-        instanceId = "codex";
-        model = "gpt-6.2-sol";
-        options = [
-          {
-            id = "reasoningEffort";
-            value = "high";
-          }
-          {
-            id = "serviceTier";
-            value = "ultrafast";
-          }
-          {
-            id = "cyberAccessProgram";
-            value = "standard";
-          }
-        ];
-      };
-      fallbackModelSelection = {
-        instanceId = "claudeAgent";
-        model = "claude-opus-5-5";
-        options = [
-          {
-            id = "effort";
-            value = "medium";
-          }
-          {
-            id = "fastMode";
-            value = true;
-          }
-        ];
-      };
-      textGenerationModelSelection = {
-        instanceId = "codex";
-        model = "gpt-6.2-sol";
-      };
-      providerInstances = {
-        pi = {
-          driver = "pi";
-          enabled = true;
-        };
-        cursor = {
-          driver = "cursor";
-          enabled = true;
-        };
-      };
-    };
+    userSettings.speechModelId = "handy-computer/parakeet-ultra-gguf";
     clientSettings = {
       notificationMode = "notifications-and-sound";
       inAppNotificationsEnabled = true;
@@ -317,7 +262,6 @@ in
         Service = {
           Type = "exec";
           ExecStart = lib.optionalString (app ? url) "${waitForNetwork} ${app.url} " + app.exec;
-          Environment = app.env or [ ];
           Restart = "on-failure";
           RestartSec = 2;
         }
@@ -333,7 +277,7 @@ in
         t3code = {
           name = "T3 Code";
           exec = "${t3code.desktop}/bin/t3code-desktop";
-          env = [ "T3CODE_CLOUDFLARED_PATH=${lib.getExe pkgs.cloudflared}" ];
+          service.Environment = [ "T3CODE_DESKTOP_LAUNCHER_PATH=${lib.getExe t3codeLauncher}" ];
         };
         chrome-background = {
           name = "Google Chrome";
