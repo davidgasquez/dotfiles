@@ -11,5 +11,6 @@ Find useful skills through these entry points:
 - [Theo](https://github.com/t3dotgg/tstack/)
 - [Emil](https://github.com/emilkowalski/skills)
 - [Web design skill pack](https://davidgasquez.com/handbook/web-design.md)
+- [Ibelick](https://github.com/ibelick/skills)
 
 Follow relevant links and read and apply whatever helps the current task. Load supporting files only as needed, respecting the user's scope and local repository conventions. Use `nix run` or `nix shell` for missing tools.
