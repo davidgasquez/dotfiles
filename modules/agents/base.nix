@@ -40,8 +40,12 @@ in
     })
   ];
 
-  home.file = lib.concatMapAttrs (name: _: {
-    ".agents/skills/${name}".source = "${agentSkills}/${name}";
-    ".claude/skills/${name}".source = "${agentSkills}/${name}";
-  }) (builtins.readDir ./skills);
+  home.file =
+    lib.concatMapAttrs (name: _: {
+      ".agents/skills/${name}".source = "${agentSkills}/${name}";
+      ".claude/skills/${name}".source = "${agentSkills}/${name}";
+    }) (builtins.readDir ./skills)
+    // {
+      ".gemini/config/skills".source = agentSkills;
+    };
 }

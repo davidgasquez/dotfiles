@@ -1,6 +1,7 @@
 ---
 name: explain-idea
 description: Turn an idea interview into a static site with a narrated video and an interactive explainer.
+disable-model-invocation: true
 ---
 
 1. **Interview.** Group [grill-me](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md) questions to clarify audience, takeaway, and flow. Ask which style they want. Offer [Vox-style maps and paper collage](https://github.com/prakhar2603/collage-skill), [Peter Yang's Motion, Illustrated, or 3D](https://github.com/petergyang/video-explainer), [kinetic type](https://github.com/immamdouhaboammar/motion-graphics-skills), [3D object explainer](https://github.com/vargHQ/skills/blob/main/code-3d-explainer/SKILL.md), or their own.
