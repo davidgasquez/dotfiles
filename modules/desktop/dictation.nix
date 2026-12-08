@@ -8,6 +8,9 @@
 
 let
   hex = lib.getExe config.programs.hex.package;
+  pi = lib.getExe config.programs.pi-coding-agent.package;
+  vault = "${config.home.homeDirectory}/projects/personal";
+  rawExport = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9][0-9][0-9] *.md";
 in
 {
   imports = [ inputs.hex.homeManagerModules.hex ];
@@ -29,8 +32,39 @@ in
       "capture.enabled" = true;
       "labs.keep_recordings" = true;
       "meetings.enabled" = true;
-      "meetings.output_folder" = null;
+      "meetings.output_folder" = "${vault}/meetings";
       "meetings.summaries" = "off";
+    };
+  };
+
+  systemd.user.paths.file-hex-meeting = {
+    Unit = {
+      Description = "Watch for finished Hex meeting exports";
+      PartOf = [ "graphical-session.target" ];
+    };
+    Path = {
+      PathExistsGlob = "${vault}/meetings/${rawExport}";
+      TriggerLimitIntervalSec = "15min";
+      TriggerLimitBurst = 4;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  systemd.user.services.file-hex-meeting = {
+    Unit = {
+      Description = "Name a finished Hex meeting and add calendar details";
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "oneshot";
+      WorkingDirectory = vault;
+      ExecStart = ''${pi} -p --thinking low --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --no-approve --no-session "Rename the raw Hex export at ''${TRIGGER_PATH} to YYYY-MM-DD-short-description.md. Read only the header. Use read-only gog to match the calendar title and add the event link and verified attendance above the transcript when available. Fall back to the Hex title. Preserve the transcript byte for byte and never overwrite an existing file."'';
+      Environment = [
+        "PATH=${lib.makeBinPath [ pkgs.gogcli ]}:/run/current-system/sw/bin"
+        "GOG_KEYRING_SERVICE_NAME=${config.home.sessionVariables.GOG_KEYRING_SERVICE_NAME}"
+      ];
+      TimeoutStartSec = "3min";
+      UMask = "0077";
     };
   };
 
