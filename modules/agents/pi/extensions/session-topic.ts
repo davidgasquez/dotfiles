@@ -1,3 +1,4 @@
+import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { Api, Message, Model } from "@earendil-works/pi-ai";
 import type {
   ExtensionAPI,
@@ -47,6 +48,8 @@ async function deriveLabel(
   ctx: ExtensionContext,
   signal: AbortSignal,
 ): Promise<string> {
+  const lowestReasoning = clampThinkingLevel(model, "off");
+  const reasoning = lowestReasoning === "off" ? undefined : lowestReasoning;
   const response = await ctx.modelRegistry
     .streamSimple(
       model,
@@ -61,9 +64,10 @@ async function deriveLabel(
         ],
       },
       {
-        maxTokens: 2048,
+        maxTokens: 4096,
         cacheRetention: "none",
         signal,
+        ...(reasoning ? { reasoning } : {}),
       },
     )
     .result();
