@@ -68,14 +68,30 @@ in
     };
   };
 
-  systemd.user.services.hex.Service.Environment = [
-    "PATH=${
-      lib.makeBinPath [
-        pkgs.pipewire
-        pkgs.pulseaudio
-      ]
-    }:/run/current-system/sw/bin"
-  ];
+  systemd.user.services.hex = {
+    Unit = {
+      After = [
+        "xdg-desktop-portal.service"
+        "xdg-desktop-portal-hyprland.service"
+      ];
+      PartOf = [
+        "xdg-desktop-portal.service"
+        "xdg-desktop-portal-hyprland.service"
+      ];
+    };
+    Service.Environment = [
+      "PATH=${
+        lib.makeBinPath [
+          pkgs.pipewire
+          pkgs.pulseaudio
+        ]
+      }:/run/current-system/sw/bin"
+    ];
+    Install.WantedBy = [
+      "xdg-desktop-portal.service"
+      "xdg-desktop-portal-hyprland.service"
+    ];
+  };
 
   wayland.windowManager.hyprland.extraConfig = lib.mkAfter ''
     hl.bind("ALT + SPACE", hl.dsp.global("anomaly.hex:dictation"), { description = "Toggle dictation" })
