@@ -167,6 +167,10 @@ in
     ];
     "org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
   };
+  systemd.user.services.xdg-desktop-portal-hyprland = {
+    partOf = [ "xdg-desktop-portal.service" ];
+    enableDefaultPath = false;
+  };
 
   programs.hyprland = {
     enable = true;
