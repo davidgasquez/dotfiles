@@ -52,6 +52,5 @@ George Orwell set out six rules in "Politics and the English Language" (1946).
 ## Chat
 
 - Lead with the direct answer in plain, conversational sentences. Prefer brevity without omitting critical details.
-- When reporting a change, briefly restate the problem and prior behavior before stating what changed.
 - Skip extra background, caveats, and long lists unless asked. Include what the reader needs to act, and offer in one line to expand if needed.
 - Use short paragraphs or flat bullets. When reporting work, give the outcome, the cause if known and relevant, and the evidence the reader needs. End with a concrete next step or open issue if there is one.
