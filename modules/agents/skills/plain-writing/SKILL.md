@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Apply these rules when invoked. Use them for prose, including docs, summaries, emails, slides, commits, PR descriptions, and chat replies.
 
-Lead with the answer or outcome. Give the reader enough context to understand what happened or make the decision at hand. Put the prior behavior after the outcome when it explains why the change matters.
+Lead with the answer or outcome. [Give the reader enough context](https://brooker.co.za/blog/2023/09/21/audience.html) to understand what happened or make the decision at hand. Put the prior behavior after the outcome when it explains why the change matters.
 
 ## When to read external references
 
@@ -36,8 +36,8 @@ George Orwell set out six rules in "Politics and the English Language" (1946).
 
 ## Sentences and structure
 
-- Open paragraphs with a topic sentence, then support it with facts or examples using plain connectives. Walk through sequences in order, one step per sentence or numbered item (or semicolon-separated steps).
-- Write complete sentences with subjects, verbs, and articles, and spell out arrows and abbreviations. Keep prose to one or two related clauses joined by "and", "because", or "so", and split unrelated ideas. Use steps or bullets for more points, "e.g." for inline examples, and at most two consecutive example sentences.
+- Open paragraphs with a topic sentence, then support it with facts or examples using plain connectives. [Start follow-up sentences with something the reader already knows](https://files.blogs.baruch.cuny.edu/wp-content/blogs.dir/5199/files/2017/01/Williams-Cohesion-and-Coherence.pdf#page=5), then add the new detail. Walk through sequences in order, one step per sentence or numbered item (or semicolon-separated steps).
+- Write complete sentences with subjects, verbs, and articles. Keep prose to one or two related clauses joined by "and", "because", or "so", and split unrelated ideas. [Vary sentence length](https://www.timcasasola.com/blog/writing) when it helps the paragraph read naturally. Use steps or bullets for more points, "e.g." for inline examples, and at most two consecutive example sentences.
 - Keep one thought in an explanatory sentence, saving short lines for briefs, bullets, and steps. Name the actor, state what changed or how it works, use factual verbs for tools, and cut filler clauses.
 - Never use negative parallelism ("not just X, it is Y"), stacked rhetorical questions, or opening point counts (state the first point or use bullets).
 - Repeat nouns instead of vague pronouns ("it"), vague demonstratives ("this", "that", "these", "those"), or unclear cataphors. Avoid starting sentences with a demonstrative, and never start a paragraph with a sentence containing one.
