@@ -37,6 +37,102 @@ in
 
   programs.hex = {
     enable = true;
+    package =
+      let
+        inherit ((lib.importTOML "${inputs.hex}/Cargo.toml").package) version;
+
+        release =
+          {
+            x86_64-linux = {
+              arch = "x64";
+              hash = "sha256-MFRA4RoukoL4b8qfNiIHKwXPjuT3Gy9C3QeBEgpD8qg=";
+            };
+            aarch64-linux = {
+              arch = "arm64";
+              hash = "sha256-ud7BFcbwSfCwmL3rNn09Z7FjNeTop4O4l5NgqRhZNDw=";
+            };
+          }
+          .${pkgs.stdenv.hostPlatform.system};
+
+        runtimeLibraries = with pkgs; [
+          vulkan-loader
+          alsa-lib
+          wayland
+          libxkbcommon
+          fontconfig
+          libxcb
+          libx11
+          libxcursor
+          libxi
+          pipewire
+          libva
+        ];
+        runtimeTools = with pkgs; [
+          curl
+          wl-clipboard
+          wtype
+          ffmpeg-headless
+        ];
+        alsaPlugins = pkgs.symlinkJoin {
+          name = "hex-alsa-plugins";
+          paths = [
+            "${pkgs.pipewire}/lib/alsa-lib"
+            "${pkgs.alsa-plugins}/lib/alsa-lib"
+          ];
+        };
+      in
+      pkgs.stdenvNoCC.mkDerivation {
+        pname = "hex-bin";
+        inherit version;
+
+        src = pkgs.fetchurl {
+          url = "https://github.com/anomalyco/hex/releases/download/v${version}/hex-${version}-linux-${release.arch}.deb";
+          inherit (release) hash;
+        };
+
+        nativeBuildInputs = with pkgs; [
+          autoPatchelfHook
+          autoAddDriverRunpath
+          dpkg
+          makeWrapper
+        ];
+        buildInputs = runtimeLibraries ++ [
+          pkgs.openssl
+          pkgs.stdenv.cc.cc.lib
+        ];
+        dontUnpack = true;
+        dontConfigure = true;
+        dontBuild = true;
+        dontStrip = true;
+
+        installPhase = ''
+          runHook preInstall
+          dpkg-deb -x "$src" unpacked
+          mkdir -p "$out"
+          mv unpacked/usr/{bin,share} "$out/"
+          substituteInPlace "$out/share/applications/anomaly.hex.desktop" \
+            --replace-fail /usr/bin/hex "$out/bin/hex"
+          runHook postInstall
+        '';
+
+        postFixup = ''
+          wrapProgram "$out/bin/hex" \
+            --prefix PATH : ${lib.makeBinPath runtimeTools} \
+            --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibraries} \
+            --set ALSA_PLUGIN_DIR ${alsaPlugins}
+        '';
+
+        meta = {
+          description = "Local-first voice dictation";
+          homepage = "https://anoma.ly/hex/";
+          license = lib.licenses.mit;
+          mainProgram = "hex";
+          platforms = [
+            "x86_64-linux"
+            "aarch64-linux"
+          ];
+        };
+      };
     autostart = true;
     model = "cohere_transcribe_2";
     language = "auto";
