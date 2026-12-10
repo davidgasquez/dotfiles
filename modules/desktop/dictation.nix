@@ -10,7 +10,27 @@ let
   hex = lib.getExe config.programs.hex.package;
   pi = lib.getExe config.programs.pi-coding-agent.package;
   vault = "${config.home.homeDirectory}/projects/personal";
+  meetings = "${vault}/meetings";
   rawExport = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9][0-9][0-9] *.md";
+  fileMeetings = pkgs.writeShellScript "file-hex-meetings" ''
+    shopt -s nullglob
+    failed=0
+
+    for meeting in ${lib.escapeShellArg meetings}/${lib.replaceStrings [ " " ] [ "\\ " ] rawExport}; do
+      [[ -f "$meeting" && ! -L "$meeting" ]] || continue
+
+      ${lib.getExe' pkgs.coreutils "timeout"} --kill-after=10s 3m \
+        ${pi} -p --thinking low --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --no-approve --no-session \
+        "Rename the raw Hex export at $meeting to YYYY-MM-DD-short-description.md. Process only this file and read only its header. Use read-only gog to match the calendar title and add the event link and verified attendance above the transcript when available. Fall back to the Hex title. Preserve the transcript byte for byte and never overwrite an existing file." || failed=1
+
+      if [[ -e "$meeting" ]]; then
+        printf 'Hex export was not filed: %s\n' "$meeting" >&2
+        failed=1
+      fi
+    done
+
+    exit "$failed"
+  '';
 in
 {
   imports = [ inputs.hex.homeManagerModules.hex ];
@@ -32,7 +52,7 @@ in
       "capture.enabled" = true;
       "labs.keep_recordings" = true;
       "meetings.enabled" = true;
-      "meetings.output_folder" = "${vault}/meetings";
+      "meetings.output_folder" = meetings;
       "meetings.summaries" = "off";
     };
   };
@@ -43,7 +63,7 @@ in
       PartOf = [ "graphical-session.target" ];
     };
     Path = {
-      PathExistsGlob = "${vault}/meetings/${rawExport}";
+      PathExistsGlob = "${meetings}/${rawExport}";
       TriggerLimitIntervalSec = "15min";
       TriggerLimitBurst = 4;
     };
@@ -58,12 +78,11 @@ in
     Service = {
       Type = "oneshot";
       WorkingDirectory = vault;
-      ExecStart = ''${pi} -p --thinking low --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --no-approve --no-session "Rename the raw Hex export at ''${TRIGGER_PATH} to YYYY-MM-DD-short-description.md. Read only the header. Use read-only gog to match the calendar title and add the event link and verified attendance above the transcript when available. Fall back to the Hex title. Preserve the transcript byte for byte and never overwrite an existing file."'';
+      ExecStart = fileMeetings;
       Environment = [
         "PATH=${lib.makeBinPath [ pkgs.gogcli ]}:/run/current-system/sw/bin"
         "GOG_KEYRING_SERVICE_NAME=${config.home.sessionVariables.GOG_KEYRING_SERVICE_NAME}"
       ];
-      TimeoutStartSec = "3min";
       UMask = "0077";
     };
   };
