@@ -100,10 +100,6 @@ in
 
     hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight set 1+"), { locked = true, repeating = true })
     hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight set 1-"), { locked = true, repeating = true })
-
-    hl.on("hyprland.start", function()
-      hl.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight set " .. (on_ac() and "3" or "0"))
-    end)
   '';
 
   systemd.user.services.ac-power-sync = {

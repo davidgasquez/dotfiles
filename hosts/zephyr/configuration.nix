@@ -129,6 +129,22 @@ in
     ${pkgs.systemd}/bin/systemctl try-restart asusd.service
   '';
 
+  systemd.services.keyboard-backlight = {
+    description = "Turn on the keyboard backlight at boot";
+    wantedBy = [ "multi-user.target" ];
+    wants = lib.optional config.services.asusd.enable "asusd.service";
+    after = [
+      "asusd.service"
+      "systemd-backlight@leds:asus::kbd_backlight.service"
+    ];
+    before = [ "display-manager.service" ];
+    unitConfig.ConditionPathExists = "/sys/class/leds/asus::kbd_backlight/brightness";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight set 100%";
+    };
+  };
+
   services.upower = {
     enable = true;
     percentageCritical = 10;
