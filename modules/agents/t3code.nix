@@ -19,8 +19,6 @@ let
   cloudflaredPath = lib.getExe pkgs.cloudflared;
 in
 {
-  home.packages = [ agents.antigravity-cli ];
-
   programs.t3code = {
     enable = true;
     package =
