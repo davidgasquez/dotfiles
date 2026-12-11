@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./boot.nix
+    ./audio.nix
     ../../modules/desktop
     ../../modules/agents
     ../../modules/agents/llama-cpp.nix
@@ -42,14 +43,6 @@
     };
   };
 
-  services.pipewire.wireplumber.extraConfig."51-preferred-microphone" = {
-    "monitor.alsa.rules" = [
-      {
-        matches = [ { "node.name" = "~alsa_input.usb-BLUE_MICROPHONE_Blue_Snowball_.*"; } ];
-        actions.update-props."priority.session" = 2500;
-      }
-    ];
-  };
   systemd.network.links."10-helix-lan" = {
     matchConfig.Path = "pci-0000:24:00.0";
     linkConfig = {
