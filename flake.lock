@@ -265,11 +265,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1796841528,
-        "narHash": "sha256-OrfQom2EDwskEGnXBsjdTYnNJBboSt2DsFRvoqEfe0I=",
+        "lastModified": 1796934132,
+        "narHash": "sha256-DhNWFPyft/ttXsKL0T++xAiAKRW2ao85PJIILKI9i8o=",
         "owner": "karaolidis",
         "repo": "nix-obsidian-extensions",
-        "rev": "895b78591c3c55bd3f10ef0b738349cbcaf41d05",
+        "rev": "3b5e9febf88cb60c69a5a5686e3ea20b1e5b8cac",
         "type": "github"
       },
       "original": {
