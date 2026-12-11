@@ -2,13 +2,20 @@
   config,
   inputs,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
 
 let
-  agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-  t3code = agents.t3code;
+  system = pkgs.stdenv.hostPlatform.system;
+  agents = inputs.llm-agents.packages.${system};
+  # Numtide PR #13408 builds v0.1.15 with a pnpm version that accepts its lockfile.
+  t3code =
+    if osConfig.networking.hostName == "helix" && lib.versionOlder agents.t3code.version "0.1.15" then
+      inputs.t3code-hotfix.packages.${system}.t3code
+    else
+      agents.t3code;
   cloudflaredPath = lib.getExe pkgs.cloudflared;
 in
 {

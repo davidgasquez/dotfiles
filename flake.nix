@@ -2,6 +2,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     llm-agents.url = "github:numtide/llm-agents.nix";
+    t3code-hotfix.url = "github:SebastienWae/llm-agents.nix/feaf923c9e75071c9f37f220ba60dc9bc58e20b0";
     nix-openclaw-tools = {
       url = "github:openclaw/nix-openclaw-tools";
       inputs.nixpkgs.follows = "nixpkgs";
