@@ -62,6 +62,14 @@ let
     service = "t3code";
     executable = "${t3code.desktop}/bin/t3code-desktop";
   };
+  chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
+  todoistUrl = "https://app.todoist.com/app/today";
+  todoistLauncher = parkedAppLauncher {
+    name = "todoist-show";
+    workspace = "todoist";
+    service = "todoist";
+    executable = "${chrome} --app=${todoistUrl}";
+  };
   openT3Project = pkgs.writeShellApplication {
     name = "open-t3-project";
     text = ''
@@ -203,13 +211,13 @@ in
 
   xdg.desktopEntries.todoist = {
     name = "Todoist";
-    exec = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable --app=https://app.todoist.com/app/today";
+    exec = lib.getExe todoistLauncher;
     icon = "todoist";
     categories = [ "Office" ];
   };
   xdg.desktopEntries.whatsapp = {
     name = "WhatsApp";
-    exec = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable --app=https://web.whatsapp.com/";
+    exec = "${chrome} --app=https://web.whatsapp.com/";
     icon = "whatsapp";
     categories = [
       "Network"
@@ -251,7 +259,7 @@ in
           Description = "${app.name} background mode";
           X-SwitchMethod = "keep-old";
           PartOf = [ "graphical-session.target" ];
-          After = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ] ++ (app.after or [ ]);
           Requisite = [ "graphical-session.target" ];
         };
         Service = {
@@ -276,7 +284,13 @@ in
         };
         chrome-background = {
           name = "Google Chrome";
-          exec = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable --no-startup-window";
+          exec = "${chrome} --no-startup-window";
+        };
+        todoist = {
+          name = "Todoist";
+          url = "https://app.todoist.com";
+          exec = "${chrome} --app=${todoistUrl}";
+          after = [ "chrome-background.service" ];
         };
         spotify = {
           name = "Spotify";

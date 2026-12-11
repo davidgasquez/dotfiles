@@ -93,6 +93,9 @@ local function parked_workspace(window)
   if window.initial_class == "grok-bot" and window.initial_title == "Grok Bot" then
     return "grok"
   end
+  if (window.initial_class or ""):find("^chrome%-app%.todoist%.com__") then
+    return "todoist"
+  end
 end
 
 function show_parked_app(workspace)
@@ -114,7 +117,7 @@ hl.bind(mainMod .. " + SHIFT + Q", function()
   else
     hl.dispatch(hl.dsp.window.close())
   end
-end, { description = "Close window or hide T3 Code or Grok Bot" })
+end, { description = "Close window or hide a parked app" })
 
 hl.bind(mainMod .. " + M", hl.dsp.submap(powerSubmap))
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.submap(powerSubmap))
@@ -240,6 +243,13 @@ hl.window_rule({
   name = "t3code-park",
   match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(]Beta[)])?$" },
   workspace = "special:t3code silent",
+  no_initial_focus = true,
+})
+
+hl.window_rule({
+  name = "todoist-park",
+  match = { initial_class = "^chrome-app[.]todoist[.]com__.*$" },
+  workspace = "special:todoist silent",
   no_initial_focus = true,
 })
 
