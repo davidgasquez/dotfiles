@@ -45,11 +45,11 @@ in
           {
             x86_64-linux = {
               arch = "x64";
-              hash = "sha256-MFRA4RoukoL4b8qfNiIHKwXPjuT3Gy9C3QeBEgpD8qg=";
+              hash = "sha256-4z8KG2VgJSpSYLt/NFaDdwN4NsKhNnm+YmlmzkzK42Y=";
             };
             aarch64-linux = {
               arch = "arm64";
-              hash = "sha256-ud7BFcbwSfCwmL3rNn09Z7FjNeTop4O4l5NgqRhZNDw=";
+              hash = "sha256-e11MECABMV58cIuzf3V62KitrmSAKX2Um+13gjxJjCI=";
             };
           }
           .${pkgs.stdenv.hostPlatform.system};

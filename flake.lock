@@ -98,16 +98,16 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796673309,
-        "narHash": "sha256-C1Fw0IzGa1R461ib0y6kDDyHyZC0TXWeonJ+DKSWMB8=",
+        "lastModified": 1796956193,
+        "narHash": "sha256-Je5OBRafjyVQspQtQP07CatAWJEPwJsgupR/o8SeZ/E=",
         "owner": "anomalyco",
         "repo": "hex",
-        "rev": "741c789db9829fbb236165d62dd15eb4e268049c",
+        "rev": "48df8ee66f84a9aff86f8dfecb386b3daf4fd06c",
         "type": "github"
       },
       "original": {
         "owner": "anomalyco",
-        "ref": "v3.7.0",
+        "ref": "v3.8.1",
         "repo": "hex",
         "type": "github"
       }
