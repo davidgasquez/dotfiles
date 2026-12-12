@@ -19,56 +19,85 @@ let
   flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   grokBot = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
   t3code = config.programs.t3code.package;
+  chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
+
+  # Give Wi-Fi a chance to connect at login, then let the apps handle offline mode.
+  waitForNetwork = "-${pkgs.networkmanager}/bin/nm-online --quiet --timeout=10";
+  backgroundApps = {
+    grok-bot = {
+      name = "Grok Bot";
+      exec = lib.getExe grokBot;
+    };
+    t3code = {
+      name = "T3 Code";
+      exec = "${t3code.desktop}/bin/t3code-desktop";
+      service.Environment = [ "T3CODE_DESKTOP_LAUNCHER_PATH=${lib.getExe t3codeLauncher}" ];
+    };
+    chrome-background = {
+      name = "Google Chrome";
+      exec = "${chrome} --no-startup-window";
+    };
+    todoist = {
+      name = "Todoist";
+      exec = "${chrome} --app=https://app.todoist.com/app/today";
+      after = [ "chrome-background.service" ];
+      service.ExecStartPre = waitForNetwork;
+    };
+    spotify = {
+      name = "Spotify";
+      exec = "${spotify}/bin/spotify";
+      service.ExecStartPre = waitForNetwork;
+    };
+    slack = {
+      name = "Slack";
+      exec = "${pkgs.slack}/bin/slack --startup";
+      service.ExecStartPre = waitForNetwork;
+    };
+  };
+
   parkedAppLauncher =
     {
       name,
       workspace,
-      service,
-      executable,
+      service ? workspace,
     }:
-    pkgs.writeShellApplication {
-      inherit name;
-      runtimeInputs = with pkgs; [
-        coreutils
-        hyprland
-        systemd
-      ];
-      text = ''
-        for ((attempt = 0; attempt < 300; attempt++)); do
-          if hyprctl eval 'show_parked_app("${workspace}")' >/dev/null 2>&1; then
-            if (( $# > 0 )); then
-              exec ${executable} "$@"
-            fi
-            exit 0
+    pkgs.writeScriptBin name ''
+      #!${pkgs.zsh}/bin/zsh -ef
+      show() {
+        ${pkgs.hyprland}/bin/hyprctl -q eval 'show_parked_app("${workspace}")'
+      }
+
+      # Subscribe before checking so a window opening during login can't be missed.
+      zmodload zsh/net/socket
+      zsocket "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+      events=$REPLY
+      if ! show; then
+        ${pkgs.systemd}/bin/systemctl --user start ${service}.service
+        while true; do
+          if (( SECONDS >= 30 )) || ! IFS= read -r -u "$events" -t $((30 - SECONDS)) event; then
+            echo 'Window did not appear; check journalctl --user -u ${service}.service.' >&2
+            exit 1
           fi
-          if (( attempt == 0 )); then
-            systemctl --user start ${service}.service
-          fi
-          sleep 0.1
+          [[ $event == 'openwindow>>'* ]] && show && break
         done
-        echo 'Window did not appear; check journalctl --user -u ${service}.service.' >&2
-        exit 1
-      '';
-    };
+      fi
+      exec {events}>&-
+      if (( $# )); then
+        exec ${backgroundApps.${service}.exec} "$@"
+      fi
+    '';
   grokBotLauncher = parkedAppLauncher {
     name = "grok-bot-show";
     workspace = "grok";
     service = "grok-bot";
-    executable = lib.getExe grokBot;
   };
   t3codeLauncher = parkedAppLauncher {
     name = "t3code-desktop";
     workspace = "t3code";
-    service = "t3code";
-    executable = "${t3code.desktop}/bin/t3code-desktop";
   };
-  chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
-  todoistUrl = "https://app.todoist.com/app/today";
   todoistLauncher = parkedAppLauncher {
     name = "todoist-show";
     workspace = "todoist";
-    service = "todoist";
-    executable = "${chrome} --app=${todoistUrl}";
   };
   openT3Project = pkgs.writeShellApplication {
     name = "open-t3-project";
@@ -88,17 +117,9 @@ let
   chromeWarm = pkgs.writeText "chrome-warm.json" (
     builtins.toJSON {
       external_crx = ./chrome-warm/extension.crx;
-      external_version = (builtins.fromJSON (builtins.readFile ./chrome-warm/manifest.json)).version;
+      external_version = (lib.importJSON ./chrome-warm/manifest.json).version;
     }
   );
-  waitForNetwork = pkgs.writeShellScript "wait-for-network" ''
-    until ${pkgs.curl}/bin/curl --silent --head --output /dev/null \
-      --connect-timeout 3 --max-time 5 "$1"; do
-      ${pkgs.coreutils}/bin/sleep 2
-    done
-    shift
-    exec "$@"
-  '';
 in
 {
   home.sessionVariables = {
@@ -252,57 +273,27 @@ in
   xdg.configFile."systemd/user/graphical-session.target.wants/app-com.mitchellh.ghostty.service".source =
     "${config.programs.ghostty.package}/share/systemd/user/app-com.mitchellh.ghostty.service";
 
-  systemd.user.services =
-    lib.mapAttrs
-      (_: app: {
-        Unit = {
-          Description = "${app.name} background mode";
-          X-SwitchMethod = "keep-old";
-          PartOf = [ "graphical-session.target" ];
-          After = [ "graphical-session.target" ] ++ (app.after or [ ]);
-          Requisite = [ "graphical-session.target" ];
-        };
-        Service = {
-          Type = "exec";
-          ExecStart = lib.optionalString (app ? url) "${waitForNetwork} ${app.url} " + app.exec;
-          Restart = "on-failure";
-          RestartSec = 2;
-        }
-        // (app.service or { });
-        Install.WantedBy = [ "graphical-session.target" ];
-      })
-      {
-        grok-bot = {
-          name = "Grok Bot";
-          exec = lib.getExe grokBot;
-          service.Restart = "always";
-        };
-        t3code = {
-          name = "T3 Code";
-          exec = "${t3code.desktop}/bin/t3code-desktop";
-          service.Environment = [ "T3CODE_DESKTOP_LAUNCHER_PATH=${lib.getExe t3codeLauncher}" ];
-        };
-        chrome-background = {
-          name = "Google Chrome";
-          exec = "${chrome} --no-startup-window";
-        };
-        todoist = {
-          name = "Todoist";
-          url = "https://app.todoist.com";
-          exec = "${chrome} --app=${todoistUrl}";
-          after = [ "chrome-background.service" ];
-        };
-        spotify = {
-          name = "Spotify";
-          url = "https://open.spotify.com";
-          exec = "${spotify}/bin/spotify";
-        };
-        slack = {
-          name = "Slack";
-          url = "https://slack.com";
-          exec = "${pkgs.slack}/bin/slack --startup";
-        };
-      };
+  # Start apps once at login. Home Manager starts inactive WantedBy units on
+  # every switch, including Todoist after it hands its window off to Chrome.
+  xdg.configFile."systemd/user/graphical-session.target.d/background-apps.conf".text = ''
+    [Unit]
+    Wants=${lib.concatMapStringsSep " " (name: "${name}.service") (builtins.attrNames backgroundApps)}
+  '';
+  systemd.user.services = lib.mapAttrs (_: app: {
+    Unit = {
+      Description = "${app.name} background mode";
+      X-SwitchMethod = "keep-old";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ] ++ (app.after or [ ]);
+      Requisite = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "exec";
+      ExecStart = app.exec;
+    }
+    // (app.service or { });
+  }) backgroundApps;
+
   xdg.dataFile."icons/hicolor/32x32/apps/chatgpt.png".source =
     pkgs.runCommand "chatgpt-icon.png" { nativeBuildInputs = [ pkgs.imagemagick ]; }
       ''

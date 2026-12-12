@@ -77,46 +77,62 @@ local mainMod = "SUPER"
 local powerSubmap = "power · L bloquear · S suspender · Q salir · R reiniciar · P apagar"
 local resizeSubmap = "Redimensionar · ← ↓ ↑ → · Esc salir"
 
-hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("t3code-desktop"), { description = "Open T3 Code" })
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("t3code-new-thread"), { description = "New T3 Code thread without a project" })
-
 hl.bind(
   mainMod .. " + RETURN",
   hl.dsp.exec_cmd([[@gapplication@ action com.mitchellh.ghostty new-window-command @ghosttyNewWindowArgs@]])
 )
-local function parked_workspace(window)
-  if not window then return end
-  if window.initial_class == "com.t3tools.T3Code"
-    and (window.initial_title == "T3 Code" or window.initial_title == "T3 Code (Beta)") then
-    return "t3code"
-  end
-  if window.initial_class == "grok-bot" and window.initial_title == "Grok Bot" then
-    return "grok"
-  end
-  if (window.initial_class or ""):find("^chrome%-app%.todoist%.com__") then
-    return "todoist"
+
+-- Hyprland appends * to tags assigned by window rules.
+function show_parked_app(workspace, launch)
+  local window = hl.get_windows({ tag = "park-" .. workspace .. "*", mapped = true })[1]
+  if window then
+    hl.dispatch(hl.dsp.window.move({ window = window, workspace = hl.get_active_workspace(), follow = false }))
+    hl.dispatch(hl.dsp.focus({ window = window }))
+  elseif launch then
+    hl.dispatch(hl.dsp.exec_cmd(launch))
+  else
+    error("No window for " .. workspace)
   end
 end
 
-function show_parked_app(workspace)
-  for _, window in ipairs(hl.get_windows()) do
-    if parked_workspace(window) == workspace then
-      hl.dispatch(hl.dsp.window.move({ window = window, workspace = hl.get_active_workspace(), follow = false }))
-      hl.dispatch(hl.dsp.focus({ window = window }))
-      return
-    end
-  end
-  error("No window for " .. workspace)
+local function parked_app(workspace, app)
+  hl.window_rule({
+    name = workspace .. "-park",
+    match = app.match,
+    tag = "+park-" .. workspace,
+    workspace = "special:" .. workspace .. " silent",
+    no_initial_focus = true,
+  })
+  hl.bind(mainMod .. " + SHIFT + " .. app.key, function()
+    show_parked_app(workspace, app.launch)
+  end, { description = "Open " .. app.name })
 end
+
+parked_app("t3code", {
+  name = "T3 Code", key = "A", launch = "t3code-desktop",
+  match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(]Beta[)])?$" },
+})
+parked_app("grok", {
+  name = "Grok Bot", key = "G", launch = "uwsm-app -- grok-bot.desktop",
+  match = { initial_class = "^grok-bot$", initial_title = "^Grok Bot$" },
+})
+parked_app("todoist", {
+  name = "Todoist", key = "T", launch = "uwsm-app -- todoist.desktop",
+  match = { initial_class = "^chrome-app[.]todoist[.]com__.*$" },
+})
+hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("t3code-new-thread"), { description = "New T3 Code thread without a project" })
 
 hl.bind(mainMod .. " + SHIFT + Q", function()
   local window = hl.get_active_window()
-  local workspace = parked_workspace(window)
-  if workspace then
-    hl.dispatch(hl.dsp.window.move({ window = window, workspace = "special:" .. workspace, follow = false }))
-  else
-    hl.dispatch(hl.dsp.window.close())
+  if not window then return end
+  for _, tag in ipairs(window.tags) do
+    local workspace = tag:match("^park%-(.+)%*$")
+    if workspace then
+      hl.dispatch(hl.dsp.window.move({ window = window, workspace = "special:" .. workspace, follow = false }))
+      return
+    end
   end
+  hl.dispatch(hl.dsp.window.close())
 end, { description = "Close window or hide a parked app" })
 
 hl.bind(mainMod .. " + M", hl.dsp.submap(powerSubmap))
@@ -139,9 +155,7 @@ hl.bind(mainMod .. " + SHIFT + BACKSPACE", hl.dsp.exec_cmd("uwsm-app -- open-pro
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd([[uwsm-app -- md.obsidian.Obsidian.desktop 'obsidian://open?vault=personal']]), { description = "Open personal vault" })
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd([[uwsm-app -- zeditor --new -- "$HOME/projects/nixos"]]), { description = "Open NixOS project" })
 hl.bind(mainMod .. " + SHIFT + H", hl.dsp.exec_cmd([[uwsm-app -- md.obsidian.Obsidian.desktop 'obsidian://open?vault=handbook']]), { description = "Open handbook vault" })
-hl.bind(mainMod .. " + SHIFT + G", hl.dsp.exec_cmd("uwsm-app -- grok-bot.desktop"), { description = "Open Grok Bot" })
 hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("uwsm-app -- google-chrome-stable --new-window"), { description = "Open browser" })
-hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("uwsm-app -- todoist.desktop"), { description = "Open Todoist" })
 hl.bind(mainMod .. " + SHIFT + W", function()
   local window = hl.get_window("class:^chrome-web[.]whatsapp[.]com__-.*$")
   if window then
@@ -230,27 +244,6 @@ hl.window_rule({
   match = { class = "^$", title = "^Picture in picture$" },
   tile = true,
   no_max_size = true,
-})
-
-hl.window_rule({
-  name = "grok-park",
-  match = { initial_class = "^grok-bot$", initial_title = "^Grok Bot$" },
-  workspace = "special:grok silent",
-  no_initial_focus = true,
-})
-
-hl.window_rule({
-  name = "t3code-park",
-  match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(]Beta[)])?$" },
-  workspace = "special:t3code silent",
-  no_initial_focus = true,
-})
-
-hl.window_rule({
-  name = "todoist-park",
-  match = { initial_class = "^chrome-app[.]todoist[.]com__.*$" },
-  workspace = "special:todoist silent",
-  no_initial_focus = true,
 })
 
 hl.window_rule({
