@@ -11,6 +11,7 @@
     "1.0.0.1"
   ];
   networking.resolvconf.extraConfig = "allow_keys=static";
+  documentation.enable = false;
   fonts.fontconfig.enable = false;
   system.stateVersion = "26.11";
   home-manager.users.david.imports = [ ./home.nix ];

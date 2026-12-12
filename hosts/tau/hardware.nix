@@ -5,7 +5,7 @@
 
   nixpkgs.hostPlatform = "aarch64-linux";
 
-  boot.loader.generic-extlinux-compatible.configurationLimit = 30;
+  boot.loader.generic-extlinux-compatible.configurationLimit = 10;
   boot.initrd.systemd.tpm2.enable = false;
   boot.kernelParams = [ "8250.nr_uarts=1" ];
   boot.kernel.sysctl = {
@@ -24,5 +24,14 @@
     device = "/dev/disk/by-label/NIXOS_SD";
     fsType = "ext4";
     options = [ "noatime" ];
+  };
+
+  fileSystems."/var/tmp/nix-build" = {
+    device = "none";
+    fsType = "tmpfs";
+    options = [
+      "mode=0755"
+      "size=6G"
+    ];
   };
 }

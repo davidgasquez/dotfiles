@@ -7,20 +7,28 @@
   ...
 }:
 
+let
+  pi = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+  piPackage = pkgs.symlinkJoin {
+    inherit (pi) name meta;
+    paths = [ pi ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram "$out/bin/pi" \
+        --suffix PATH : "${lib.makeBinPath [ pkgs.nodejs_24 ]}"
+    '';
+  };
+in
 {
   programs.pi-coding-agent = {
     enable = true;
-    package = inputs.pi.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      nodejs_22 = pkgs.nodejs_24;
-    };
+    package = piPackage;
     mutableSettings = true;
     settings = lib.importJSON ./pi.json;
     keybindings = {
       "app.message.followUp" = "ctrl+enter";
     };
   };
-
-  home.sessionVariables.PI_SKIP_VERSION_CHECK = "1";
 
   home.file.".pi/agent/extensions" = {
     source = ./pi/extensions;

@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  osConfig,
+  pkgs,
+  ...
+}:
 
 {
   imports = [ ./projects-pull.nix ];
@@ -8,7 +13,7 @@
     eza
     gnumake
     jq
-    ffmpeg
+    (if osConfig.programs.hyprland.enable then ffmpeg else ffmpeg-headless)
     yt-dlp
     ripgrep
   ];
