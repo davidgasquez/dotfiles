@@ -26,7 +26,7 @@
     options = [ "noatime" ];
   };
 
-  fileSystems."/var/tmp/nix-build" = {
+  fileSystems."/var/lib/nix-build" = {
     device = "none";
     fsType = "tmpfs";
     options = [
