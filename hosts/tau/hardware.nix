@@ -1,4 +1,4 @@
-{ inputs, pkgs, ... }:
+{ inputs, ... }:
 
 {
   imports = [ inputs.nixos-hardware.nixosModules.raspberry-pi-5 ];
@@ -7,7 +7,6 @@
 
   boot.loader.generic-extlinux-compatible.configurationLimit = 30;
   boot.initrd.systemd.tpm2.enable = false;
-  boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernelParams = [ "8250.nr_uarts=1" ];
   boot.kernel.sysctl = {
     "vm.dirty_background_bytes" = 16777216;

@@ -11,6 +11,7 @@
   i18n.defaultLocale = "en_US.UTF-8";
 
   zramSwap.enable = true;
+  boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernel.sysctl = {
     "vm.page-cluster" = 0;
     "vm.swappiness" = 180;
