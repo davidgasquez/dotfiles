@@ -14,7 +14,7 @@ let
         gappsWrapperArgs+=(--set NIXOS_OZONE_WL 1)
       '';
     });
-  chatgpt = withOzone (pkgs.chatgpt.override { codex = config.programs.codex.package; });
+  chatgpt = withOzone pkgs.chatgpt;
   spotify = withOzone pkgs.spotify;
   flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   grokBot = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
