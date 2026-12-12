@@ -8,6 +8,8 @@
 {
   programs.zed-editor = {
     enable = true;
+    mutableUserKeymaps = false;
+    mutableUserTasks = false;
     extensions = [
       "csv"
       "env"
@@ -21,7 +23,7 @@
       "toml"
     ];
     extraPackages = [ pkgs.nil ];
-    userSettings = builtins.fromJSON (builtins.readFile ./zed.json);
+    userSettings = lib.importJSON ./zed.json;
     userKeymaps = [
       {
         context = "Editor && mode == full";
