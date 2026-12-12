@@ -131,23 +131,23 @@ in
       #workspaces button.active { background: @surface0; color: @accent; }
       #workspaces button.urgent { background: @red; color: @base; }
       .modules-right { margin: 4px 10px 4px 0; }
-      #mpris, #battery, #backlight, #custom-screen-record, #wireplumber, #tray-expander, #clock {
+      #mpris, #custom-screen-record, #wireplumber, #tray-expander, #clock {
         background: @surface0;
         border-radius: 4px;
         color: @subtext0;
       }
-      #battery, #backlight, #custom-screen-record, #wireplumber, #tray-expander { margin-right: 4px; }
-      #battery, #backlight, #custom-screen-record, #wireplumber, #custom-expand-icon, #tray { padding: 0 8px; }
+      #custom-screen-record, #wireplumber, #tray-expander { margin-right: 4px; }
+      #custom-screen-record, #wireplumber, #custom-expand-icon, #tray { padding: 0 8px; }
       #custom-screen-record { color: @red; }
       #mpris { margin: 4px 12px; padding: 0 10px; }
       #mpris.paused { color: @overlay1; }
       #clock { padding: 0 10px; color: @text; }
-      #mpris:hover, #battery:hover, #backlight:hover, #wireplumber:hover, #tray-expander:hover, #clock:hover { color: @accent; }
+      #mpris:hover, #wireplumber:hover, #tray-expander:hover, #clock:hover { color: @accent; }
       #custom-expand-icon {
         font-size: 10px;
         min-width: 10px;
       }
-      #submap { background: @mauve; color: @base; padding: 0 12px; }
+      #submap { background: @accent; color: @base; padding: 0 12px; }
       #wireplumber.muted { color: @subtext0; }
     '';
   };

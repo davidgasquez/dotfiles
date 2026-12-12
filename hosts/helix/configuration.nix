@@ -3,12 +3,26 @@
 {
   imports = [
     ./hardware-configuration.nix
-    ./boot.nix
     ./audio.nix
     ../../modules/desktop
     ../../modules/agents
     ../../modules/agents/llama-cpp.nix
   ];
+
+  hardware.amdgpu.initrd.enable = true;
+  boot.initrd.luks.devices."helix-root" = {
+    allowDiscards = true;
+    bypassWorkqueues = true;
+    crypttabExtraOpts = [ "tpm2-device=auto" ];
+  };
+  boot.loader.limine = {
+    style.interface.resolution = "3440x1440";
+    extraEntries = ''
+      /Windows
+        protocol: efi
+        path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+    '';
+  };
 
   fileSystems."/".options = [ "noatime" ];
 

@@ -28,7 +28,6 @@ in
     enable = true;
     autoEnable = false;
     flavor = "frappe";
-    accent = "mauve";
     sources.cursors = pkgs.catppuccin-cursors;
     gtk.icon.enable = true;
     cursors = {
@@ -43,48 +42,10 @@ in
     waybar.enable = true;
   };
 
-  programs.t3code = {
-    userSettings.defaultTheme = "catppuccin-frappe";
-    clientSettings = {
-      glassOpacity = 100;
-      mathRenderingEnabled = true;
-      threadDetailsItems.context = true;
-      boringSidebarEnabled = true;
-      boringSidebarMultilineRows = false;
-      sidebarRowLayout = {
-        top = [
-          "projectIcon"
-          "projectName"
-          "spacer"
-          "time"
-        ];
-        middle = [
-          "title:wrap"
-          "spacer"
-        ];
-        bottom = [
-          "environment:wide"
-          "terminals"
-          "subagents"
-          "pullRequest"
-          "issues"
-          "agents"
-        ];
-        hidden = [ "branch:wide" ];
-        keep = [ ];
-      };
-    };
-    themes.catppuccin-frappe = pkgs.fetchurl {
-      url = "https://raw.githubusercontent.com/SunkenInTime/t3-themes/81470c594bb9f7c7337fb2de98fb361eb100e444/themes/catppuccin-frappe.json";
-      hash = "sha256-KVoP7WKOrkRLxKVx/afTSoXQXY2BLpJRpAD89b3paLk=";
-    };
-  };
-
   home.pointerCursor = {
     enable = true;
     size = 24;
     gtk.enable = true;
-    x11.enable = true;
     hyprcursor.enable = true;
   };
   gtk = {
@@ -127,7 +88,6 @@ in
   services.mako = {
     enable = true;
     settings = {
-      anchor = "top-right";
       font = "${font.name} ${toString font.size}";
       format = "<b>%s</b>\\n<span foreground='${palette.subtext0.hex}'>%b</span>";
       width = 380;

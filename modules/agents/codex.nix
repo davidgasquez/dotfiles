@@ -1,9 +1,9 @@
-{ inputs, pkgs, ... }:
+{ llmAgents, ... }:
 
 {
   programs.codex = {
     enable = true;
-    package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.codex;
+    package = llmAgents.codex;
     mutableSettings = true;
     settings = {
       model = "gpt-6.2-sol";

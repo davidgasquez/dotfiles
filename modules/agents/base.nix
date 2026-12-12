@@ -1,12 +1,12 @@
 {
-  inputs,
   lib,
+  llmAgents,
   pkgs,
   ...
 }:
 
 let
-  qmd = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.qmd;
+  inherit (llmAgents) qmd;
   agentSkills = pkgs.runCommand "agent-skills" { } ''
     cp -r ${./skills} "$out"
     chmod -R u+w "$out"

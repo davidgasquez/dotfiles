@@ -51,7 +51,6 @@ in
     builtins.elem (lib.getName pkg) [
       "google-chrome"
       "chatgpt"
-      "chatgpt-primary-runtime"
       "obsidian"
       "spotify"
       "slack"
@@ -153,12 +152,7 @@ in
   };
 
   security.polkit.enablePkexecWrapper = true;
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    pulse.enable = true;
-  };
+  services.speechd.enable = false;
   services.gnome.gnome-keyring.enable = true;
   xdg.portal.config.hyprland = {
     default = [
@@ -176,7 +170,7 @@ in
     enable = true;
     withUWSM = true;
   };
-  programs.hyprlock.enable = true;
+  security.pam.services.hyprlock = { };
   programs.gpu-screen-recorder.enable = true;
   systemd.user.services.wayland-wm-app-daemon = {
     wantedBy = [ "graphical-session.target" ];

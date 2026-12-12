@@ -36,18 +36,23 @@ let
     text = ''
       cd "$STATE_DIRECTORY"
       if [ ! -d repo ]; then
-        git clone --branch main --single-branch https://github.com/davidgasquez/personal.git repo
+        git clone --depth 1 --branch main --single-branch https://github.com/davidgasquez/personal.git repo
       fi
       cd repo
-      test "$(git branch --show-current)" = main
-      test -z "$(git status --porcelain)"
-      git -c pull.rebase=false -c rebase.autoStash=false pull --ff-only origin main
-      test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+      git fetch --depth 1 origin main
+      git reset --hard FETCH_HEAD
+
+      rev=$(git rev-parse HEAD)
+      last_rev="$STATE_DIRECTORY/last-synced-rev"
+      if [ "$#" -eq 0 ] && [ -f "$last_rev" ] && [ "$(cat "$last_rev")" = "$rev" ]; then
+        exit 0
+      fi
 
       rclone sync . personal-drive: \
         --filter-from ${filters} \
         --drive-use-trash \
         --checksum --max-delete 10 --verbose "$@"
+      printf '%s\n' "$rev" > "$last_rev"
     '';
   };
 in

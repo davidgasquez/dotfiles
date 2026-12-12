@@ -303,7 +303,6 @@ in
     portalPackage = null;
     systemd.enable = false;
     xdph.settings.screencopy.allow_token_by_default = false;
-    configType = "lua";
     extraConfig =
       lib.replaceStrings
         [ "@gapplication@" "@ghosttyNewWindowArgs@" ]

@@ -2,7 +2,6 @@
   imports = [
     ../../modules/agents
     ./hardware.nix
-    ./maintenance.nix
   ];
 
   networking.hostName = "tau";
@@ -45,5 +44,33 @@
   services.tailscale = {
     openFirewall = true;
     extraSetFlags = [ "--accept-dns=false" ];
+  };
+
+  nix.settings = {
+    http2 = false;
+    max-substitution-jobs = 4;
+    http-connections = 8;
+    build-dir = "/var/lib/nix-build";
+    min-free = "4G";
+    max-free = "8G";
+  };
+
+  nix.gc.options = "--delete-older-than 7d";
+  nix.optimise.dates = [ "Thu 02:00" ];
+
+  system.autoUpgrade = {
+    dates = "03:00";
+    persistent = false;
+    randomizedDelaySec = "15min";
+    allowReboot = true;
+    rebootWindow = {
+      lower = "02:00";
+      upper = "05:00";
+    };
+  };
+
+  services.journald.settings.Journal = {
+    SystemMaxUse = "100M";
+    MaxRetentionSec = "7day";
   };
 }

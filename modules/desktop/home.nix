@@ -27,8 +27,7 @@
   programs.direnv = {
     enable = true;
     enableGitIntegration = true;
-    nix-direnv.enable = true;
-    config.global.log_filter = "^$";
+    silent = true;
     config.whitelist.prefix = [ "${config.home.homeDirectory}/projects/" ];
   };
 }

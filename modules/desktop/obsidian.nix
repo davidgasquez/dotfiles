@@ -7,7 +7,7 @@
 }:
 
 let
-  extensions = inputs.obsidian-extensions.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  extensions = import "${inputs.obsidian-extensions}/overlays" pkgs pkgs;
   git = lib.getExe config.programs.git.package;
   pi = lib.getExe config.programs.pi-coding-agent.package;
   commitMessage = pkgs.writeShellScript "obsidian-commit-message" ''

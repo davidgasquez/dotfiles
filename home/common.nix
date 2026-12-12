@@ -1,5 +1,5 @@
 {
-  config,
+  inputs,
   osConfig,
   pkgs,
   ...
@@ -8,9 +8,12 @@
 {
   imports = [ ./projects-pull.nix ];
 
+  _module.args.llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+
+  manual.manpages.enable = osConfig.documentation.enable;
+
   home.packages = with pkgs; [
     bat
-    eza
     gnumake
     jq
     (if osConfig.programs.hyprland.enable then ffmpeg else ffmpeg-headless)
@@ -67,19 +70,14 @@
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
     history.size = 50000;
-    completionInit =
-      let
-        zsh = config.programs.zsh.package;
-        gitCompletion = pkgs.runCommand "zsh-git-completion" { nativeBuildInputs = [ zsh ]; } ''
-          mkdir -p "$out/share/zsh/site-functions"
-          cp ${zsh}/share/zsh/${zsh.version}/functions/_git "$out/share/zsh/site-functions/_git"
-          zsh -fc 'zcompile -U -- "$1"' -- "$out/share/zsh/site-functions/_git"
-        '';
-      in
-      ''
-        fpath=("${gitCompletion}/share/zsh/site-functions" "''${fpath[@]:A}")
-        autoload -U compinit && compinit
-      '';
+    completionInit = ''
+      autoload -Uz compinit
+      if [[ -f ~/.zcompdump && ~/.zcompdump -nt /run/current-system && ~/.zcompdump -nt /etc/profiles/per-user/$USER ]]; then
+        compinit -C
+      else
+        compinit
+      fi
+    '';
     initContent = ''
       bindkey '^[[1;3D' backward-word
       bindkey '^[[1;3C' forward-word
@@ -88,11 +86,14 @@
     '';
     shellAliases = {
       cat = "bat -pp";
-      ls = "eza --color=auto --icons=always";
-      ll = "eza -l --icons";
-      la = "eza -la --icons";
-      tree = "eza --tree --icons";
+      la = "eza -la";
+      tree = "eza --tree";
     };
+  };
+  programs.eza = {
+    enable = true;
+    icons = "always";
+    colors = "auto";
   };
   programs.fzf.enable = true;
   programs.zoxide.enable = true;

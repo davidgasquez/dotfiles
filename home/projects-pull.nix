@@ -17,43 +17,51 @@ let
       projects="$HOME/projects"
       [ -d "$projects" ] || exit 0
 
-      failed=0
-      while IFS= read -r -d ''' marker; do
-        repo="''${marker%/.git}"
-        echo "Checking $repo"
+      pull_repo() {
+        local repo="''${1%/.git}"
+        local status out rc=0
+        local log=("Checking $repo")
+
         if ! git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
-          echo "Skipping: detached HEAD or invalid repository"
-          continue
+          log+=("Skipping: detached HEAD or invalid repository")
+        elif ! git -C "$repo" rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
+          log+=("Skipping: no upstream")
+        elif ! status=$(git -C "$repo" status --porcelain --untracked-files=normal); then
+          rc=1
+        elif [ -n "$status" ]; then
+          log+=("Skipping: uncommitted changes")
+        elif ! out=$(timeout 2m git -C "$repo" pull --ff-only --no-rebase --no-autostash \
+          --no-all --no-recurse-submodules 2>&1); then
+          [ -n "$out" ] && log+=("$out")
+          log+=("Could not update $repo; leaving it for manual attention")
+          rc=1
+        elif [ -n "$out" ]; then
+          log+=("$out")
         fi
-        if ! git -C "$repo" rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
-          echo "Skipping: no upstream"
-          continue
+
+        if [ "$rc" -ne 0 ]; then
+          printf '%s\n' "''${log[@]}" >&2
+        else
+          printf '%s\n' "''${log[@]}"
         fi
-        if ! status=$(git -C "$repo" status --porcelain --untracked-files=normal); then
-          failed=1
-          continue
-        fi
-        if [ -n "$status" ]; then
-          echo "Skipping: uncommitted changes"
-          continue
-        fi
-        busy=0
-        for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply BISECT_START; do
-          path=$(git -C "$repo" rev-parse --path-format=absolute --git-path "$state")
-          if [ -e "$path" ]; then
-            busy=1
-          fi
-        done
-        if [ "$busy" = 1 ]; then
-          echo "Skipping: Git operation in progress"
-          continue
-        fi
-        if ! timeout 2m git -C "$repo" pull --ff-only --no-rebase --no-autostash \
-          --no-all --no-recurse-submodules; then
-          echo "Could not update $repo; leaving it for manual attention" >&2
-          failed=1
+        return "$rc"
+      }
+
+      failed=0
+      running=0
+      while IFS= read -r -d ''' marker; do
+        pull_repo "$marker" &
+        running=$((running + 1))
+        if [ "$running" -ge 4 ]; then
+          wait -n || failed=1
+          running=$((running - 1))
         fi
       done < <(find "$projects" -name .git -prune -print0)
+
+      while [ "$running" -gt 0 ]; do
+        wait -n || failed=1
+        running=$((running - 1))
+      done
       exit "$failed"
     '';
   };

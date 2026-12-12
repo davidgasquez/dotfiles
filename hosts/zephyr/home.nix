@@ -84,17 +84,8 @@ in
   wayland.windowManager.hyprland.extraConfig = lib.mkAfter ''
     hl.config({ xwayland = { force_zero_scaling = true } })
 
-    local function on_ac()
-      local file = io.open("/sys/class/power_supply/AC0/online", "r")
-      if not file then return true end
-      local online = file:read("*l") == "1"
-      file:close()
-      return online
-    end
-
-    local internal_mode = on_ac() and "highrr" or "2560x1600@60"
     for _, output in ipairs({ "eDP-1", "eDP-2" }) do
-      hl.monitor({ output = output, mode = internal_mode, position = "auto", scale = 5 / 3 })
+      hl.monitor({ output = output, mode = "highrr", position = "auto", scale = 5 / 3 })
     end
     hl.monitor({ output = "HDMI-A-1", mode = "3840x2160@60", position = "auto", scale = 5 / 3 })
 
@@ -186,6 +177,14 @@ in
     };
   };
   programs.waybar.style = lib.mkAfter ''
+    #battery, #backlight {
+      background: @surface0;
+      border-radius: 4px;
+      color: @subtext0;
+      margin-right: 4px;
+      padding: 0 8px;
+    }
+    #battery:hover, #backlight:hover { color: @accent; }
     #battery-controls {
       background: @surface0;
       border-radius: 4px;
@@ -199,7 +198,7 @@ in
       margin: 2px 0 2px 2px;
       padding: 0 8px;
     }
-    #custom-battery-full-charge:hover { background: @mauve; color: @crust; }
+    #custom-battery-full-charge:hover { background: @accent; color: @crust; }
     #battery.warning { color: @yellow; }
     #battery.critical { color: @red; }
   '';

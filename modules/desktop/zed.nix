@@ -8,6 +8,7 @@
 {
   programs.zed-editor = {
     enable = true;
+    mutableUserSettings = false;
     mutableUserKeymaps = false;
     mutableUserTasks = false;
     extensions = [
@@ -23,7 +24,23 @@
       "toml"
     ];
     extraPackages = [ pkgs.nil ];
-    userSettings = lib.importJSON ./zed.json;
+    userSettings = {
+      cli_default_open_behavior = "new_window";
+      restore_on_startup = "launchpad";
+      diff_view_style = "unified";
+      remove_trailing_whitespace_on_save = true;
+      project_panel.dock = "left";
+      session.trust_all_worktrees = true;
+      ui_font_family = config.gtk.font.name;
+      ui_font_size = 16;
+      buffer_font_family = "JetBrains Mono";
+      buffer_font_size = 15;
+      lsp.nil.settings.nix.flake.autoArchive = true;
+      languages.Nix.language_servers = [
+        "nil"
+        "!nixd"
+      ];
+    };
     userKeymaps = [
       {
         context = "Editor && mode == full";

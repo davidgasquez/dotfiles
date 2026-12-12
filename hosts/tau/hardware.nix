@@ -13,7 +13,6 @@
     "vm.dirty_bytes" = 67108864;
   };
   hardware.deviceTree.name = "broadcom/bcm2712-d-rpi-5-b.dtb";
-  hardware.wirelessRegulatoryDatabase = true;
 
   systemd.network.links."10-tau-lan" = {
     matchConfig.MACAddress = "88:a2:9e:a7:dc:92";

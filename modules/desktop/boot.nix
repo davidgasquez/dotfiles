@@ -27,10 +27,11 @@
     "vt.global_cursor_default=0"
   ];
 
+  boot.loader.timeout = 1;
   boot.loader.limine = {
     enable = true;
+    enableNg = true;
     maxGenerations = 10;
-    panicOnChecksumMismatch = true;
     style = {
       wallpapers = [ ];
       backdrop = "303446";
@@ -58,8 +59,6 @@
     secureBoot = {
       enable = true;
       autoGenerateKeys = true;
-      # Add the public signing certificate in firmware, preserving factory keys.
-      autoEnrollKeys.enable = false;
     };
   };
 }

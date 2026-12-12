@@ -2,22 +2,15 @@
   config,
   inputs,
   lib,
+  llmAgents,
   pkgs,
   ...
 }:
 
 let
-  withOzone =
-    pkg:
-    pkg.overrideAttrs (previous: {
-      preFixup = (previous.preFixup or "") + ''
-        gappsWrapperArgs+=(--set NIXOS_OZONE_WL 1)
-      '';
-    });
-  chatgpt = withOzone pkgs.chatgpt;
-  spotify = withOzone pkgs.spotify;
+  chatgpt = pkgs.chatgpt.override { skip-primary-runtime = true; };
   flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
-  grokBot = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
+  grokBot = llmAgents.grok-bot;
   t3code = config.programs.t3code.package;
   chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
 
@@ -45,7 +38,7 @@ let
     };
     spotify = {
       name = "Spotify";
-      exec = "${spotify}/bin/spotify";
+      exec = "${pkgs.spotify}/bin/spotify";
       service.ExecStartPre = waitForNetwork;
     };
     slack = {
@@ -124,6 +117,7 @@ in
 {
   home.sessionVariables = {
     GOG_KEYRING_SERVICE_NAME = "Default_Keyring";
+    NIXOS_OZONE_WL = "1";
     PROTON_PASS_LINUX_KEYRING = "dbus";
   };
   home.packages = with pkgs; [
@@ -131,11 +125,11 @@ in
     chatgpt
     gogcli
     todoist-cli
-    inputs.nix-openclaw-tools.packages.${pkgs.stdenv.hostPlatform.system}.wacli
+    (callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/wacli.nix" { })
     grokBot
     proton-pass-cli
     seahorse
-    (callPackage ./signal-desktop.nix { inherit (config.catppuccin) flavor; })
+    signal-desktop
     spotify
     slack
     flakePackages.slacrawl
@@ -148,12 +142,46 @@ in
   ];
 
   programs.t3code = {
-    userSettings.speechModelId = "handy-computer/parakeet-ultra-gguf";
+    userSettings = {
+      defaultTheme = "catppuccin-frappe";
+      speechModelId = "handy-computer/parakeet-ultra-gguf";
+    };
     clientSettings = {
+      glassOpacity = 100;
+      mathRenderingEnabled = true;
+      threadDetailsItems.context = true;
+      boringSidebarEnabled = true;
+      boringSidebarMultilineRows = false;
+      sidebarRowLayout = {
+        top = [
+          "projectIcon"
+          "projectName"
+          "spacer"
+          "time"
+        ];
+        middle = [
+          "title:wrap"
+          "spacer"
+        ];
+        bottom = [
+          "environment:wide"
+          "terminals"
+          "subagents"
+          "pullRequest"
+          "issues"
+          "agents"
+        ];
+        hidden = [ "branch:wide" ];
+        keep = [ ];
+      };
       notificationMode = "notifications-and-sound";
       inAppNotificationsEnabled = true;
       browserSearchEngine = "brave";
       pullRequestLinksOpenInApp = false;
+    };
+    themes.catppuccin-frappe = pkgs.fetchurl {
+      url = "https://raw.githubusercontent.com/SunkenInTime/t3-themes/81470c594bb9f7c7337fb2de98fb361eb100e444/themes/catppuccin-frappe.json";
+      hash = "sha256-KVoP7WKOrkRLxKVx/afTSoXQXY2BLpJRpAD89b3paLk=";
     };
     keybindings = [
       {
@@ -270,14 +298,16 @@ in
       "x-scheme-handler/t3code" = "t3code.desktop";
     };
   };
-  xdg.configFile."systemd/user/graphical-session.target.wants/app-com.mitchellh.ghostty.service".source =
-    "${config.programs.ghostty.package}/share/systemd/user/app-com.mitchellh.ghostty.service";
-
   # Start apps once at login. Home Manager starts inactive WantedBy units on
   # every switch, including Todoist after it hands its window off to Chrome.
   xdg.configFile."systemd/user/graphical-session.target.d/background-apps.conf".text = ''
     [Unit]
-    Wants=${lib.concatMapStringsSep " " (name: "${name}.service") (builtins.attrNames backgroundApps)}
+    Wants=${
+      lib.concatStringsSep " " (
+        [ "app-com.mitchellh.ghostty.service" ]
+        ++ map (name: "${name}.service") (builtins.attrNames backgroundApps)
+      )
+    }
   '';
   systemd.user.services = lib.mapAttrs (_: app: {
     Unit = {

@@ -1,14 +1,14 @@
 {
   config,
   lib,
+  llmAgents,
   osConfig,
   pkgs,
-  inputs,
   ...
 }:
 
 let
-  pi = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+  inherit (llmAgents) pi;
   piPackage = pkgs.symlinkJoin {
     inherit (pi) name meta;
     paths = [ pi ];
@@ -24,7 +24,20 @@ in
     enable = true;
     package = piPackage;
     mutableSettings = true;
-    settings = lib.importJSON ./pi.json;
+    settings = {
+      defaultProvider = "openai";
+      defaultModel = "gpt-6.2-sol";
+      defaultThinkingLevel = "high";
+      defaultTools = [ "+codemode" ];
+      packages = [
+        "npm:pi-web-access"
+        "npm:@gotgenes/pi-anthropic-auth"
+      ];
+      hideThinkingBlock = true;
+      quietStartup = "header";
+      warnings.anthropicExtraUsage = false;
+      theme = "frappe";
+    };
     keybindings = {
       "app.message.followUp" = "ctrl+enter";
     };
@@ -44,31 +57,15 @@ in
         if osConfig.networking.networkmanager.enable then
           "${pkgs.networkmanager}/bin/nm-online --quiet --timeout=60"
         else
-          lib.getExe (
-            pkgs.writeShellApplication {
-              name = "wait-network-online";
-              runtimeInputs = [
-                pkgs.coreutils
-                pkgs.systemd
-              ];
-              text = ''
-                for _ in $(seq 30); do
-                  systemctl --system is-active --quiet network-online.target && exit 0
-                  sleep 2
-                done
-                exit 1
-              '';
-            }
-          );
+          "${pkgs.systemd}/bin/systemctl --system is-active --quiet network-online.target";
       ExecStart = "${lib.getExe config.programs.pi-coding-agent.package} update --extensions --no-approve";
       TimeoutStartSec = "5min";
     };
   };
 
   systemd.user.timers.pi-extensions-update = {
-    Unit.Description = "Update Pi extensions after boot and daily";
+    Unit.Description = "Update Pi extensions daily";
     Timer = {
-      OnBootSec = "1min";
       OnCalendar = "daily";
       Persistent = true;
     };

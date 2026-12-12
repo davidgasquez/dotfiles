@@ -4,11 +4,11 @@
     llm-agents.url = "github:numtide/llm-agents.nix";
     nix-openclaw-tools = {
       url = "github:openclaw/nix-openclaw-tools";
-      inputs.nixpkgs.follows = "nixpkgs";
+      flake = false;
     };
     hex = {
       url = "github:anomalyco/hex/v3.8.1";
-      inputs.home-manager.follows = "home-manager";
+      flake = false;
     };
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -20,7 +20,7 @@
     };
     obsidian-extensions = {
       url = "github:karaolidis/nix-obsidian-extensions";
-      inputs.nixpkgs.follows = "nixpkgs";
+      flake = false;
     };
     disko = {
       url = "github:nix-community/disko";

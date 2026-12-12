@@ -1,24 +1,23 @@
 {
   config,
-  inputs,
   lib,
+  llmAgents,
   osConfig,
   pkgs,
   ...
 }:
 
 let
-  agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   cloudflaredPath = lib.getExe pkgs.cloudflared;
   providerPackages = [
     config.programs.codex.package
     config.programs.claude-code.package
     config.programs.pi-coding-agent.package
-    agents.antigravity-cli
+    llmAgents.antigravity-cli
   ];
   t3codePackage =
     if osConfig.programs.hyprland.enable then
-      (agents.t3code.override {
+      (llmAgents.t3code.override {
         inherit providerPackages;
       }).overrideAttrs
         (previous: {
@@ -32,8 +31,8 @@ let
         })
     else
       pkgs.symlinkJoin {
-        inherit (agents.t3code.unwrapped) name meta;
-        paths = [ agents.t3code.unwrapped ];
+        inherit (llmAgents.t3code.unwrapped) name meta;
+        paths = [ llmAgents.t3code.unwrapped ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
           wrapProgram "$out/bin/t3" \

@@ -68,17 +68,17 @@
     extra-trusted-public-keys = [
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
-    min-free = "2G";
-    max-free = "5G";
+    min-free = lib.mkDefault "2G";
+    max-free = lib.mkDefault "5G";
   };
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 30d";
+    options = lib.mkDefault "--delete-older-than 30d";
   };
   nix.optimise = {
     automatic = true;
-    dates = [ "weekly" ];
+    dates = lib.mkDefault [ "weekly" ];
   };
 
   services.journald.settings.Journal = {
@@ -91,7 +91,6 @@
     enable = true;
     flake = "/etc/nixos#${config.networking.hostName}";
     upgrade = false;
-    flags = [ "--no-update-lock-file" ];
   };
   systemd.services.nixos-upgrade = {
     preStart = ''

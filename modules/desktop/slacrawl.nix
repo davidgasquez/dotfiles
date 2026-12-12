@@ -1,16 +1,17 @@
 {
   lib,
   stdenv,
-  buildGo127Module,
+  buildGoModule,
   coreutils,
   fetchFromGitHub,
   gitMinimal,
   installShellFiles,
   makeWrapper,
   nodejs,
+  writableTmpDirAsHomeHook,
 }:
 
-buildGo127Module (finalAttrs: {
+buildGoModule (finalAttrs: {
   pname = "slacrawl";
   version = "0.12.0";
 
@@ -36,6 +37,7 @@ buildGo127Module (finalAttrs: {
   nativeCheckInputs = [
     gitMinimal
     nodejs
+    writableTmpDirAsHomeHook
   ];
 
   ldflags = [
@@ -44,13 +46,9 @@ buildGo127Module (finalAttrs: {
     "-X github.com/openclaw/slacrawl/internal/cli.version=${finalAttrs.version}"
   ];
 
-  checkPhase = ''
-    runHook preCheck
-    export HOME="$TMPDIR"
+  postPatch = ''
     substituteInPlace internal/mcpclient/client_test.go \
       --replace-fail /bin/sleep ${lib.getExe' coreutils "sleep"}
-    go test -p "$NIX_BUILD_CORES" ./...
-    runHook postCheck
   '';
 
   postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
