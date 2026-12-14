@@ -36,7 +36,6 @@ in
 
   networking.networkmanager = {
     enable = true;
-    dns = "systemd-resolved";
     wifi.powersave = false;
   };
   systemd.services.NetworkManager-wait-online.enable = false;
