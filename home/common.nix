@@ -32,7 +32,7 @@
 
   programs.git = {
     enable = true;
-    package = pkgs.gitMinimal;
+    inherit (osConfig.programs.git) package;
     lfs.enable = true;
     ignores = [
       "*.local.*"
