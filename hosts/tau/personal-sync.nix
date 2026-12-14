@@ -29,30 +29,40 @@ let
   sync = pkgs.writeShellApplication {
     name = "personal-sync";
     runtimeInputs = [
-      pkgs.gitMinimal
-      pkgs.git-lfs
+      config.programs.git.package
+      config.programs.git.lfs.package
+      pkgs.coreutils
       pkgs.rclone
+      pkgs.util-linux
     ];
+    runtimeEnv.GIT_TERMINAL_PROMPT = "0";
     text = ''
-      cd "$STATE_DIRECTORY"
-      if [ ! -d repo ]; then
-        git clone --depth 1 --branch main --single-branch https://github.com/davidgasquez/personal.git repo
-      fi
-      cd repo
-      git fetch --depth 1 origin main
-      git reset --hard FETCH_HEAD
+      umask 077
+      state="''${STATE_DIRECTORY:-${config.xdg.stateHome}/personal-sync}"
+      mkdir -p "$state"
+      cd "$state"
+      exec 9>sync.lock
+      flock -n 9 || { echo "personal-sync is already running" >&2; exit 0; }
 
-      rev=$(git rev-parse HEAD)
-      last_rev="$STATE_DIRECTORY/last-synced-rev"
-      if [ "$#" -eq 0 ] && [ -f "$last_rev" ] && [ "$(cat "$last_rev")" = "$rev" ]; then
+      [[ -d repo/.git ]] || git init -q -b main repo
+      git -C repo remote get-url origin >/dev/null 2>&1 ||
+        git -C repo remote add origin https://github.com/davidgasquez/personal.git
+      git -C repo fetch --depth 1 origin main
+      rev=$(git -C repo rev-parse FETCH_HEAD)
+      stamp="$rev ${filters}"
+      if [[ $# == 0 && -f last-synced-rev && "$(<last-synced-rev)" == "$stamp" ]]; then
         exit 0
       fi
 
-      rclone sync . personal-drive: \
+      git -C repo reset --hard "$rev"
+      rclone sync repo personal-drive: \
         --filter-from ${filters} \
         --drive-use-trash \
         --checksum --max-delete 10 --verbose "$@"
-      printf '%s\n' "$rev" > "$last_rev"
+      # Only a successful, unmodified sync counts as published.
+      if [[ $# == 0 && ! -v RCLONE_DRY_RUN ]]; then
+        printf '%s\n' "$stamp" > last-synced-rev
+      fi
     '';
   };
 in
@@ -69,13 +79,9 @@ in
       ExecStart = "${sync}/bin/personal-sync";
       StateDirectory = "personal-sync";
       StateDirectoryMode = "0700";
-      Environment = [
-        "GIT_TERMINAL_PROMPT=0"
-        "RCLONE_CONFIG=${rcloneConfig}"
-      ];
+      Environment = [ "RCLONE_CONFIG=${rcloneConfig}" ];
       TimeoutStartSec = "1h";
       TimeoutStopSec = "2min";
-      UMask = "0077";
     };
   };
 
