@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -7,9 +8,9 @@
 
 let
   inherit (config.gtk) font;
-  palette =
-    (lib.importJSON "${config.catppuccin.sources.palette}/palette.json")
-    .${config.catppuccin.flavor}.colors;
+  inherit (config.catppuccin) flavor;
+  palette = (lib.importJSON "${inputs.catppuccin-palette}/palette.json").${flavor}.colors;
+  starshipPalette = "catppuccin_${flavor}";
   qtSettings = {
     Appearance.icon_theme = config.gtk.iconTheme.name;
     Fonts = {
@@ -36,10 +37,14 @@ in
     };
     ghostty.enable = true;
     zed.enable = true;
-    starship.enable = true;
     kvantum.enable = true;
     mako.enable = true;
     waybar.enable = true;
+  };
+
+  programs.starship.settings = {
+    palette = starshipPalette;
+    palettes.${starshipPalette} = lib.mapAttrs (_: color: color.hex) palette;
   };
 
   home.pointerCursor = {
@@ -65,9 +70,9 @@ in
     );
     colorScheme = "dark";
     theme = {
-      name = "catppuccin-${config.catppuccin.flavor}-${config.catppuccin.accent}-standard";
+      name = "catppuccin-${flavor}-${config.catppuccin.accent}-standard";
       package = pkgs.catppuccin-gtk.override {
-        variant = config.catppuccin.flavor;
+        variant = flavor;
         accents = [ config.catppuccin.accent ];
       };
     };

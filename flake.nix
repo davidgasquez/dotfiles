@@ -18,6 +18,10 @@
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    catppuccin-palette = {
+      url = "github:catppuccin/palette";
+      flake = false;
+    };
     obsidian-extensions = {
       url = "github:karaolidis/nix-obsidian-extensions";
       flake = false;

@@ -20,4 +20,4 @@ jobs:
         shell: bash
         run: git ls-files -z '*.nix' | xargs -0 nix fmt --no-update-lock-file -- --check
       - name: Check all flake outputs (no system builds)
-        run: nix flake check --all-systems --no-update-lock-file
+        run: nix flake check --all-systems --no-update-lock-file --option allow-import-from-derivation false
