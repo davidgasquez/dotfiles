@@ -1,68 +1,52 @@
-{ pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
+  pullRepo = pkgs.writeShellApplication {
+    name = "pull-project";
+    runtimeInputs = [
+      config.programs.git.package
+      config.programs.git.lfs.package
+      pkgs.openssh
+      pkgs.coreutils
+      pkgs.util-linux
+    ];
+    runtimeEnv = {
+      GIT_TERMINAL_PROMPT = "0";
+      GIT_SSH_COMMAND = "ssh -o BatchMode=yes -o ConnectTimeout=15";
+    };
+    text = ''
+      cd -- "$1"
+      if ! git symbolic-ref -q HEAD >/dev/null; then
+        result="Skipping: detached HEAD or invalid repository"
+      elif ! git rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
+        result="Skipping: no upstream"
+      elif ! changes=$(git status --porcelain --untracked-files=normal); then
+        echo "Could not check $1" >&2
+        exit 1
+      elif [[ -n "$changes" ]]; then
+        result="Skipping: uncommitted changes"
+      # Linked worktrees share remote refs and must not fetch concurrently.
+      elif ! result=$(flock "$(git rev-parse --git-common-dir)" \
+        timeout 2m git pull --ff-only --no-rebase --no-autostash --no-all --no-recurse-submodules 2>&1); then
+        printf 'Could not update %s\n%s\n' "$1" "$result" >&2
+        exit 1
+      fi
+      printf 'Checking %s\n%s\n' "$1" "$result"
+    '';
+  };
+
   pull = pkgs.writeShellApplication {
     name = "projects-pull";
-    runtimeInputs = [
-      pkgs.gitMinimal
-      pkgs.git-lfs
-      pkgs.openssh
-      pkgs.findutils
-      pkgs.coreutils
-    ];
+    runtimeInputs = [ pkgs.findutils ];
     text = ''
-      export GIT_TERMINAL_PROMPT=0
-      export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15"
-
-      projects="$HOME/projects"
-      [ -d "$projects" ] || exit 0
-
-      pull_repo() {
-        local repo="''${1%/.git}"
-        local status out rc=0
-        local log=("Checking $repo")
-
-        if ! git -C "$repo" symbolic-ref -q HEAD >/dev/null; then
-          log+=("Skipping: detached HEAD or invalid repository")
-        elif ! git -C "$repo" rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
-          log+=("Skipping: no upstream")
-        elif ! status=$(git -C "$repo" status --porcelain --untracked-files=normal); then
-          rc=1
-        elif [ -n "$status" ]; then
-          log+=("Skipping: uncommitted changes")
-        elif ! out=$(timeout 2m git -C "$repo" pull --ff-only --no-rebase --no-autostash \
-          --no-all --no-recurse-submodules 2>&1); then
-          [ -n "$out" ] && log+=("$out")
-          log+=("Could not update $repo; leaving it for manual attention")
-          rc=1
-        elif [ -n "$out" ]; then
-          log+=("$out")
-        fi
-
-        if [ "$rc" -ne 0 ]; then
-          printf '%s\n' "''${log[@]}" >&2
-        else
-          printf '%s\n' "''${log[@]}"
-        fi
-        return "$rc"
-      }
-
-      failed=0
-      running=0
-      while IFS= read -r -d ''' marker; do
-        pull_repo "$marker" &
-        running=$((running + 1))
-        if [ "$running" -ge 4 ]; then
-          wait -n || failed=1
-          running=$((running - 1))
-        fi
-      done < <(find "$projects" -name .git -prune -print0)
-
-      while [ "$running" -gt 0 ]; do
-        wait -n || failed=1
-        running=$((running - 1))
-      done
-      exit "$failed"
+      [[ -d "$HOME/projects" ]] || exit 0
+      find "$HOME/projects" -name .git -prune -printf '%h\0' |
+        xargs -0 -r -n1 -P4 ${lib.getExe pullRepo}
     '';
   };
 in
@@ -76,7 +60,7 @@ in
     };
     Service = {
       Type = "oneshot";
-      ExecStart = "${pull}/bin/projects-pull";
+      ExecStart = lib.getExe pull;
       TimeoutStartSec = "30min";
     };
   };
