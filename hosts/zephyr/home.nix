@@ -21,36 +21,17 @@ let
   acPowerSync = pkgs.writeShellApplication {
     name = "ac-power-sync";
     runtimeInputs = with pkgs; [
-      brightnessctl
       hyprland
       systemd
     ];
     text = ''
-      last_online=""
-
-      apply() {
-        local online mode
-        read -r online < /sys/class/power_supply/AC0/online
-        if [ "$online" = "$last_online" ]; then
-          return
-        fi
-        if [ "$online" = 1 ]; then
-          mode="highrr"
-        else
-          mode="2560x1600@60"
-          if [ -n "$last_online" ]; then
-            brightnessctl -q -d asus::kbd_backlight set 0
-            brightnessctl -q -d asus::kbd_backlight -s set 0
+      hyprctl eval 'sync_ac_power()' >/dev/null
+      udevadm monitor --udev --subsystem-match=power_supply --property |
+        while IFS= read -r event; do
+          if [[ $event == POWER_SUPPLY_NAME=AC0 ]]; then
+            hyprctl eval 'sync_ac_power()' >/dev/null
           fi
-        fi
-        last_online=$online
-        hyprctl eval "for _, output in ipairs({ \"eDP-1\", \"eDP-2\" }) do hl.monitor({ output = output, mode = \"$mode\", position = \"auto\", scale = 5 / 3 }) end" >/dev/null
-      }
-
-      apply
-      while IFS= read -r _; do
-        apply
-      done < <(udevadm monitor --udev --subsystem-match=power_supply)
+        done
     '';
   };
 in
@@ -84,13 +65,29 @@ in
   wayland.windowManager.hyprland.extraConfig = lib.mkAfter ''
     hl.config({ xwayland = { force_zero_scaling = true } })
 
-    for _, output in ipairs({ "eDP-1", "eDP-2" }) do
-      hl.monitor({ output = output, mode = "highrr", position = "auto", scale = 5 / 3 })
+    local keyboard = "${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight "
+    local on_ac
+    function sync_ac_power()
+      local ac = io.open("/sys/class/power_supply/AC0/online")
+      local online = not ac or ac:read("*l") == "1"
+      if ac then ac:close() end
+      if online == on_ac then return end
+
+      if on_ac and not online then
+        -- Save zero so hypridle won't restore the old brightness after unplugging.
+        hl.exec_cmd(keyboard .. "set 0 && " .. keyboard .. "-s set 0")
+      end
+      on_ac = online
+      local mode = online and "highrr" or "2560x1600@60"
+      for _, output in ipairs({ "eDP-1", "eDP-2" }) do
+        hl.monitor({ output = output, mode = mode, position = "auto", scale = 5 / 3 })
+      end
     end
+    sync_ac_power()
     hl.monitor({ output = "HDMI-A-1", mode = "3840x2160@60", position = "auto", scale = 5 / 3 })
 
-    hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight set 1+"), { locked = true, repeating = true })
-    hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd("${pkgs.brightnessctl}/bin/brightnessctl -q -d asus::kbd_backlight set 1-"), { locked = true, repeating = true })
+    hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(keyboard .. "set 1+"), { locked = true, repeating = true })
+    hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(keyboard .. "set 1-"), { locked = true, repeating = true })
   '';
 
   systemd.user.services.ac-power-sync = {
