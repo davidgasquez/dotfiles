@@ -1,5 +1,6 @@
 {
   inputs,
+  lib,
   osConfig,
   pkgs,
   ...
@@ -70,15 +71,9 @@
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
     history.size = 50000;
-    completionInit = ''
-      autoload -Uz compinit
-      if [[ -f ~/.zcompdump && ~/.zcompdump -nt /run/current-system && ~/.zcompdump -nt /etc/profiles/per-user/$USER ]]; then
-        compinit -C
-      else
-        compinit
-      fi
-    '';
-    initContent = ''
+    # Resolve duplicate profile links before compinit scans fpath.
+    initContent = lib.mkOrder 550 ''
+      fpath=("''${fpath[@]:A}")
       bindkey '^[[1;3D' backward-word
       bindkey '^[[1;3C' forward-word
       bindkey '^[[1;5D' backward-word
