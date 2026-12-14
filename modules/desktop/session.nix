@@ -60,7 +60,6 @@ in
       name = "open-project";
       runtimeInputs = [
         config.programs.fuzzel.package
-        config.programs.zed-editor.package
         config.programs.git.package
         findutils
         coreutils
