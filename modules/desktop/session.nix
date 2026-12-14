@@ -10,27 +10,7 @@
 let
   inherit (config.gtk) font;
   recordingDirectory = "${config.xdg.userDirs.videos}/Recordings";
-  signalWaybar =
-    signal:
-    "-${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGRTMIN+${toString signal} waybar.service";
-  toggleService =
-    name:
-    pkgs.writeShellApplication {
-      inherit name;
-      runtimeInputs = with pkgs; [
-        systemd
-        util-linux
-      ];
-      text = ''
-        exec 9>"$XDG_RUNTIME_DIR/${name}.lock"
-        flock -n 9 || exit 0
-        if systemctl --user is-active --quiet ${name}.service; then
-          systemctl --user stop ${name}.service
-        else
-          systemctl --user start ${name}.service
-        fi
-      '';
-    };
+  updateRecordingIndicator = "-${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGRTMIN+8 waybar.service";
   lock = pkgs.writeShellApplication {
     name = "lock-session";
     runtimeInputs = with pkgs; [
@@ -55,7 +35,22 @@ in
     brightnessctl
     wl-clipboard
     pavucontrol
-    (toggleService "screen-record")
+    (writeShellApplication {
+      name = "screen-record";
+      runtimeInputs = [
+        systemd
+        util-linux
+      ];
+      text = ''
+        exec 9>"$XDG_RUNTIME_DIR/screen-record.lock"
+        flock -n 9 || exit 0
+        if systemctl --user is-active --quiet screen-record.service; then
+          systemctl --user stop screen-record.service
+        else
+          systemctl --user start screen-record.service
+        fi
+      '';
+    })
     (writeShellApplication {
       name = "open-project";
       runtimeInputs = [
@@ -187,9 +182,9 @@ in
           '';
         }
       );
-      ExecStartPost = signalWaybar 8;
+      ExecStartPost = updateRecordingIndicator;
       ExecStopPost = [
-        (signalWaybar 8)
+        updateRecordingIndicator
         (pkgs.writeShellScript "screen-record-notify" ''
           if [ "$SERVICE_RESULT" = success ]; then
             ${pkgs.libnotify}/bin/notify-send --app-name="Screen recording" \
