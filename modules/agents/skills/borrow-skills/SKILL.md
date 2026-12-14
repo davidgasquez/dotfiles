@@ -9,7 +9,7 @@ Find useful skills through these entry points:
 - [Potato](https://raw.githubusercontent.com/backnotprop/pstack/refs/heads/main/skills/poteto-mode/SKILL.md)
 - [Matt Pocock](https://raw.githubusercontent.com/mattpocock/skills/refs/heads/main/skills/engineering/ask-matt/SKILL.md)
 - [Theo](https://github.com/t3dotgg/tstack/)
-- [Emil](https://github.com/emilkowalski/skills)
+- [Emil](https://github.com/emilkowalski/skills) (`/emil-design-eng` is the entrypoint)
 - [Web design skill pack](https://davidgasquez.com/handbook/web-design.md)
 - [Ibelick](https://github.com/ibelick/skills)
 
