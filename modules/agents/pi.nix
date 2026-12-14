@@ -26,7 +26,7 @@ in
     mutableSettings = true;
     settings = {
       defaultProvider = "openai";
-      defaultModel = "gpt-6.2-sol";
+      defaultModel = "gpt-6.3-astra";
       defaultThinkingLevel = "high";
       defaultTools = [ "+codemode" ];
       packages = [

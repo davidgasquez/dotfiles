@@ -57,6 +57,24 @@ in
       autoResumeLimitedThreads = true;
       promptSuggestionsEnabled = true;
       defaultModelSelection = {
+        instanceId = "codex";
+        model = "gpt-6.3-astra";
+        options = [
+          {
+            id = "reasoningEffort";
+            value = "high";
+          }
+          {
+            id = "serviceTier";
+            value = "priority";
+          }
+          {
+            id = "cyberAccessProgram";
+            value = "standard";
+          }
+        ];
+      };
+      fallbackModelSelection = {
         instanceId = "antigravity";
         model = "gemini-4-neon";
         options = [
@@ -66,27 +84,9 @@ in
           }
         ];
       };
-      fallbackModelSelection = {
-        instanceId = "codex";
-        model = "gpt-6.2-sol";
-        options = [
-          {
-            id = "reasoningEffort";
-            value = "high";
-          }
-          {
-            id = "serviceTier";
-            value = "ultrafast";
-          }
-          {
-            id = "cyberAccessProgram";
-            value = "standard";
-          }
-        ];
-      };
       textGenerationModelSelection = {
         instanceId = "codex";
-        model = "gpt-6.2-sol";
+        model = "gpt-6.3-astra";
       };
       providerInstances = {
         pi = {

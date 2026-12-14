@@ -6,9 +6,9 @@
     package = llmAgents.codex;
     mutableSettings = true;
     settings = {
-      model = "gpt-6.2-sol";
+      model = "gpt-6.3-astra";
       model_reasoning_effort = "high";
-      service_tier = "ultrafast";
+      service_tier = "priority";
       sandbox_mode = "danger-full-access";
       approval_policy = "never";
       web_search = "live";
