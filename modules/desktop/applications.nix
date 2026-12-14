@@ -8,7 +8,7 @@
 }:
 
 let
-  chatgpt = pkgs.chatgpt.override { skip-primary-runtime = true; };
+  inherit (llmAgents) chatgpt;
   flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   grokBot = llmAgents.grok-bot;
   t3code = config.programs.t3code.package;

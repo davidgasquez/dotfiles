@@ -50,7 +50,6 @@ in
     pkg:
     builtins.elem (lib.getName pkg) [
       "google-chrome"
-      "chatgpt"
       "obsidian"
       "spotify"
       "slack"
