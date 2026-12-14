@@ -10,6 +10,7 @@ let
 in
 {
   imports = [
+    ../agents/llama-cpp.nix
     ./boot.nix
     ./update.nix
   ];
