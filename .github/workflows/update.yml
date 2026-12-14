@@ -25,4 +25,4 @@ jobs:
       - name: Check all flake outputs (no system builds)
         run: nix flake check --all-systems --no-update-lock-file
       - name: Push
-        run: git pull --rebase && git push
+        run: git push
