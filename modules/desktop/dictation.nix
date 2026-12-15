@@ -15,7 +15,7 @@ let
     name = "file-hex-meetings";
     runtimeInputs = [
       pkgs.coreutils
-      pkgs.gogcli
+      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.gogcli
       config.programs.pi-coding-agent.package
     ];
     text = ''

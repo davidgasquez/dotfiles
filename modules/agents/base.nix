@@ -1,4 +1,5 @@
 {
+  inputs,
   lib,
   llmAgents,
   pkgs,
@@ -7,6 +8,7 @@
 
 let
   inherit (llmAgents) qmd;
+  memex = inputs.memex.packages.${pkgs.stdenv.hostPlatform.system}.default;
   agentSkills = pkgs.runCommand "agent-skills" { } ''
     cp -r ${./skills} "$out"
     chmod -R u+w "$out"
@@ -20,12 +22,19 @@ in
   imports = [
     ./claude.nix
     ./codex.nix
-    ./memex.nix
     ./pi.nix
     ./t3code.nix
   ];
 
   home.packages = [
+    # The nixpkgs Cargo hook requires system libraries for these crates.
+    (memex.overrideAttrs (old: {
+      buildInputs = old.buildInputs ++ [
+        pkgs.oniguruma
+        pkgs.sqlite
+        pkgs.zstd
+      ];
+    }))
     pkgs.file
     pkgs.poppler-utils
     pkgs.unzip

@@ -121,10 +121,9 @@ in
     PROTON_PASS_LINUX_KEYRING = "dbus";
   };
   home.packages = with pkgs; [
-    agent-browser
+    llmAgents.agent-browser
     chatgpt
-    gogcli
-    todoist-cli
+    flakePackages.gogcli
     (callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/wacli.nix" { })
     grokBot
     proton-pass-cli
