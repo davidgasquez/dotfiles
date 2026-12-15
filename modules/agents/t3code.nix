@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   llmAgents,
   osConfig,
@@ -8,39 +9,56 @@
 }:
 
 let
-  cloudflaredPath = lib.getExe pkgs.cloudflared;
+  system = pkgs.stdenv.hostPlatform.system;
+  nightly = inputs.nix-t3code.packages.${system}.t3code-nightly;
+  inherit (nightly) unwrapped;
+  chromium =
+    inputs.nix-t3code.inputs.nixpkgs.legacyPackages.${system}.playwright-driver.components.chromium-headless-shell;
+  shellDir =
+    if pkgs.stdenv.hostPlatform.isAarch64 then
+      "chrome-headless-shell-linux-arm64"
+    else
+      "chrome-headless-shell-linux64";
   providerPackages = [
     config.programs.codex.package
     config.programs.claude-code.package
     config.programs.pi-coding-agent.package
     llmAgents.antigravity-cli
   ];
+  # The upstream wrapper forces its own launcher, bypassing our Hyprland service.
   t3codePackage =
-    if osConfig.programs.hyprland.enable then
-      (llmAgents.t3code.override {
-        inherit providerPackages;
-      }).overrideAttrs
-        (previous: {
-          postInstall = (previous.postInstall or "") + ''
-            wrapProgram "$out/bin/t3" \
-              --set-default T3CODE_CLOUDFLARED_PATH "${cloudflaredPath}"
-            wrapProgram "$desktop/bin/t3code-desktop" \
-              --set-default T3CODE_CLOUDFLARED_PATH "${cloudflaredPath}" \
-              --inherit-argv0
-          '';
-        })
-    else
-      pkgs.symlinkJoin {
-        inherit (llmAgents.t3code.unwrapped) name meta;
-        paths = [ llmAgents.t3code.unwrapped ];
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-        postBuild = ''
-          wrapProgram "$out/bin/t3" \
-            --prefix PATH : "${lib.makeBinPath providerPackages}" \
-            --set-default T3CODE_TELEMETRY_ENABLED false \
-            --set-default T3CODE_CLOUDFLARED_PATH "${cloudflaredPath}"
-        '';
-      };
+    pkgs.runCommand nightly.name
+      {
+        inherit (nightly) version;
+        meta = nightly.meta // {
+          mainProgram = "t3";
+        };
+        nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+      }
+      ''
+        mkdir -p "$out/share"
+        ln -s ${unwrapped}/share/{bash-completion,fish,zsh} "$out/share/"
+        commonArgs=(
+          --prefix PATH : "${lib.makeBinPath providerPackages}"
+          --set-default T3CODE_TELEMETRY_ENABLED false
+          --set-default T3CODE_CLOUDFLARED_PATH "${lib.getExe pkgs.cloudflared}"
+          --set-default T3CODE_RESOURCE_MONITOR_PATH "${lib.getExe nightly.resourceMonitor}"
+          --set-default T3CODE_BROWSER_EXECUTABLE_PATH "${chromium}/${shellDir}/chrome-headless-shell"
+        )
+        makeBinaryWrapper ${unwrapped}/bin/t3 "$out/bin/t3" "''${commonArgs[@]}"
+        ${lib.optionalString osConfig.programs.hyprland.enable ''
+          ln -s ${unwrapped}/share/{applications,icons} "$out/share/"
+          makeBinaryWrapper ${unwrapped}/bin/t3code-desktop "$out/bin/t3code-desktop" \
+            "''${commonArgs[@]}" --inherit-argv0 \
+            --prefix PATH : "${
+              lib.makeBinPath [
+                pkgs.desktop-file-utils
+                pkgs.xdg-utils
+              ]
+            }" \
+            --set-default T3CODE_DESKTOP_LAUNCHER_PATH "$out/bin/t3code-desktop"
+        ''}
+      '';
 in
 {
   programs.t3code = {

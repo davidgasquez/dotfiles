@@ -23,7 +23,7 @@ let
     };
     t3code = {
       name = "T3 Code";
-      exec = "${t3code.desktop}/bin/t3code-desktop";
+      exec = lib.getExe' t3code "t3code-desktop";
       service.Environment = [ "T3CODE_DESKTOP_LAUNCHER_PATH=${lib.getExe t3codeLauncher}" ];
     };
     chrome-background = {
@@ -133,7 +133,6 @@ in
     spotify
     slack
     flakePackages.slacrawl
-    t3code.desktop
     (lib.hiPrio t3codeLauncher)
     openT3Project
     t3codeNewThread
