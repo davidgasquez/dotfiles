@@ -3,6 +3,10 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     llm-agents.url = "github:numtide/llm-agents.nix";
     nix-t3code.url = "github:limwa/nix-t3code";
+    memex = {
+      url = "github:nicosuave/memex";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nix-openclaw-tools = {
       url = "github:openclaw/nix-openclaw-tools";
       flake = false;
@@ -57,6 +61,9 @@
       );
 
       packages = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (system: {
+        gogcli =
+          nixpkgs.legacyPackages.${system}.callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/gogcli.nix"
+            { };
         slacrawl = nixpkgs.legacyPackages.${system}.callPackage ./modules/desktop/slacrawl.nix { };
       });
 
