@@ -14,6 +14,7 @@
     bypassWorkqueues = true;
     crypttabExtraOpts = [ "tpm2-device=auto" ];
   };
+  boot.loader.timeout = 5;
   boot.loader.limine = {
     style.interface.resolution = "3440x1440";
     extraEntries = ''

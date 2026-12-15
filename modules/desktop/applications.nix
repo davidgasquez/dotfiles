@@ -271,7 +271,15 @@ in
       "InstantMessaging"
     ];
   };
-  programs.mangohud.enable = true;
+  programs.mangohud = {
+    enable = true;
+    settings = {
+      fps_only = true;
+      position = "top-right";
+      font_size = 18;
+      background_alpha = 0.2;
+    };
+  };
   programs.mpv = {
     enable = true;
     config.hwdec = "auto";

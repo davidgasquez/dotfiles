@@ -27,7 +27,7 @@
     "vt.global_cursor_default=0"
   ];
 
-  boot.loader.timeout = 1;
+  boot.loader.timeout = lib.mkDefault 1;
   boot.loader.limine = {
     enable = true;
     enableNg = true;
