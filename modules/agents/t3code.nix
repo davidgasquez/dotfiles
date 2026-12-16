@@ -72,6 +72,13 @@ in
       branchNamePrefix = "";
       removeAgentCreditsOnMerge = true;
       idleCompaction = "beforeCacheExpires";
+      backgroundCompactionEnabled = true;
+      threadGroupsEnabled = false;
+      guestSharingEnabled = false;
+      workflowsEnabled = false;
+      mcpGatewayEnabled = false;
+      simlockDeviceHostsEnabled = false;
+      agentFeedback.mode = "off";
       autoResumeLimitedThreads = true;
       promptSuggestionsEnabled = true;
       defaultModelSelection = {

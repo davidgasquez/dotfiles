@@ -150,6 +150,7 @@ in
       threadDetailsItems.context = true;
       boringSidebarEnabled = true;
       boringSidebarMultilineRows = false;
+      threadPopoutWindowsEnabled = true;
       sidebarRowLayout = {
         top = [
           "projectIcon"
