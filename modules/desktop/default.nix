@@ -49,6 +49,8 @@ in
   nixpkgs.config.allowUnfreePredicate =
     pkg:
     builtins.elem (lib.getName pkg) [
+      "discord"
+      "discord-unwrapped"
       "google-chrome"
       "obsidian"
       "spotify"

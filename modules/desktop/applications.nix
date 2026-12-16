@@ -127,6 +127,7 @@ in
     (callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/wacli.nix" { })
     grokBot
     proton-pass-cli
+    discord
     seahorse
     signal-desktop
     spotify
