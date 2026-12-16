@@ -243,11 +243,11 @@
         "utils": "utils"
       },
       "locked": {
-        "lastModified": 1797340524,
-        "narHash": "sha256-dITfOlEzT5qTyfP+6GoNFyV90hdV6HH399HnnjocWW4=",
+        "lastModified": 1797404751,
+        "narHash": "sha256-f93XXgRrxVbzsMEmXkVFunu9/q5HKYCd/cO5CH0andQ=",
         "owner": "limwa",
         "repo": "nix-t3code",
-        "rev": "d6be17d8222742bd22c638aa0cabbdd847386d16",
+        "rev": "cd5fbba39d6a56eed6be1293f12b7c7c787ad4c7",
         "type": "github"
       },
       "original": {

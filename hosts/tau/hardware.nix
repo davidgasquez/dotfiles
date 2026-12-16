@@ -30,7 +30,8 @@
     fsType = "tmpfs";
     options = [
       "mode=0755"
-      "size=6G"
+      # T3's pnpm dependency fetch alone can exceed 6 GiB on a cache miss.
+      "size=12G"
     ];
   };
 }
