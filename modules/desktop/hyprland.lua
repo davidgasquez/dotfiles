@@ -110,7 +110,7 @@ end
 
 parked_app("t3code", {
   name = "T3 Code", key = "A", launch = "t3code-desktop",
-  match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(]Beta[)])?$" },
+  match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(](Beta|Nightly)[)])?$" },
 })
 parked_app("grok", {
   name = "Grok Bot", key = "G", launch = "uwsm-app -- grok-bot.desktop",
