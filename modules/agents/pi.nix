@@ -15,7 +15,7 @@ let
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram "$out/bin/pi" \
-        --suffix PATH : "${lib.makeBinPath [ pkgs.nodejs_24 ]}"
+        --suffix PATH : "${lib.makeBinPath [ pkgs.nodejs_latest ]}"
     '';
   };
 in

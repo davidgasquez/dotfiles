@@ -36,11 +36,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797101413,
-        "narHash": "sha256-CoGbZF4Rl45NFd4RwRqWKV6umN0Ua4h/yDI7d9tCxew=",
+        "lastModified": 1797579497,
+        "narHash": "sha256-u7rsfuxURadPpvUvrwLwlcmJAs157VMQC1XgPAESSA0=",
         "owner": "catppuccin",
         "repo": "nix",
-        "rev": "d2b653be78294630715f2a638485fceb24e392a6",
+        "rev": "f487f55be3ef07adbd74b6bb26522a9c16b64b46",
         "type": "github"
       },
       "original": {
@@ -142,16 +142,16 @@
     "hex": {
       "flake": false,
       "locked": {
-        "lastModified": 1796956193,
-        "narHash": "sha256-Je5OBRafjyVQspQtQP07CatAWJEPwJsgupR/o8SeZ/E=",
+        "lastModified": 1797537415,
+        "narHash": "sha256-wrDINUnNNOcLKQrVVlLs0mMUr5uPXErdyJzKZ91qfkQ=",
         "owner": "anomalyco",
         "repo": "hex",
-        "rev": "48df8ee66f84a9aff86f8dfecb386b3daf4fd06c",
+        "rev": "d52924bedfdfd8f672d0e4d473453ea7db571222",
         "type": "github"
       },
       "original": {
         "owner": "anomalyco",
-        "ref": "v3.8.1",
+        "ref": "v3.9.0",
         "repo": "hex",
         "type": "github"
       }
@@ -184,11 +184,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1797499250,
-        "narHash": "sha256-Ok2HCXOsiHl3UUceh8AZQFVYEk6N9x+XtvEjAAg00S4=",
+        "lastModified": 1797581708,
+        "narHash": "sha256-5i3svF/y4CM0IWOwqrOzpr3Yiu83lJC8GQZYkg22Ycg=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "9a7d0a883d1da85d420eb58839fba7b857b213c7",
+        "rev": "d54d63e043074aadd2cd3eb999b3410c8cb282d6",
         "type": "github"
       },
       "original": {
@@ -222,11 +222,11 @@
     "nix-openclaw-tools": {
       "flake": false,
       "locked": {
-        "lastModified": 1797556896,
-        "narHash": "sha256-IK5+Q3KxUzjaTs8AIiwH7d/ARyyRNiuInUZj8cp9mxo=",
+        "lastModified": 1797578376,
+        "narHash": "sha256-AHVjucB23bdMSpK5KhktE+DoLWrB2sz6h/5EGRPFEXw=",
         "owner": "openclaw",
         "repo": "nix-openclaw-tools",
-        "rev": "272351640fbf15426a7236463925dd3032a795b4",
+        "rev": "bfa3800fd48d583f0093922570375b5ca88fa882",
         "type": "github"
       },
       "original": {
@@ -243,11 +243,11 @@
         "utils": "utils"
       },
       "locked": {
-        "lastModified": 1797549459,
-        "narHash": "sha256-PITN2WeOXm5vNrcWFvPjL+nymMlBu7pj4dNof/bQ250=",
+        "lastModified": 1797578268,
+        "narHash": "sha256-I66yLULYFZE3ITR859fzfLMDlGupgVvPm8wvctmD4Bg=",
         "owner": "limwa",
         "repo": "nix-t3code",
-        "rev": "5db732283f143072eb160649887e976f6a7c2b0d",
+        "rev": "8ff706eae6ff7957c9bdf5a2a79cce52a3de943a",
         "type": "github"
       },
       "original": {

@@ -10,7 +10,7 @@ Upload to Filecoin Calibration testnet with the [`filecoin` CLI](https://docs.fi
 
 ## Upload
 
-The CLI needs Node.js 24 or newer. If that isn't available, prefix the command with `nix shell nixpkgs#nodejs_24 -c`.
+The CLI needs Node.js 24 or newer. If that isn't available, prefix the command with `nix shell nixpkgs#nodejs_latest -c`.
 
 ```bash
 export FILECOIN_NETWORK=calibration
