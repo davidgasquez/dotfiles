@@ -69,3 +69,20 @@
     }
   }
 }
+
+/* The portal is appended to the menu's flex group. Keep ⋯ last on both
+   desktop and touch, after any access mark and the new-session button. */
+[data-coding-rail] :has(> [data-sidebar-new-session]) {
+  reading-flow: flex-visual;
+
+  & > [data-coding-more] {
+    order: 1;
+  }
+
+  @media (width < 48rem) {
+    & > [data-sidebar-new-session] {
+      inline-size: var(--semantic-dimension-size-x-large);
+      block-size: var(--semantic-dimension-size-large);
+    }
+  }
+}

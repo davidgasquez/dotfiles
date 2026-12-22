@@ -1,11 +1,11 @@
 /* One surface behind the editor and toolbar, leaving notices in their own row above.
    The native panel remains a size container; no buttons, portals or focus targets move in the DOM. */
-/* A session's composer is a direct child of the transcript dock. Do not
-   predicate the whole panel on descendants of the editing surface. */
-[data-main-foot] > [data-composer] {
+/* Scope by the dock or start screen, not descendants of the editing surface. */
+:is([data-main-foot], [data-coding-start-composer]) > [data-composer] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(5, auto);
+  /* Notices, image previews, prompt, extra controls, shared toolbar, fallback footer. */
+  grid-template-rows: repeat(6, auto);
   row-gap: 0;
   isolation: isolate;
   --composer-frame-color: color-mix(in srgb, var(--ctp-text) 7%, transparent);
@@ -14,7 +14,7 @@
   &:focus-within { --composer-frame-color: color-mix(in srgb, var(--ctp-mauve) 42%, transparent); }
   &::before {
     content: '';
-    grid-area: 2 / 1 / 6 / 2;
+    grid-area: 2 / 1 / -1 / 2;
     pointer-events: none;
     z-index: -1;
     border-radius: 1rem;
@@ -23,13 +23,13 @@
   }
   & > :first-child:not([data-composer-field]) { grid-row: 1; margin-block-end: .5rem; }
   & > [data-composer-field] {
-    grid-area: 2 / 1 / 4 / 2;
+    grid-area: 2 / 1 / 6 / 2;
     border-color: transparent;
     background: transparent;
     box-shadow: none;
   }
   & > [data-composer-footer] {
-    grid-area: 4 / 1 / 5 / 2;
+    grid-area: 6 / 1 / 7 / 2;
     margin: 0 .625rem .5rem;
     align-items: center;
     flex-wrap: wrap;
@@ -43,26 +43,28 @@
    and errors get an independent, wrapping footer instead of overlapping the buttons. */
 @supports (grid-template-rows: subgrid) {
   @container composer (inline-size >= 32rem) {
-    [data-main-foot] > [data-composer] > [data-composer-field] {
+    :is([data-main-foot], [data-coding-start-composer]) > [data-composer] > [data-composer-field] {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: subgrid;
-      grid-row: 2 / 5;
       row-gap: 0;
-      /* Keep the selector on the controls themselves. If the toolbar has extra
-         buttons they take the spare row above the footer, not its space. */
-      & > :last-child {
-        grid-row: 2;
+      /* Inline Images appends its preview strip after the controls, but places it
+         before the prompt. Its hidden anchor inside a plugin slot needs no room. */
+      & > :nth-last-child(1 of :not([data-inline-image-strip])) {
+        grid-row: 4;
         margin-block-start: .25rem;
-        &:has(> [data-composer-attach] + :is([data-composer-send], [data-composer-stop], span):last-child) {
+        /* Send/Stop is last, sometimes wrapped in a span. Reserve a separate
+           row for extra buttons or plugin slots with visible content. */
+        &:has(> :not([hidden], [data-composer-attach], span, :last-child),
+              > span:not(:last-child) > :not([hidden])) {
           grid-row: 3;
         }
       }
-      & + [data-composer-footer] { grid-row: 5; }
-      & + [data-composer-footer]:has([data-composer-figures]):not(:has([data-error-line])) {
-        grid-row: 4;
+      /* The start screen has pickers directly in the footer and no usage figures yet. */
+      & + [data-composer-footer]:has([data-composer-figures], > [data-providers-picker]):not(:has([data-error-line])) {
+        grid-row: 5;
         z-index: 1;
-        margin: .125rem calc(var(--semantic-dimension-size-medium) + .875rem) .5625rem;
+        margin: .25rem calc(var(--semantic-dimension-size-medium) + .875rem) .5625rem;
         align-self: center;
         justify-content: flex-end;
         & > :has(> [data-composer-figures]) { margin-inline-start: 0; }
@@ -71,6 +73,57 @@
   }
 }
 [data-composer-footer] [data-providers-picker] { font-size: .8125rem; }
+/* Align the visible text with the bottom of the 14px icons without moving the buttons. */
+[data-composer-footer] :is([data-providers-name], [data-figure="cost"] [data-figure-value]) {
+  position: relative;
+  inset-block-start: .125rem;
+}
+/* Keep the provider in the menu, not beside the selected model. */
+[data-composer-footer] [data-providers-name] + span { display: none; }
+
+/* The dropdown mirrors its full level into the adjacent form input. Keep the
+   native button and use its value label as a tooltip, even in narrow panes. */
+@supports (mask-image: linear-gradient(black, black)) {
+  [data-composer-footer] > :has(> [data-providers-thinking]) { align-items: center; }
+  [data-composer-footer] [data-providers-thinking] {
+    position: relative;
+    overflow: visible;
+    flex: none;
+    justify-content: center;
+    padding-inline: 0;
+    inline-size: 2rem;
+    min-block-size: 1.5rem;
+    --bars: 0;
+    --bar-color: currentColor;
+    &:has(+ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
+    &:has(+ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
+    &:has(+ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
+    &:has(+ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
+    &:has(+ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
+    &:has(+ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
+    &::before {
+      content: '';
+      inline-size: 1.5rem;
+      block-size: .875rem;
+      mask: url("./reasoning.svg") center / contain no-repeat;
+      background: linear-gradient(to right, var(--bar-color) calc(100% * var(--bars) / 6), var(--ctp-surface2) 0);
+    }
+    & > span {
+      position: absolute;
+      inset-block-end: calc(100% + .375rem);
+      pointer-events: none;
+      clip-path: inset(50%);
+      background: var(--ctp-crust);
+      color: var(--ctp-text);
+      padding: .25rem .5rem;
+      border-radius: .375rem;
+      white-space: nowrap;
+      & > :first-child { display: inline; }
+      & > :nth-child(2) { display: none; }
+    }
+    &:is(:hover, :focus-visible):not([aria-expanded="true"]) > span { clip-path: none; }
+  }
+}
 [data-composer-footer] [data-error-line] { overflow-wrap: anywhere; }
 
 /* Pi's native compact figures: the meter opens context AND cache details when

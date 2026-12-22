@@ -1,4 +1,6 @@
 {
   "pi.coding.new-session": { "add": ["ctrl+n"] },
+  "pi.transcript.queue": { "add": ["ctrl+enter"] },
+  "pi.transcript.send-other": { "remove": ["mod+enter"], "add": ["ctrl+alt+enter"] },
   "david.sessionkeys.archive-current": { "add": ["ctrl+shift+s"] }
 }

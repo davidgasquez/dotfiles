@@ -3,6 +3,6 @@
   "name": "david.sidebar",
   "title": "Sidebar Chevron",
   "version": "0.1.0",
-  "description": "Keep workspace icons visible and put the expand/collapse button after the sidebar row menu.",
-  "requires": ["pi.coding"]
+  "description": "Start sessions from project rows and keep workspace icons visible beside the name.",
+  "requires": ["pi.coding", "pi.sessions"]
 }

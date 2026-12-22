@@ -1,11 +1,12 @@
 # Sidebar Chevron
 
-A web-only Pi Roam plugin. Workspace icons stay on the left. Hover a row or
-focus it with the keyboard to reveal its expand/collapse button after **⋯**.
-The arrow stays visible on devices without hover. Session rows are unchanged.
+Hover a project row or focus it with the keyboard to reveal **+**, **⋯** and
+the expand/collapse arrow. **+** opens the new-session composer with that
+project selected. It appears only where you can create sessions. The controls
+stay visible on devices without hover. Session rows are unchanged.
 
-This stylesheet leaves the original button, link, menu and event handlers in
-place. It needs Coding, not a particular theme or icon provider. With
+The web plugin puts **+** in the existing menu button group and leaves the
+original controls in place. It needs no particular theme or icon provider. With
 `david.project-icons` the logo already lives inside the link, so that row
 needs no extra left inset. Disable **Sidebar Chevron** in Plugins to remove
 these overrides; Project Icons still controls its own project layout.
@@ -19,5 +20,6 @@ The layout assumes a direct row with a fold button containing icon and chevron
 spans. If that structure changes, the selector deliberately stops matching.
 
 Check a project with an emoji and a nested stock workspace. Hover should keep
-the icon and name stationary; the menu and arrow should be separate targets.
+the icon and name stationary. Check that **+** on a folded project opens the
+composer for that project without toggling the fold or opening the menu.
 Check Tab and Enter, rename, a session disclosure and the touch drawer.
