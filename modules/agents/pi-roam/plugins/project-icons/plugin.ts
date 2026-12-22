@@ -5,7 +5,7 @@ export const messages = projectIcons.messages({
   en: {
     change: "Change icon…",
     title: (name: string) => "Icon for " + name,
-    custom: "Paste an emoji or symbol",
+    custom: "Emoji or symbol",
     invalid: "Enter one emoji or symbol.",
     use: "Use icon",
     reset: "Automatic",

@@ -3,3 +3,19 @@
   gap: var(--semantic-dimension-space-gap-small);
 }
 [data-pane-group-end] > [data-auto-commit] { order: -1; }
+
+/* Match the rail opener's touch target in the phone bar. */
+[data-top-bar="phone"] [data-auto-commit] {
+  inline-size: var(--semantic-dimension-size-x-large);
+  block-size: var(--semantic-dimension-size-x-large);
+}
+
+/* The heading follows the breadcrumb separator and the real commit button. */
+[data-standalone-phone-bar] [data-title-bar-title] :has(> [data-auto-commit]) {
+  & > h1 { order: 1; }
+  & > [data-auto-commit] {
+    flex: none;
+    align-self: center;
+    outline-offset: -2px;
+  }
+}

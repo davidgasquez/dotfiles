@@ -91,7 +91,10 @@ function Follow({ session, insert, focus, where }: ComposerButtonProps & { sessi
       arrow = document.createElement("button");
       arrow.type = "button";
       arrow.dataset.nextAccept = "";
-      arrow.textContent = matchMedia("(pointer: coarse)").matches ? "→" : "Tab";
+      const touch = matchMedia("(pointer: coarse)");
+      const label = () => { arrow!.textContent = touch.matches ? "→" : "Tab"; };
+      label();
+      touch.addEventListener("change", label, { signal });
       arrow.title = "Insert suggestion (Tab or →): " + text;
       arrow.setAttribute("aria-label", arrow.title);
       arrow.setAttribute("aria-keyshortcuts", "Tab ArrowRight");

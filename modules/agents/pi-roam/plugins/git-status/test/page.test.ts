@@ -8,7 +8,7 @@ import { BACKGROUND_CONTEXT, withAbortSignal } from "@earendil-works/pi-roam/v1"
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BROWSER_SKIP, DESKTOP, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP, DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
 
 it("shows Git counts, opens the local commit confirmation and clears clean projects on focus", { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
   const context = withAbortSignal(AbortSignal.timeout(55000), BACKGROUND_CONTEXT);
@@ -88,6 +88,30 @@ it("shows Git counts, opens the local commit confirmation and clears clean proje
     assert.equal(await browser.evaluate(input), "");
     await browser.escape();
     await browser.wait(`!${confirm}`);
+    // On touch, New and More stay visible instead of replacing the counts on hover.
+    await browser.size({ ...PHONE, width: 320 });
+    const title = '[data-standalone-phone-bar] [data-title-bar-title]';
+    await browser.wait(`document.querySelector('${title} ${commit}')`);
+    const logo = await browser.box(`${title} [data-project-icon]`);
+    const mobileCommit = await browser.box(commit);
+    const heading = await browser.box(`${title} [data-coding-title="session"]`);
+    assert.ok(mobileCommit.width >= 44 && logo.x + logo.width <= mobileCommit.x);
+    assert.ok(Math.abs(mobileCommit.x + mobileCommit.width - heading.x) < 1, "Commit immediately before the session name");
+    await browser.click(commit);
+    await browser.wait(confirm);
+    await browser.escape();
+    await browser.wait(`!${confirm}`);
+    await browser.click("[data-coding-rail-open]");
+    await browser.wait(`${status}?.getBoundingClientRect().height > 0`);
+    assert.ok(await browser.evaluate(`(() => {
+      const item = ${row};
+      const name = item.querySelector('[data-coding-row-name]').getBoundingClientRect();
+      const counts = item.querySelector('[data-git-status]');
+      const badge = counts.getBoundingClientRect();
+      const add = item.querySelector('[data-sidebar-new-session]').getBoundingClientRect();
+      return badge.height > 0 && badge.top >= name.bottom && badge.right <= add.left &&
+        counts.scrollWidth <= counts.clientWidth;
+    })()`), "Git totals fit below the project name and before the touch controls");
     await rm(join(folder, "fresh"));
     await browser.evaluate(`window.dispatchEvent(new Event('focus'))`);
     await browser.wait(`!${status}`);

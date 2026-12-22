@@ -21,21 +21,24 @@ const request = `Auto-commit: spawn one Pi subagent with forked context to revie
 Follow repository instructions and hooks. Review status and diffs. If anything is staged, commit only the reviewed index as-is. Otherwise stage only specific reviewed changes from this session. Leave unrelated work untouched. Recheck the staged diff before committing. Stop on conflicts, concurrent edits, secrets, unrelated staged work, unclear scope or nothing to commit. Never push, amend or discard changes.
 Wait for the subagent and report the hash and subject or why it stopped.`;
 
-// The + lives in the transcript's tab strip, outside Chrome's title-bar items.
-// Follow just the path to its group when panes are replaced or split.
+// Phones: next to the session heading, after any project logo and subtitle.
+// Desktop: next to + in the transcript's tab strip. Keep the title-bar item
+// as the fallback for hosts without a visible title or tab strip.
 function useToolbar(session: SessionId) {
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
   const narrow = useNarrowViewport();
   useLayoutEffect(() => {
-    if (narrow) return;
-    const selector = `[data-coding-session="${CSS.escape(session)}"] [data-pane-tabs]:has([data-pane-tab="transcript"]) > [data-pane-group-end]`;
+    const selector = narrow
+      ? '[data-standalone-phone-bar] [data-title-bar-title] > :has(> h1 [data-coding-title="session"])'
+      : `[data-coding-session="${CSS.escape(session)}"] [data-pane-tabs]:has([data-pane-tab="transcript"]) > [data-pane-group-end]`;
     const observer = new MutationObserver(find);
     function find() {
       observer.disconnect();
       const end = document.querySelector<HTMLElement>(selector);
       setToolbar(end);
       if (!end) {
-        observer.observe(document.body, { childList: true, subtree: true });
+        const root = narrow ? document.querySelector('[data-title-bar-slot="title"]') : null;
+        observer.observe(root ?? document.body, { childList: true, subtree: true });
         return;
       }
       for (let node = end.parentElement; node; node = node.parentElement) {
@@ -47,7 +50,7 @@ function useToolbar(session: SessionId) {
     find();
     return () => observer.disconnect();
   }, [session, narrow]);
-  return narrow ? null : toolbar;
+  return toolbar;
 }
 
 function CommitButton({ session }: { session: SessionId }) {

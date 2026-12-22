@@ -52,6 +52,8 @@
 
   @media (width < 48rem) {
     --sidebar-toggle: var(--semantic-dimension-size-x-large);
+    &:has([data-sidebar-new-session]) { grid-template-columns: minmax(0, 1fr) max-content var(--sidebar-toggle); }
+    column-gap: 0;
     padding-inline-end: 0;
 
     & > button[data-coding-fold] {

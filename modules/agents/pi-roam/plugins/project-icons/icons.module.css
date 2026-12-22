@@ -52,6 +52,21 @@
 [data-title-bar-title]:has([data-coding-title="session"]) > .title { display: none; }
 [data-standalone-phone-bar] [data-title-bar-title]:has([data-coding-title="session"]) > .title { display: inline-flex; }
 
+/* On phones the title is a flex row with its own gap. When the project name
+   would crowd out the session, keep the logo as the project cue instead. */
+[data-standalone-phone-bar] .title { margin-inline-end: 0; }
+/* Pi infers a subtitle from a sibling after the heading. The appended logo
+   isn't a subtitle and shouldn't introduce a leading slash on a project. */
+[data-standalone-phone-bar] [data-title-bar-title]:has(> .title):not(:has(> [data-title-bar-subtitle]))
+  > :has([data-coding-title])::before { display: none; }
+/* The title can also contain a 48px action before the session name. */
+@container (width < 20.5rem) {
+  [data-standalone-phone-bar] [data-title-bar-title]:has(> .title) {
+    & > [data-title-bar-subtitle] { display: none; }
+    & > :has([data-coding-title="session"])::before { display: none; }
+  }
+}
+
 .options {
   display: flex;
   align-items: center;

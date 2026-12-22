@@ -701,6 +701,18 @@ html:root[data-color-scheme="dark"] {
       }
     }
 
+    /* Give the model label the remaining space before wrapping a phone toolbar.
+       Keep the location and usage controls together and large enough to tap. */
+    @media (pointer: coarse) {
+      [data-composer-footer] {
+        & > :has(> [data-providers-picker]) { flex: 1 1 7rem; }
+        & > :has(> [data-composer-figures]) { align-items: center; }
+        & :is(button[data-providers-picker], [data-sessions-location], [data-figure]) { min-block-size: 2rem; }
+        & :is([data-providers-thinking], [data-sessions-location]) { inline-size: 2.25rem; }
+        & :is([data-providers-name], [data-figure="cost"] [data-figure-value]) { inset-block-start: 0; }
+      }
+    }
+
     /* Slim chrome; respect native window chrome and Pi's reserved drag regions. */
     [data-bar="row"]:has([data-coding-app="desktop"]) { --row-height: var(--titlebar-area-height, 3rem); }
     [data-title-bar][data-top-bar="row"] [data-account] {
@@ -1542,6 +1554,18 @@ html:root:not([data-color-scheme]) {
         block-size: 1.125rem;
         background: currentColor;
         mask: url("./paperclip.svg") center / contain no-repeat;
+      }
+    }
+
+    /* Give the model label the remaining space before wrapping a phone toolbar.
+       Keep the location and usage controls together and large enough to tap. */
+    @media (pointer: coarse) {
+      [data-composer-footer] {
+        & > :has(> [data-providers-picker]) { flex: 1 1 7rem; }
+        & > :has(> [data-composer-figures]) { align-items: center; }
+        & :is(button[data-providers-picker], [data-sessions-location], [data-figure]) { min-block-size: 2rem; }
+        & :is([data-providers-thinking], [data-sessions-location]) { inline-size: 2.25rem; }
+        & :is([data-providers-name], [data-figure="cost"] [data-figure-value]) { inset-block-start: 0; }
       }
     }
 

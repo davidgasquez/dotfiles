@@ -11,3 +11,21 @@
 }
 .plus { color: var(--semantic-color-text-positive); }
 .minus { color: var(--semantic-color-text-negative); }
+
+/* The phone drawer and touch-only sidebar keep the row actions visible. Use
+   the name's grid column below the link instead of competing with those buttons
+   in Pi's 40% end cell. The row itself is the positioned grid container. */
+@media (width < 48rem), (hover: none) {
+  [data-coding-rail] [data-coding-item-of="place"] > :has(> a[data-coding-row] > [data-project-icon]):has(.counts) {
+    & > a[data-coding-row] { margin-block-end: 1rem; }
+    & .counts {
+      position: absolute;
+      grid-column: 1 / 2;
+      inset-inline: 0;
+      inset-block-end: .125rem;
+      /* Let the indent shrink before clipping long counts in a nested row. */
+      &::before { content: ""; flex-basis: calc(var(--rail-step) - .5em); }
+      overflow: hidden;
+    }
+  }
+}

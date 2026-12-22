@@ -20,6 +20,10 @@
   width: 23px; height: 23px; text-align: center; cursor: pointer; box-shadow: 0 0 0 1px #ffffff38;
 }
 .remove:hover { background: #101015; }
+@media (pointer: coarse) {
+  /* Leave the center of the thumbnail free for opening the preview. */
+  .remove { width: 30px; height: 30px; font-size: 21px; line-height: 30px; }
+}
 .strip button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .missing { display: block; font-size: 10px; padding: 32px 5px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 58px; }
 .lightbox { margin: auto; background: transparent; padding: 0; border: none; max-width: 94vw; max-height: 90dvh; }

@@ -164,6 +164,12 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       await browser.call("Input.insertText", {text: "check once more"});
       await browser.click("[data-composer-send]");
       await visible();
+      // An already visible suggestion must follow a change of primary pointer.
+      await browser.size(DESKTOP);
+      await browser.wait(`document.querySelector('[data-next-accept]')?.textContent === 'Tab'`);
+      await browser.size(PHONE);
+      await browser.wait(`document.querySelector('[data-next-accept]')?.textContent === '→'`);
+      await visible();
       await browser.click(editor);
       await browser.call("Input.insertText", { text: "maybe" });
       await eraseDraft();
