@@ -1,0 +1,7 @@
+{
+  "name": "pi-roam-catppuccin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.10.0" }
+}

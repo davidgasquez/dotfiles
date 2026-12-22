@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.project-icons",
+  "version": "0.1.0",
+  "title": "Project Icons",
+  "description": "Show project logos, initials or emoji beside project names in Coding.",
+  "requires": ["pi.coding", "pi.sessions", "pi.environments", "pi.files"]
+}

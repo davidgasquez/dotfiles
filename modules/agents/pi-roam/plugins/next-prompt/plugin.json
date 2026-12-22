@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.next-prompt",
+  "version": "0.1.0",
+  "title": "Next Prompt",
+  "description": "Suggest an editable follow-up after a reply. Choose a prediction model and thinking level independently of chat.",
+  "requires": ["pi.harness", "pi.sessions", "pi.providers", "pi.transcript"]
+}

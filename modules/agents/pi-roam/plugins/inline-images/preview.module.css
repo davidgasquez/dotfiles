@@ -1,0 +1,74 @@
+.card { margin: 0; width: 100%; max-width: 52rem; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.open { display: block; padding: 0; margin: 0; background: none; border: 0; cursor: zoom-in; border-radius: 10px; width: fit-content; max-width: 100%; }
+.image { display: block; max-width: 100%; max-height: 65vh; height: auto; width: auto; object-fit: contain; border-radius: 10px; }
+
+.strip {
+  order: -1; display: flex; flex: none; align-items: center; gap: 10px;
+  padding: 8px var(--composer-indent, 10px) 2px; min-width: 0;
+  overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin;
+}
+.tile {
+  position: relative; flex: 0 0 68px; height: 68px; border-radius: 9px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 19%, transparent);
+}
+.zoom, .remove, .lightbox button { display: block; padding: 0; margin: 0; border: 0; color: inherit; background: none; }
+.zoom, .zoom img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; cursor: zoom-in; }
+.remove, .lightbox span {
+  position: absolute; inset-block-start: 3px; inset-inline-end: 3px; border-radius: 50%;
+  color: white; background: rgb(14 15 23 / 83%); font: 18px/23px system-ui, sans-serif;
+  width: 23px; height: 23px; text-align: center; cursor: pointer; box-shadow: 0 0 0 1px #ffffff38;
+}
+.remove:hover { background: #101015; }
+.strip button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.missing { display: block; font-size: 10px; padding: 32px 5px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 58px; }
+.lightbox { margin: auto; background: transparent; padding: 0; border: none; max-width: 94vw; max-height: 90dvh; }
+.lightbox::backdrop { background: rgb(0 0 0 / 80%); }
+.lightbox button { cursor: zoom-out; position: relative; }
+.lightbox img { display: block; max-width: 94vw; max-height: 89dvh; object-fit: contain; }
+.lightbox span { width: 32px; height: 32px; font-size: 24px; line-height: 32px; inset-block-start: 8px; inset-inline-end: 8px; }
+
+/* The composer marks image chip hosts; sent images already carry Files' quick-look marker. */
+:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look]) [data-mention-type="pi.files.file"] > [data-file-chip="place"],
+:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look]) [data-mention-type="pi.files.file"] > [data-file-chip="place"] + [aria-hidden="true"],
+[data-inline-image-chip] [data-chip-kind="upload"] > :is(:nth-child(2), :nth-child(3), [data-upload-size]) {
+  display: none;
+}
+
+/* Keep the chip's own icon spacing, colour, tooltip and upload progress. */
+:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
+:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child > svg {
+  display: none;
+}
+:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
+:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child::before {
+  content: "";
+  box-sizing: border-box;
+  width: 88%; height: 78%; margin: auto;
+  border: 1.4px solid currentColor; border-radius: 2.5px;
+  background: radial-gradient(circle at 27% 28%, currentColor 1.25px, transparent 1.5px);
+}
+:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
+:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child {
+  position: relative;
+}
+:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
+:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child::after {
+  content: ""; position: absolute; inset: 36% 14% 20%; background: currentColor;
+  clip-path: polygon(0 82%, 27% 36%, 45% 62%, 72% 0, 100% 57%, 100% 100%, 0 100%);
+}
+
+/* The original message's text, chip and time retain their layout below the preview. */
+.sent {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; order: -1;
+  min-width: 0; max-width: 100%; margin-block: 1px 5px; user-select: none;
+}
+.sent button {
+  display: block; padding: 0; margin: 0; border: 0; background: transparent;
+  border-radius: 9px; overflow: hidden; cursor: zoom-in; min-width: 0;
+  max-width: 100%; color: inherit;
+}
+.sent button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sent img { display: block; width: auto; height: auto; max-width: min(100%, 16rem); max-height: 11rem; object-fit: contain; }
+.sent button:not(:only-child) img { width: 6rem; height: 6rem; object-fit: cover; }
+.sent:empty { display: none; }

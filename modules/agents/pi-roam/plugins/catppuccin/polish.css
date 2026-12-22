@@ -1,0 +1,138 @@
+/* Slim chrome; respect native window chrome and Pi's reserved drag regions. */
+[data-bar="row"]:has([data-coding-app="desktop"]) { --row-height: var(--titlebar-area-height, 3rem); }
+[data-title-bar][data-top-bar="row"] [data-account] {
+  inline-size: 1.875rem;
+  min-inline-size: 1.875rem;
+  block-size: 1.875rem;
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-mantle));
+  color: var(--ctp-mauve);
+  &:hover { background: var(--ctp-surface1); }
+  & > span { display: block; font-size: 0; line-height: 1; text-overflow: clip; }
+  & > span::first-letter { font: 600 .8125rem/1 var(--semantic-font-family-ui); text-transform: uppercase; }
+}
+[data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] {
+  --tab-height: var(--title-row-block-size, 2.75rem);
+  align-items: center;
+  gap: .25rem;
+  & [data-pane-group-end] { margin-inline: auto .125rem; }
+  /* Keep + stationary before session presence resolves. No fake Share button or stale permission. */
+  &:not(:has(> [data-ctp-invite])) [data-pane-group-end] { margin-inline-end: 2.375rem; }
+  & [data-pane-tab] { max-inline-size: none; flex-shrink: 1; }
+  & [role="tab"]:has(> [data-ctp-path]) [data-pane-title] { display: none; }
+  & [role="tab"] { max-inline-size: 56vw; }
+}
+[data-ctp-path] {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: .65rem;
+  color: var(--ctp-subtext0);
+  font: var(--semantic-typography-ui-secondary);
+  & > svg { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ctp-blue); }
+  & > span, & > bdi { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  & > span:first-of-type { max-inline-size: 15vw; }
+  & > span[aria-hidden] { flex: none; color: var(--ctp-overlay1); }
+  & > bdi { color: var(--ctp-text); font-weight: 500; }
+}
+[data-ctp-invite] {
+  --app-region: no-drag;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--ctp-subtext0);
+  inline-size: 2rem;
+  block-size: 2rem;
+  cursor: pointer;
+  & > svg { inline-size: 1.125rem; block-size: 1.125rem; }
+  &:hover { background: var(--ctp-surface0); color: var(--ctp-text); }
+  &:focus-visible { outline: 2px solid var(--ctp-mauve); }
+}
+/* Only proxy the empty Invite chip when there is room. Presence, access and
+   elevated permissions stay in the dock, as does Share with multiple tabs. */
+[data-coding-here-share][data-ctp-proxied] { display: none; }
+[data-main-foot] > :has(> [data-coding-here-share][data-ctp-proxied]):not(:has([data-coding-elevated], [data-subagents-bar])) { display: none; }
+/* Reserve the final spacing before the Share response. Avoid changing inherited
+   properties across all message rows twice per switch. Keep Pi's room for real dock controls. */
+[data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar])) {
+  --transcript-dock-overlap: 1rem;
+}
+
+/* Match reading and writing edges. A narrow split should retain its native insets. */
+@container (inline-size > 42rem) {
+  [data-transcript-scroller] > [data-selectable], div:has(> [data-main-foot]) {
+    max-inline-size: 52rem;
+    --transcript-column-padding: clamp(2rem, 6cqi, 3.25rem);
+    --transcript-composer-hang: 0;
+    --transcript-composer-hang-inset: 0px;
+  }
+}
+[data-transcript-scroller], [data-me] :where(section, nav), [data-sheet-frame], [role="menu"], [data-transcript-markdown] pre {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ctp-surface2) transparent;
+  &:hover { scrollbar-color: var(--ctp-overlay0) transparent; }
+}
+/* Inherit the highlight from the root. A descendant ::selection forces Chrome
+   to recompute highlights throughout the page while typing. */
+&::selection { color: var(--ctp-text); background: color-mix(in srgb, var(--ctp-mauve) 30%, var(--ctp-base)); }
+[data-transcript-answer-foot] time { color: var(--ctp-overlay2); }
+@media (hover: hover) and (pointer: fine) {
+  [data-transcript-answer]:not(:hover,:focus-within) [data-transcript-answer-foot] > div,
+  [data-transcript-user]:not(:hover,:focus-within) [data-transcript-actions] { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-transcript-answer-foot] > div, [data-transcript-actions] { transition: opacity 130ms ease; }
+}
+[data-transcript-markdown] [data-code-snippet], [data-transcript-markdown] pre, [data-step-code] [data-code-snippet]:not([data-status="error"] *, [data-status="failed"] *) {
+  border-radius: .625rem;
+  background-color: var(--ctp-mantle);
+  --semantic-color-border-secondary: var(--ctp-rule);
+}
+[data-transcript-markdown] :is(h1,h2,h3) { letter-spacing: -.015em; }
+[data-transcript-markdown] :is(ul,ol) li::marker { color: var(--ctp-lavender); }
+[data-transcript-markdown] a:hover { text-decoration: underline; }
+
+/* Native menus and sheets retain focus management, navigation and sizing. */
+:is([role="menu"], [role="listbox"], [data-me="modal"], [data-sheet-frame="modal"]) {
+  --semantic-color-border-secondary: var(--ctp-rule);
+  --semantic-dimension-radius-small: .375rem;
+  border-radius: .75rem;
+  box-shadow: 0 0 0 1px var(--ctp-rule), 0 10px 32px #1719234d;
+}
+:is([role="menu"], [role="listbox"]) {
+  background-color: var(--ctp-mantle);
+  & :is([role="menuitem"], [role="option"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+    border-radius: .375rem;
+    font-size: .875rem;
+  }
+}
+[data-me="modal"], [data-sheet-frame="modal"] { border-radius: 1rem; }
+[data-me] [data-me-section] { border-radius: .5rem; }
+[data-me] [data-me-section][aria-current] { color: var(--ctp-mauve); }
+:is([data-me="sheet"], [data-sheet-frame="drawer"][role="dialog"]) { border-start-start-radius: 1rem; border-start-end-radius: 1rem; }
+
+/* When the rail collapses Roam normally repeats the session name at right. */
+[data-title-bar-slot="title"][data-ctp-crumb]:has([data-coding-title="session"]) {
+  display: none;
+}
+[data-coding-drawer-kept] {
+  --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
+  --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
+  --semantic-dimension-radius-small: .5rem;
+  background-color: var(--semantic-color-background-canvas);
+  & [data-coding-rail] { min-block-size: 100%; gap: 1rem; padding-block-start: .5rem; }
+}
+[data-coding-strip] {
+  background: var(--ctp-mantle);
+  &::after { border-color: transparent; }
+  & [data-coding-chip]::before { border-color: transparent; }
+  & [data-coding-chip][data-active] {
+    background: transparent;
+    color: var(--ctp-text);
+    &::before { border-block-end: 2px solid var(--ctp-mauve); inset-inline: .5rem; }
+  }
+}

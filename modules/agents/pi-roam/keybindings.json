@@ -1,0 +1,4 @@
+{
+  "pi.coding.new-session": { "add": ["ctrl+n"] },
+  "david.sessionkeys.archive-current": { "add": ["ctrl+shift+s"] }
+}

@@ -64,6 +64,7 @@
         gogcli =
           nixpkgs.legacyPackages.${system}.callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/gogcli.nix"
             { };
+        pi-roam = nixpkgs.legacyPackages.${system}.callPackage ./modules/agents/pi-roam/package.nix { };
         slacrawl = nixpkgs.legacyPackages.${system}.callPackage ./modules/desktop/slacrawl.nix { };
       });
 

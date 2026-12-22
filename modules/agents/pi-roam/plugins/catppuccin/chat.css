@@ -1,0 +1,163 @@
+/* Nested under the dark root by generate.mjs. Use Pi's data attributes, not build-specific classes. */
+[data-coding-sidebar] {
+  --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
+  --semantic-color-background-fill-ghost-neutral-hover: color-mix(in srgb, var(--ctp-text) 8%, transparent);
+  --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
+  --semantic-dimension-radius-small: .375rem;
+  --rail-inset: .5rem;
+  border-inline-end-color: transparent;
+  background-color: var(--semantic-color-background-canvas);
+}
+[data-coding-sidebar]:not([data-collapsed]) {
+  inline-size: var(--rail-width, clamp(17rem, 27vw, 20rem));
+}
+[data-coding-splitter]:not(:hover, :focus-visible) { background: color-mix(in srgb, var(--ctp-text) 4%, transparent); }
+[data-coding-rail-foot] {
+  border-block-start-color: transparent;
+  --semantic-color-icon-primary: var(--ctp-subtext0);
+}
+[data-coding-sidebar] [data-coding-rail] {
+  padding-block-start: .5rem;
+  gap: 1rem;
+}
+[data-coding-sidebar] [data-coding-rail-actions] { gap: .375rem; }
+[data-coding-sidebar] [data-coding-rail-actions] [data-icon-start] {
+  min-block-size: 2.25rem;
+  font: var(--semantic-typography-ui-secondary);
+  font-weight: 500;
+}
+[data-coding-sidebar] [data-coding-new-label] { color: var(--ctp-text); }
+[data-coding-sidebar] [data-coding-new] svg { color: var(--ctp-mauve); }
+[data-coding-sidebar] [data-coding-rail] :has(> :is([data-coding-row], [data-coding-thing])) {
+  min-block-size: 2.25rem;
+  border-radius: .375rem;
+}
+[data-coding-sidebar] [data-coding-row][aria-current="page"] {
+  color: var(--ctp-text);
+  font-weight: 500;
+}
+/* Let the root tree take the unused height above the sidebar footer. */
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-rail-scroll] > :has(> [data-coding-rail]) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+:is([data-coding-sidebar], [data-coding-drawer-kept]) :is(
+  [data-coding-rail], [data-coding-browse], [data-coding-section]:has(> [data-coding-places]),
+  [data-coding-places], [data-coding-places] > [data-coding-level]
+) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-archive] {
+  order: 1;
+  margin-block-start: auto;
+  padding-block-start: .375rem;
+  background: var(--semantic-color-background-canvas);
+}
+/* Keep the folded shortcut visible on long lists, but let expanded rows scroll normally. */
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-archive="folded"] {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+}
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-rail-scroll]:has([data-coding-archive="folded"]) {
+  scroll-padding-block-end: 3rem;
+}
+
+/* A quiet header when Chat is the only tab. Keep the focus cue for split panes. */
+[data-coding-app] [data-pane-tabs] {
+  --tab-edge: transparent;
+  background-color: var(--ctp-mantle);
+}
+[data-coding-app] [data-pane-tabs] [data-pane-tab]::before { border-color: transparent; }
+[data-coding-app] [data-pane-tabs] [data-pane-tab][data-active] {
+  background: transparent;
+}
+[data-coding-app] [data-pane-tabs] [data-pane-tab][data-active] [data-pane-title] { font-weight: 500; }
+[data-coding-app] [data-pane-tabs]:not([data-pane-solo]) [data-pane-tab][data-active] {
+  background: var(--ctp-base);
+  border-radius: .5rem .5rem 0 0;
+}
+[data-coding-app] [data-pane-tabs]:not([data-pane-solo])[data-focused] [data-pane-tab][data-active]::before,
+[data-pane-layout] [data-direction] [data-pane-group]:not([data-zoomed]) [data-pane-tabs][data-focused] [data-pane-tab][data-active]::before {
+  inset-inline: .75rem;
+  border-block-end: 2px solid var(--ctp-mauve);
+}
+
+/* Preserve the real start marker for accessibility, but don't waste a row on it. */
+[data-transcript-scroller] [data-row-key="edge"]:has([data-transcript-edge="start"]) { padding-block: 0; }
+[data-transcript-edge="start"] {
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-transcript-user] > :first-child {
+  border-radius: 1.05rem;
+  padding-block: .6875rem;
+  padding-inline: 1rem;
+}
+[data-transcript-user="own"] > :first-child { background-color: var(--ctp-mantle); }
+[data-transcript-user] time { color: var(--ctp-overlay2); }
+[data-transcript-answer] {
+  --semantic-color-text-primary: var(--ctp-subtext1);
+  --semantic-color-border-secondary: var(--ctp-rule);
+}
+[data-transcript-markdown] :is(strong, th, h1, h2, h3, h4) { color: var(--ctp-text); }
+[data-transcript-markdown] :is(td, th) { padding-block: .4375rem; }
+[data-transcript-markdown] table { border-block-end: 1px solid var(--ctp-rule); }
+[data-transcript-markdown] code:not(pre *) {
+  border-radius: .3rem;
+  color: var(--ctp-teal);
+  font-size: .94em;
+}
+
+/* Keep keyboard focus, drag/drop, wrapping, and the footer's native small-screen layout. */
+[data-composer-field] {
+  --composer-radius: 1rem;
+  background: var(--ctp-surface0);
+  border: 1px solid color-mix(in srgb, var(--ctp-text) 5%, transparent);
+  border-radius: var(--composer-radius);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--ctp-crust) 14%, transparent);
+  padding-block: .5rem;
+  padding-inline: .5rem;
+}
+[data-composer-field]:hover { border-color: color-mix(in srgb, var(--ctp-text) 17%, transparent); }
+[data-composer-field]:focus-within { border-color: color-mix(in srgb, var(--ctp-mauve) 45%, transparent); }
+[data-composer-field][data-drag-over] { outline: 2px solid var(--ctp-mauve); }
+[data-composer-field] [data-message]:not([data-chip-armed]) { caret-color: var(--ctp-mauve); }
+[data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext0); }
+[data-composer-field] :is([data-composer-send], [data-composer-stop]) { border-radius: 50%; }
+[data-composer-send] { color: var(--ctp-crust); }
+[data-composer-send]::before { background: var(--ctp-mauve); }
+[data-composer-send]:enabled:hover::before { background: var(--ctp-pink); }
+[data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"]) {
+  color: var(--ctp-subtext0);
+  opacity: 1;
+}
+[data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"])::before {
+  background: var(--ctp-surface1);
+}
+[data-composer-footer] {
+  margin-inline: .5rem;
+  --semantic-color-text-primary: var(--ctp-subtext0);
+  --semantic-color-icon-primary: var(--ctp-subtext0);
+}
+
+@media (min-width: 48rem) and (not (pointer: coarse)) {
+  [data-transcript-markdown] {
+    --semantic-typography-prose-primary-font-size: .875rem;
+    --semantic-typography-prose-primary-line-height: 1.625;
+    --semantic-dimension-space-flow-small: .625rem;
+  }
+  [data-transcript-markdown] > *, [data-transcript-markdown] :is(p, li, th, td),
+  [data-transcript-user] > :first-child, [data-composer-field] [data-message] {
+    font-size: .875rem;
+    line-height: 1.625;
+  }
+  [data-composer-field] [data-message] { min-block-size: 3.375rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-composer-field] { transition: border-color 140ms ease; }
+}

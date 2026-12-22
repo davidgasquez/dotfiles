@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.auto-commit",
+  "version": "0.1.0",
+  "title": "Auto-commit",
+  "description": "Ask a Pi subagent to review and commit this Coding session’s changes locally.",
+  "requires": ["pi.chrome", "pi.coding", "pi.sessions", "pi.subagents", "pi.commands", "pi.transcript"]
+}

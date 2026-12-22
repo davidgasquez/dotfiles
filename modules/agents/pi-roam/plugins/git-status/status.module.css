@@ -1,0 +1,13 @@
+.counts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .5em;
+  font-size: .75rem;
+  line-height: 1;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.plus { color: var(--semantic-color-text-positive); }
+.minus { color: var(--semantic-color-text-negative); }

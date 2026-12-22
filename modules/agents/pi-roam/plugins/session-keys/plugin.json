@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.sessionkeys",
+  "version": "0.1.0",
+  "title": "Session Keys",
+  "description": "Cycle through sessions in sidebar order and copy session mentions from the sidebar.",
+  "requires": ["pi.coding", "pi.mentions", "pi.sessions"]
+}

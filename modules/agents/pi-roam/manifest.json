@@ -1,0 +1,28 @@
+{
+	"format": 2,
+	"build": "202612211633",
+	"sha": "dadd95045c6902b9c05c4f19a0e35bd7c788c553",
+	"node": "v26.15.1",
+	"piEnv": "1.10.0-build.202612211633",
+	"pieces": {
+		"pi-roam": { "file": "pi-roam-202612211633.tar.gz", "sha256": "2cdf2cf46eb96694ec51419f9534ada349438ea649ede76ee091a9e57dd31c22", "size": 43407471 },
+		"node": {
+			"darwin-arm64": { "file": "node-v26.15.1-esbuild-0.28.2-darwin-arm64.tar.gz", "sha256": "42f33f7c3db43bfa3ecfa3e9e00bfe797f5c53540da1ac74ed4311bc1f696c79", "size": 50588167 },
+			"darwin-x64": { "file": "node-v26.15.1-esbuild-0.28.2-darwin-x64.tar.gz", "sha256": "8012dc6af48462c400126b5ff8372e9a4454f7aa5f201c34793ca6cc5bec5cc9", "size": 52215162 },
+			"linux-arm64": { "file": "node-v26.15.1-esbuild-0.28.2-linux-arm64-atomic-8af50749802af8f85daf9e88.tar.gz", "sha256": "8af50749802af8f85daf9e88fdbd0e219e5ea1ceb3421cddac8eb9a8c5c0a277", "size": 55719436 },
+			"linux-x64": { "file": "node-v26.15.1-esbuild-0.28.2-linux-x64-atomic-5d56a4356945d72d0279f4c3.tar.gz", "sha256": "5d56a4356945d72d0279f4c3639103a393dd7d19750bddb0033239e29a54c8bf", "size": 56719151 },
+			"windows-arm64": { "file": "node-v26.15.1-esbuild-0.28.2-windows-arm64.tar.gz", "sha256": "78bb4febcdacfa0ac2892422ad4273bdf797f8132db986cb3fd8713821442bf3", "size": 39938366 },
+			"windows-x64": { "file": "node-v26.15.1-esbuild-0.28.2-windows-x64.tar.gz", "sha256": "9df2de7a41c2657dce1874d4a574e2349ce6ab2057276194ce8eb8a77259ae96", "size": 44781601 }
+		},
+		"piEnv": {
+			"android-arm64": { "file": "pi-env-1.10.0-build.202612211633-android-arm64.tar.gz", "sha256": "80e5a7d4d08777ca7a4767cf54c12bfe10d8c49c0b14961999411ad5692dabdf", "size": 3009860 },
+			"android-x64": { "file": "pi-env-1.10.0-build.202612211633-android-x64.tar.gz", "sha256": "a9c610b47a41695b7388c5a11cbf8a5deab05afab513d951b6523f0b9201a1ad", "size": 3158957 },
+			"darwin-arm64": { "file": "pi-env-1.10.0-build.202612211633-darwin-arm64.tar.gz", "sha256": "682ea11d6e799d389d706edb47d33636fdc820f2334cc593247db7b533fc8458", "size": 2855363 },
+			"darwin-x64": { "file": "pi-env-1.10.0-build.202612211633-darwin-x64.tar.gz", "sha256": "5a67de996022a608f9e6e4fdc2cc8348ea4682da6af1a00e18bc8857f29d091f", "size": 3059400 },
+			"linux-arm64": { "file": "pi-env-1.10.0-build.202612211633-linux-arm64.tar.gz", "sha256": "3765ea2b809c84727bfda0be1ffa6889f84796537063ed48994096a83bbd596d", "size": 2965409 },
+			"linux-x64": { "file": "pi-env-1.10.0-build.202612211633-linux-x64.tar.gz", "sha256": "e2b0001a9c69326fdc62dcfbbf41bd8147928091185263be1d7495d945791b5b", "size": 3232022 },
+			"windows-arm64": { "file": "pi-env-1.10.0-build.202612211633-windows-arm64.tar.gz", "sha256": "6391468eaeaa80863f087578669726471b7fdfddb2e33b2a1e7fc74db9019922", "size": 3539263 },
+			"windows-x64": { "file": "pi-env-1.10.0-build.202612211633-windows-x64.tar.gz", "sha256": "1e5808d73a6bf99775b715bd643c275f6e71eaab9713eb28573d29728b14e3fd", "size": 3644790 }
+		}
+	}
+}

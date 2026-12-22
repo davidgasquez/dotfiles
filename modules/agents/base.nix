@@ -23,6 +23,7 @@ in
     ./claude.nix
     ./codex.nix
     ./pi.nix
+    ./pi-roam
     ./t3code.nix
   ];
 

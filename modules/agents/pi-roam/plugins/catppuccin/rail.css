@@ -1,0 +1,182 @@
+/* Desktop only. Position the real home link and sidebar toggle, leaving their
+   handlers, tooltips and focus intact. Respect the host's reserved title row. */
+[data-coding-sidebar]:not([data-collapsed]) {
+  position: relative;
+  --rail-brand-top: calc(var(--title-row-block-size, 0px) + .75rem);
+}
+[data-coding-sidebar]:not([data-collapsed]) > :has([data-coding-rail-scroll]) {
+  margin-block-start: 2.875rem;
+}
+[data-coding-sidebar]:not([data-collapsed]) :is([data-coding-pi-mark], [data-coding-rail-collapse]) {
+  position: absolute;
+  inset-block-start: var(--rail-brand-top);
+  margin: 0;
+  z-index: 1;
+  --app-region: no-drag;
+}
+[data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark] {
+  inset-inline-start: calc(var(--rail-inset) + var(--rail-row-start));
+  display: inline-flex;
+  align-items: center;
+  gap: .625rem;
+  inline-size: max-content;
+  text-decoration: none;
+  border-radius: .375rem;
+}
+[data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark]::after {
+  content: "Pi Roam";
+  font: var(--semantic-typography-ui-secondary);
+  font-weight: 600;
+  letter-spacing: -.015em;
+  color: var(--ctp-text);
+}
+[data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-collapse] {
+  inset-inline-end: 1rem;
+  color: var(--ctp-subtext0);
+}
+[data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-foot] {
+  justify-content: flex-start;
+  gap: .875rem;
+}
+
+/* Search, New and its native overflow menu share a row. Any extra plugin
+   actions get their own line rather than shrinking the search target. */
+[data-coding-sidebar] [data-coding-rail-actions] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+[data-coding-sidebar] [data-coding-rail-actions] > [data-command-menu-button] {
+  grid-area: 1 / 1;
+  background-color: color-mix(in srgb, var(--ctp-text) 5%, transparent);
+  border-radius: .5rem;
+}
+[data-coding-sidebar] [data-coding-rail-actions] > [data-command-menu-button]:hover {
+  background-color: var(--ctp-surface0);
+}
+[data-coding-sidebar] [data-coding-rail-actions] > :has(> [data-coding-new]) {
+  grid-area: 1 / 2;
+  padding-inline-end: .375rem;
+}
+[data-coding-sidebar] [data-coding-rail-actions] > :not([data-command-menu-button], :has(> [data-coding-new])) {
+  grid-column: 1 / -1;
+}
+[data-coding-sidebar] [data-coding-rail-actions] [data-coding-new] {
+  padding-inline: .5rem;
+  gap: .25rem;
+}
+[data-coding-sidebar] [data-coding-new-more] { opacity: 1; }
+
+/* Label only the first ungrouped session at Global, never pins or projects. */
+[data-coding-sidebar] [data-ctp-global-rail] [data-coding-places] > [data-coding-level] > ul > :nth-child(1 of [data-coding-item-of="session"])::before {
+  content: "No project";
+  display: block;
+  padding: .375rem var(--rail-row-start) .5rem;
+  color: var(--ctp-subtext0);
+  font: var(--semantic-typography-ui-tertiary);
+  font-weight: 500;
+}
+[data-coding-sidebar] [data-coding-item-of="place"] > :has(> [data-coding-row]) {
+  margin-block-start: .375rem;
+}
+[data-coding-sidebar] [data-coding-item-of="place"] > * > [data-coding-row] { font-weight: 500; }
+[data-coding-sidebar] :has(> [data-coding-row][aria-current="page"])::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .25rem;
+  inset-block: .5625rem;
+  inline-size: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: var(--ctp-mauve);
+}
+[data-coding-sidebar] [data-coding-archive-name] + span::before {
+  content: var(--rail-archive-total, none);
+  color: var(--ctp-subtext0);
+  font: var(--semantic-typography-ui-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-coding-sidebar]:not([data-collapsed]) {
+  container: ctp-rail / inline-size;
+  min-inline-size: 11rem;
+}
+@container ctp-rail (min-width: 17rem) {
+  [data-coding-rail-actions] > [data-command-menu-button]::after {
+    content: var(--rail-search-keys, none);
+    position: static;
+    margin-inline-start: auto;
+    font: var(--semantic-typography-ui-tertiary);
+    color: var(--ctp-overlay2);
+  }
+}
+@container ctp-rail (max-width: 15.99rem) {
+  [data-coding-sidebar] [data-coding-new-label] {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+  }
+}
+
+/* Use the viewer's native unread mark. Keep Pi's accessible name, click
+   target, hover menu and the higher-priority working and failure states. */
+[data-coding-rail] [data-coding-status] :is([data-session-mark="unread"], [data-ctp-first-done]) {
+  display: inline-flex;
+  align-items: center;
+  inline-size: max-content;
+  gap: .3rem;
+  color: var(--semantic-color-text-positive);
+  font: var(--semantic-typography-ui-tertiary);
+  font-weight: 500;
+  white-space: nowrap;
+  &::after { content: "Done"; }
+  & > span {
+    display: grid;
+    place-items: center;
+    inline-size: .8125rem;
+    block-size: .8125rem;
+    background: currentColor;
+    border-radius: 50%;
+  }
+  & > span::before {
+    content: "";
+    box-sizing: border-box;
+    inline-size: .44rem;
+    block-size: .25rem;
+    border-left: .1rem solid var(--ctp-crust);
+    border-bottom: .1rem solid var(--ctp-crust);
+    transform: translateY(-.04rem) rotate(-45deg);
+  }
+}
+@container ctp-rail (max-width: 14rem) {
+  [data-coding-rail] [data-coding-status] :is([data-session-mark="unread"], [data-ctp-first-done])::after { content: none; }
+}
+/* A native mark can arrive just before the summary update. */
+[data-coding-rail] [data-coding-status]:has([data-session-mark]) [data-ctp-first-done] { display: none; }
+
+/* Use the native hover group so ⋯ stays in its original column. */
+[data-ctp-archive] { display: none; }
+@media (hover: hover) and (width >= 48rem) {
+  [data-coding-sidebar] [data-ctp-archive] {
+    display: inline-grid;
+    order: -1;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: .375rem;
+    background: transparent;
+    color: var(--ctp-subtext0);
+    cursor: pointer;
+    &:is(:hover, :focus-visible) {
+      color: var(--ctp-text);
+      background: var(--semantic-color-background-fill-ghost-neutral-hover);
+    }
+    &:focus-visible { outline: 2px solid var(--ctp-mauve); }
+    &:disabled { cursor: wait; opacity: .6; }
+    & > svg { inline-size: 1rem; block-size: 1rem; }
+  }
+  [data-coding-row][hidden] ~ * [data-ctp-archive] { display: none; }
+}

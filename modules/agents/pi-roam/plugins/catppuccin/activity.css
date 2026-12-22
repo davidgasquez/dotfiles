@@ -1,0 +1,55 @@
+/* ActivityRow owns the run, timer, ticker and the action opening its Steps pane.
+   Never merge runs across replies, tool results, or the user's own messages. */
+[data-transcript-activity] {
+  box-shadow: none;
+  --semantic-dimension-radius-small: .5rem;
+  --semantic-color-background-fill-ghost-neutral-hover: color-mix(in srgb, var(--ctp-text) 5%, transparent);
+  --semantic-color-background-fill-ghost-neutral-active: color-mix(in srgb, var(--ctp-mauve) 9%, transparent);
+}
+[data-transcript-working] { color: var(--ctp-mauve); }
+[data-transcript-activity][aria-expanded="true"] > [aria-hidden="true"] > svg {
+  color: var(--ctp-mauve);
+}
+
+/* Tighten only the outer gutters; the ticker track and its touch targets use
+   Elanor's original heights. Failures keep the original full-width labels. */
+[data-transcript-scroller] [data-row-key]:has([data-transcript-activity][data-value="done"],
+    [data-transcript-call][data-status="done"], [data-transcript-shown][data-status="done"],
+    [data-transcript-results]) {
+  padding-block: .1875rem;
+}
+
+/* Lead with the actual elapsed span and native chevron. On fine pointers the
+   generated breakdown is also visible on hover, focus, and while Steps is open.
+   Leave it in the accessibility tree and keep the original labels on touch. */
+@media (hover: hover) and (pointer: fine) {
+  @container (inline-size > 28rem) {
+    button[data-transcript-activity][data-value="done"]:lang(en):not([data-active], :has([data-semantic="negative"])):has(> span[aria-hidden="true"] > span:not(:empty)) {
+      & > span[aria-hidden="true"] {
+        order: -1;
+        font: var(--semantic-typography-ui-secondary);
+        font-variant-numeric: tabular-nums;
+        color: inherit;
+      }
+      & > span[aria-hidden="true"] > span::before { content: "Worked for "; }
+      &:not(:hover, :focus-within, :active, [data-held])[aria-expanded="false"] > span:first-child:has([data-current]) {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+/* Lightweight file-style results. Leave media, code, error messages, previews,
+   title links, open buttons and focus indicators under native control. */
+[data-transcript-scroller] :is([data-transcript-call][data-status="done"],
+    [data-transcript-shown][data-status="done"], [data-transcript-results])
+    :is([data-control-item], [data-things-shown], [data-terminals-card],
+        [data-ports-card-forward], [data-ports-card-closed], [data-subagent-card]):not([data-status="error"]) {
+  --semantic-color-border-secondary: transparent;
+  --semantic-color-icon-secondary: var(--ctp-lavender);
+  --semantic-typography-ui-primary: var(--semantic-typography-ui-secondary);
+  --semantic-dimension-radius-small: .5rem;
+  padding-inline: .75rem;
+  background-color: color-mix(in srgb, var(--ctp-mantle) 60%, transparent);
+  &:is(:hover, :focus-within) { background-color: var(--ctp-mantle); }
+}

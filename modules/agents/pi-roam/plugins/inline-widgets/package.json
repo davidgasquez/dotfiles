@@ -1,0 +1,7 @@
+{
+  "name": "pi-roam-inline-widgets",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.10.0" }
+}

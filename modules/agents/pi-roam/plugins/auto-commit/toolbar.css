@@ -1,0 +1,5 @@
+[data-pane-group-end]:has(> [data-auto-commit]) {
+  reading-flow: flex-visual;
+  gap: var(--semantic-dimension-space-gap-small);
+}
+[data-pane-group-end] > [data-auto-commit] { order: -1; }

@@ -1,0 +1,21 @@
+import { int, method, obj, oneOf, plugin, Session, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
+
+export const next = plugin("david.next-prompt");
+
+const Offer = obj({
+  turn: int(),
+  state: oneOf("idle", "pending", "ready", "none", "timeout", "error"),
+  text: str({ max: 100 }),
+});
+export type Offer = Static<typeof Offer>;
+
+// Read-only snapshots plus dismissal. No page call can start a model request.
+export const Prediction = next.remote("prediction", {
+  version: 2,
+  params: { session: SessionId },
+  hostAddress: ({ session }) => Session({ session }),
+  admission: obj({}),
+  state: { offer: Offer },
+  methods: { dismiss: method(obj({ turn: int() })) },
+  ticks: { send: { gives: ["offer", "dismiss"] } },
+});

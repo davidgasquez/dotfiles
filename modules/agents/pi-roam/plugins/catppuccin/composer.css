@@ -1,0 +1,106 @@
+/* One surface behind the editor and toolbar, leaving notices in their own row above.
+   The native panel remains a size container; no buttons, portals or focus targets move in the DOM. */
+/* A session's composer is a direct child of the transcript dock. Do not
+   predicate the whole panel on descendants of the editing surface. */
+[data-main-foot] > [data-composer] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(5, auto);
+  row-gap: 0;
+  isolation: isolate;
+  --composer-frame-color: color-mix(in srgb, var(--ctp-text) 7%, transparent);
+
+  &:hover { --composer-frame-color: color-mix(in srgb, var(--ctp-text) 17%, transparent); }
+  &:focus-within { --composer-frame-color: color-mix(in srgb, var(--ctp-mauve) 42%, transparent); }
+  &::before {
+    content: '';
+    grid-area: 2 / 1 / 6 / 2;
+    pointer-events: none;
+    z-index: -1;
+    border-radius: 1rem;
+    background: var(--ctp-surface0);
+    box-shadow: inset 0 0 0 1px var(--composer-frame-color), 0 3px 12px color-mix(in srgb, var(--ctp-crust) 14%, transparent);
+  }
+  & > :first-child:not([data-composer-field]) { grid-row: 1; margin-block-end: .5rem; }
+  & > [data-composer-field] {
+    grid-area: 2 / 1 / 4 / 2;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+  & > [data-composer-footer] {
+    grid-area: 4 / 1 / 5 / 2;
+    margin: 0 .625rem .5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem;
+    min-inline-size: 0;
+  }
+}
+
+/* The usual desktop toolbar: paperclip, model, reasoning, machine, usage and Send.
+   Subgrid sizes the shared row to its tallest participant. Narrow panes, extra controls,
+   and errors get an independent, wrapping footer instead of overlapping the buttons. */
+@supports (grid-template-rows: subgrid) {
+  @container composer (inline-size >= 32rem) {
+    [data-main-foot] > [data-composer] > [data-composer-field] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      grid-row: 2 / 5;
+      row-gap: 0;
+      /* Keep the selector on the controls themselves. If the toolbar has extra
+         buttons they take the spare row above the footer, not its space. */
+      & > :last-child {
+        grid-row: 2;
+        margin-block-start: .25rem;
+        &:has(> [data-composer-attach] + :is([data-composer-send], [data-composer-stop], span):last-child) {
+          grid-row: 3;
+        }
+      }
+      & + [data-composer-footer] { grid-row: 5; }
+      & + [data-composer-footer]:has([data-composer-figures]):not(:has([data-error-line])) {
+        grid-row: 4;
+        z-index: 1;
+        margin: .125rem calc(var(--semantic-dimension-size-medium) + .875rem) .5625rem;
+        align-self: center;
+        justify-content: flex-end;
+        & > :has(> [data-composer-figures]) { margin-inline-start: 0; }
+      }
+    }
+  }
+}
+[data-composer-footer] [data-providers-picker] { font-size: .8125rem; }
+[data-composer-footer] [data-error-line] { overflow-wrap: anywhere; }
+
+/* Pi's native compact figures: the meter opens context AND cache details when
+   the cache trigger is hidden (ConversationFigures.WhileHidden); cost opens its own. */
+[data-composer-figures] {
+  --figure-reach: .375rem;
+  margin-inline-end: 0;
+  align-items: center;
+  background: color-mix(in srgb, var(--ctp-crust) 25%, transparent);
+  border-radius: .625rem;
+  color: var(--ctp-subtext1);
+  & [data-figure] { border-radius: .625rem; min-block-size: 1.625rem; align-items: center; }
+  & [data-figure="cache"],
+  & [data-figure="context"] :is([data-figure-value], [data-figure-loading]) { display: none; }
+  & [data-figure="context"] [aria-hidden="true"] > span {
+    inline-size: 2.25rem;
+    border-radius: 1rem;
+    background-color: var(--ctp-surface2);
+    overflow: hidden;
+  }
+}
+
+/* Retain the native attachment button, tooltip, keyboard shortcut and file input. */
+@supports (mask-image: linear-gradient(black, black)) {
+  [data-composer-attach] > svg { display: none; }
+  [data-composer-attach]::after {
+    content: '';
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    background: currentColor;
+    mask: url("./paperclip.svg") center / contain no-repeat;
+  }
+}

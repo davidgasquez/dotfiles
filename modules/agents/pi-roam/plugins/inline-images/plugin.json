@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.inline-images",
+  "version": "0.1.0",
+  "title": "Inline Images",
+  "description": "Show saved images directly in the conversation, with a link to the original file.",
+  "requires": ["pi.harness", "pi.sessions", "pi.files", "pi.transcript"]
+}

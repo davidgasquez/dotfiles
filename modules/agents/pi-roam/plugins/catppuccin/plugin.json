@@ -1,0 +1,7 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.catppuccin",
+  "version": "1.0.0",
+  "title": "Catppuccin Frappé",
+  "description": "Frappé with mauve accents for Pi Roam’s dark appearance. Light mode stays unchanged."
+}

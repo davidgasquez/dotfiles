@@ -1,0 +1,41 @@
+[data-next-settings] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantic-dimension-space-gap-x-small);
+  margin-block-end: var(--semantic-dimension-space-gap-small);
+  min-inline-size: 0;
+}
+
+/* Borrow Elanor's actual placeholder alignment and ellipsis, not a second editor. */
+[data-composer-field] [data-message][data-empty][data-next-prompt]:not([data-composing])::before {
+  content: attr(data-next-prompt);
+  content: attr(data-next-prompt) / "";
+  padding-inline-end: 2rem;
+  color: var(--ctp-overlay2, var(--semantic-color-text-secondary));
+}
+/* An IME may keep the underlying draft empty until composition ends. */
+[data-composer-field] [data-message][data-composing] + [data-next-accept] {
+  display: none;
+}
+[data-composer-field] [data-next-accept] {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  inset-inline-end: .5rem;
+  block-size: 1.65rem;
+  inline-size: 1.8rem;
+  font: inherit;
+  font-size: .75rem;
+  color: var(--ctp-subtext0, var(--semantic-color-text-secondary));
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: .4rem;
+  padding: 0;
+  cursor: pointer;
+}
+[data-next-accept]:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+@media (pointer: coarse) {
+  [data-composer-field] [data-next-accept] { block-size: 2rem; inline-size: 2rem; font-size: 1rem; }
+}

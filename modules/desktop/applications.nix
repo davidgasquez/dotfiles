@@ -21,6 +21,17 @@ let
       name = "Grok Bot";
       exec = lib.getExe grokBot;
     };
+    pi-roam = {
+      name = "Pi Roam";
+      exec = "${lib.getExe flakePackages.pi-roam} server";
+      service = {
+        # The startup line includes a one-time owner link.
+        StandardOutput = "null";
+        Restart = "on-failure";
+        RestartSec = 5;
+        KillMode = "mixed";
+      };
+    };
     t3code = {
       name = "T3 Code";
       exec = lib.getExe' t3code "t3code-desktop";
@@ -246,6 +257,13 @@ in
       "x-scheme-handler/sand"
     ];
     settings.StartupWMClass = "grok-bot";
+  };
+
+  xdg.desktopEntries.pi-roam = {
+    name = "Pi Roam";
+    exec = "${chrome} --app=http://127.0.0.1:8799/";
+    icon = "pi-roam";
+    categories = [ "Development" ];
   };
 
   xdg.desktopEntries.t3code = {

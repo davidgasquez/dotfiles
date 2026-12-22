@@ -1,0 +1,27 @@
+# David’s Pi Roam plugins
+
+Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect with **Apply**, without rebuilding NixOS. Each folder is an independent plugin. Pi Roam discovers it directly from `plugin.json`; do not register the same folder again as a local source.
+
+| Plugin | What it does | Plugin ID |
+| --- | --- | --- |
+| [Auto-commit](auto-commit/README.md) | Request a reviewed local commit from a subagent via the toolbar, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
+| [Auto Title](auto-title/README.md) | Names new sessions from the first message. | `david.auto-title` |
+| [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
+| [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |
+| [Git Status](git-status/README.md) | Shows uncommitted +/− counts on local project rows via Project Icons. | `david.git-status` |
+| [Inline Images](inline-images/README.md) | Shows saved images in chat and caches previews. | `david.inline-images` |
+| [Inline Widgets](inline-widgets/README.md) | Embeds interactive, themed HTML widgets in replies. | `david.inline-widgets` |
+| [Thread Memory](memory/README.md) | Searches indexed text from eligible threads on a single-user Pi. | `david.memory` |
+| [Next Prompt](next-prompt/README.md) | Suggests editable follow-ups. Configure the prediction model in Plugins. | `david.next-prompt` |
+| [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
+| [Session Keys](session-keys/README.md) | Adds keyboard navigation and session actions. | `david.sessionkeys` |
+| [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and reveals the fold button after the row menu. | `david.sidebar` |
+
+## Maintaining the plugins
+
+1. Run `pi-roam paths` to check the plugin directories. This one is `~/.config/pi/plugins/`. An instance-specific plugin under `~/.config/pi/server/<name>/plugins/` takes precedence over one with the same ID here.
+2. Edit the relevant folder in place. See its README for tests and build steps. For Catppuccin, regenerate `frappe.css` with `node generate.mjs` in `catppuccin/` instead of editing the generated file.
+3. Run `pi-roam plugin check .` from the plugin’s folder. This checks the plugin files without loading them.
+4. Review all pending changes in **Plugins**. **Apply** (or `pi-roam apply`) loads every pending change for that instance, not just the plugin you edited. Check its status and test the affected feature afterward.
+
+Use the Plugins page to disable an individual plugin without deleting its files. The list of separately registered sources can be empty even when all of these plugins are loaded.

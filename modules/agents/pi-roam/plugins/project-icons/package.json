@@ -1,0 +1,9 @@
+{
+  "name": "pi-roam-project-icons",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.10.0" },
+  "devDependencies": { "@earendil-works/pi-roam": "^1.10.0" },
+  "scripts": { "test": "node --test test/*.test.ts" }
+}

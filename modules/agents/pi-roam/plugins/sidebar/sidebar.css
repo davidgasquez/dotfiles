@@ -1,0 +1,71 @@
+/* Only Coding place rows with the original two-span FoldLead (icon + arrow).
+   Do not match session disclosures, group headings or an upstream split button. */
+[data-coding-rail] [data-coding-item-of="place"] > :has(> button[data-coding-fold] > span:first-child + span[aria-hidden]:last-child) {
+  --sidebar-toggle: var(--semantic-dimension-size-icon);
+  grid-template-columns: minmax(0, 1fr) fit-content(40%) var(--sidebar-toggle);
+  reading-flow: grid-rows;
+
+  & > button[data-coding-fold] {
+    grid-area: 1 / 3;
+  }
+
+  /* Project Icons already renders its logo inside the link. For stock rows
+     reserve the old lead column and anchor the icon to the row instead. */
+  &:not(:has(> a[data-coding-row] > [data-project-icon])) {
+    --sidebar-indent: calc(var(--rail-row-start) + var(--rail-depth, 0) * var(--rail-step));
+    padding-inline-start: calc(var(--sidebar-indent) + var(--rail-step));
+
+    & > button[data-coding-fold] {
+      position: static;
+      /* Elanor’s touch scale would also make the button a containing block. */
+      scale: none;
+      transition: none;
+    }
+
+    /* Center Elanor's hover fill via the button's flex alignment. */
+    & > button[data-coding-fold]::before {
+      inset: auto;
+      margin: 0;
+    }
+
+    & > button[data-coding-fold] > span:first-child {
+      display: inline-flex;
+      position: absolute;
+      inset-inline-start: var(--sidebar-indent);
+      inset-block: 0;
+      margin-block: auto;
+      pointer-events: none;
+    }
+  }
+
+  /* Both stock rows and Project Icons: keep the target in the grid, reveal
+     its glyph only on hover or keyboard focus. Touch always shows it. */
+  & > button[data-coding-fold] > span:last-child {
+    display: inline-flex;
+  }
+
+  @media (hover: hover) {
+    &:not(:hover):not(:has(:focus-visible)) > button[data-coding-fold] > span:last-child {
+      display: none;
+    }
+  }
+
+  @media (width < 48rem) {
+    --sidebar-toggle: var(--semantic-dimension-size-x-large);
+    padding-inline-end: 0;
+
+    & > button[data-coding-fold] {
+      inline-size: var(--sidebar-toggle);
+      block-size: var(--semantic-dimension-size-large);
+    }
+
+    /* Replace the old invisible leading hit area with a real 48 × 40 button. */
+    & > button[data-coding-fold]::after {
+      content: none;
+    }
+
+    & [data-coding-more] {
+      margin-inline-end: 0;
+    }
+  }
+}
