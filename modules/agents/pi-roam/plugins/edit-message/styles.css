@@ -1,0 +1,17 @@
+@media (hover: hover) {
+  [data-row-key]:not(:hover, :focus-within) [data-edit-message] { opacity: 0; }
+}
+[data-message-editor] {
+  width: min(42rem, 94vw);
+  max-height: 85dvh;
+  padding: 1rem;
+  color: var(--semantic-color-text-primary);
+  background: var(--semantic-color-background-surface);
+  border: 1px solid var(--semantic-color-border-secondary);
+  border-radius: 1rem;
+  margin: auto;
+  font: var(--semantic-typography-ui-primary);
+}
+[data-message-editor]::backdrop { background: var(--semantic-color-background-backdrop); }
+[data-message-editor] > div:first-child { display: flex; align-items: center; justify-content: space-between; }
+[data-message-editor] > p { font: var(--semantic-typography-ui-secondary); color: var(--semantic-color-text-secondary); margin: .5rem 0 1rem; }
