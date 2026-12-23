@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.duplicate",
+  "version": "0.1.0",
+  "title": "Duplicate Session",
+  "description": "Duplicate a conversation as a private session from the Coding sidebar.",
+  "requires": ["pi.coding", "pi.harness", "pi.sessions"]
+}
