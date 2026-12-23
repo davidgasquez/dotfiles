@@ -44,8 +44,9 @@ export default defineFacet(host => {
     admit({ workspace }, principal, self) {
       const no = deny("Project icons require access to this workspace.");
       if (principal.kind !== "person") return constant(no);
+      const yes = allow({ person: principal.person });
       const answers = givesTo(self, workspace, callerOfPrincipal(principal));
-      return self.derive([answers], ([given]) => Object.hasOwn(given, workspace) ? allow({ person: principal.person }) : no);
+      return self.derive([answers], ([given]) => Object.hasOwn(given, workspace) ? yes : no);
     },
   });
 });

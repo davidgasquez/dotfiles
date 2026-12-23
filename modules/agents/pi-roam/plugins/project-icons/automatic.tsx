@@ -16,14 +16,11 @@ async function discover(files: PlainAccess<typeof Files>, root: string, ctx: Con
   for (const folder of dirs) {
     const listed = await files.complete({ folder, prefix: "" }, ctx);
     if (listed.folder !== folder) continue;
-    const entries = listed.entries.filter(e => !e.placed);
-    if (folder === root) {
-      for (const name of ["public", "assets"]) {
-        if (entries.some(e => e.name === name && e.kind === "directory")) dirs.push(appendedPath(root, name)!);
-      }
-    }
+    // Pi Files 1.11 returns at most 20 completions even when partial is false.
+    // Skip absent names only on a short, complete listing; entry never follows the final link.
+    const entries = listed.partial || listed.entries.length >= 20 ? undefined : listed.entries.filter(e => !e.placed);
     for (const name of filesOf) {
-      if (!entries.some(e => e.name === name && e.kind === "file")) continue;
+      if (entries && !entries.some(e => e.name === name && e.kind === "file")) continue;
       const found = await files.entry({folder, name}, ctx);
       if (found.kind !== "present" || found.entry.kind !== "file" || found.entry.size > MAX_BYTES) continue;
       const {url} = await files.download({ path: appendedPath(folder, name)!, lasts: "once" }, ctx);
@@ -32,10 +29,23 @@ async function discover(files: PlainAccess<typeof Files>, root: string, ctx: Con
       const icon = await thumbnail(await res.blob(), name).catch(() => null);
       if (icon) return icon;
     }
+    if (folder !== root) continue;
+    for (const name of ["public", "assets"]) {
+      if (entries) {
+        if (!entries.some(e => e.name === name && e.kind === "directory")) continue;
+      } else {
+        const found = await files.entry({folder, name}, ctx);
+        if (found.kind !== "present" || found.entry.kind !== "directory") continue;
+      }
+      dirs.push(appendedPath(root, name)!);
+    }
   }
   return null;
 }
 
+// All surfaces holding Files for this workspace and machine share one page snapshot.
+// They write the same page slot, so only the first reader needs to publish the result.
+const scans = new WeakMap<PlainAccess<typeof Files>, { folder: string; controller: AbortController; readers: number }>();
 const deviceKind = { kind: ThisDevice } as const;
 export function Discover({workspace, done}: {workspace: WorkspaceId; done: (value: string | null) => void}) {
   const nearest = useNearestDefaults(workspace);
@@ -49,11 +59,23 @@ export function Discover({workspace, done}: {workspace: WorkspaceId; done: (valu
   const folder = local?.folder;
   useEffect(() => {
     if (!files || !folder) return;
-    const controller = new AbortController();
-    void overlap(ctx => discover(files, folder, withAbortSignal(controller.signal, ctx))).then(result => {
-      if (!controller.signal.aborted) done(result.kind === "done" ? result.value : null);
-    });
-    return () => controller.abort();
+    let scan = scans.get(files);
+    if (!scan || scan.folder !== folder) {
+      scan?.controller.abort();
+      const controller = new AbortController();
+      scan = { folder, controller, readers: 0 };
+      scans.set(files, scan);
+      void overlap(ctx => discover(files, folder, withAbortSignal(controller.signal, ctx))).then(result => {
+        if (!controller.signal.aborted) done(result.kind === "done" ? result.value : null);
+      });
+    }
+    scan.readers++;
+    return () => {
+      if (--scan.readers === 0 && scans.get(files) === scan) {
+        scans.delete(files);
+        scan.controller.abort();
+      }
+    };
   }, [files, folder, overlap, done]);
   return null;
 }

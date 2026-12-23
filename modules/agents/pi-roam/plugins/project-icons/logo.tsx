@@ -20,8 +20,7 @@ export function useChoice(workspace: WorkspaceId) {
 
 function useOverride(workspace: WorkspaceId) {
   const host = useHost();
-  const [stored] = usePageSlot(legacy, workspace);
-  const previous = parseChoice(stored);
+  const [previous] = usePageSlot(legacy, workspace);
   const hold = useChoice(workspace);
   const held = hold.kind === "ready" ? hold.held : undefined;
   const choice = held?.data.choice;
@@ -32,7 +31,8 @@ function useOverride(workspace: WorkspaceId) {
     if (choice?.chosen) slotOf(host, legacy, workspace).remove();
     else void overlap(ctx => api.save({ icon: previous, importing: true }, ctx));
   }, [api, choice, host, overlap, previous, workspace]);
-  return choice?.chosen ? choice.icon : previous;
+  // Only null means Automatic. Don't start scanning while a synced override is loading.
+  return choice?.chosen ? choice.icon : previous ?? (hold.kind === "loading" ? undefined : null);
 }
 
 export function Logo({target, preview, className = ""}: {
@@ -44,7 +44,7 @@ export function Logo({target, preview, className = ""}: {
   const icon = override ?? asset;
   const {text, hue} = monogram(target.name);
   return <span aria-hidden="true" data-project-icon="" className={`${styles.icon} ${className}`}>
-    {!override && asset === undefined && <Discover workspace={target.workspace} done={setAsset} />}
+    {override === null && asset === undefined && <Discover workspace={target.workspace} done={setAsset} />}
     {icon?.startsWith(PNG) ?
       <img alt="" draggable={false} src={icon} /> : icon ??
       <span className={styles.initials} style={{color:`light-dark(hsl(${hue} 65% 34%), hsl(${hue} 72% 75%))`}}>{text}</span>}

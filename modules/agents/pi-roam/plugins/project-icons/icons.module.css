@@ -36,7 +36,7 @@
   inline-size: 1rem;
   block-size: 1rem;
 }
-[data-coding-rail] a[data-coding-row]:has(> .leading) {
+[data-coding-rail] a[data-coding-row]:not([hidden]):has(> .leading) {
   display: inline-flex;
   align-items: center;
   gap: .625rem;

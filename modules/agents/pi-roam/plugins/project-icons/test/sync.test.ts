@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -13,6 +13,10 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
     const context = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
     const folder = await mkdtemp(join(tmpdir(), "project-icons-"));
     t.after(() => rm(folder, { recursive: true, force: true }));
+    // Empty-prefix Files completion ranks directories first and returns only 20 entries.
+    for (let i = 0; i < 20; i++) await mkdir(join(folder, `dir-${i}`));
+    const favicon = join(folder, "favicon.svg");
+    await writeFile(favicon, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="8" height="8"/></svg>');
     const page = await openPage({ plugins: [join(import.meta.dirname, "..")], as: owner, viewport: DESKTOP }, context);
     const { server, browser, as: by } = page;
     t.after(() => page.close(BACKGROUND_CONTEXT));
@@ -49,9 +53,6 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
       await browser.wait(`document.querySelector('button[aria-pressed]')`);
     }
     await picker();
-    await browser.evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === '🚀').click()`);
-    await phone.wait(`${title}?.textContent === '🚀'`);
-    await picker();
     await browser.evaluate(`(() => {
       const input = document.querySelector('input[type=file][accept*=".svg"]');
       const transfer = new DataTransfer();
@@ -62,11 +63,31 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
     })()`);
     await phone.wait(`${title}?.querySelector('img')?.naturalWidth === 64`);
     await picker();
+    await browser.evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === '🚀').click()`);
+    await phone.wait(`${title}?.textContent === '🚀'`);
+
+    // Work on and the rail request Automatic at once. One download feeds both.
+    await browser.click(row);
+    const where = `document.querySelector('[data-coding-where="${id}"] [data-project-icon]')`;
+    await browser.wait(`${where}?.textContent === '🚀'`);
+    const downloads = `performance.getEntriesByType('resource').filter(e =>
+      e.name.includes('${id}/') && new URL(e.name).pathname.endsWith('/favicon.svg')).length`;
+    assert.equal(await browser.evaluate(downloads), 0);
+    assert.equal(await phone.evaluate(downloads), 0);
+    await picker();
     await browser.evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Automatic').click()`);
-    await phone.wait(`${title}?.textContent === 'EP'`);
+    await browser.wait(`${icon}?.querySelector('img')?.naturalWidth === 64 && ${where}?.querySelector('img')?.naturalWidth === 64`);
+    await phone.wait(`${title}?.querySelector('img')?.naturalWidth === 64`);
+    assert.equal(await browser.evaluate(downloads), 1);
+
+    await rm(favicon);
     await browser.evaluate(seed);
     await page.open("/?app=pi.coding.app");
     await browser.wait(`${icon}?.textContent === 'EP' && !localStorage.getItem('${legacy}')`);
+    await browser.click(`[data-coding-item]:has(${row}) [data-coding-more]`);
+    await browser.click('[data-coding-action="pi.coding.rename"]');
+    await browser.wait(`document.querySelector('[data-coding-rename]')?.checkVisibility()`);
+    assert.equal(await browser.evaluate(`document.querySelector('${row}').checkVisibility()`), false);
     assert.deepEqual(browser.errors, []);
     assert.deepEqual(phone.errors, []);
   });
