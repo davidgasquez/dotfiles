@@ -1,6 +1,6 @@
 {
   "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "david.inline-media",
+  "name": "local.inline-media",
   "version": "0.2.0",
   "title": "Inline Media",
   "description": "Show saved images, audio and video directly in the conversation, with a link to the original file.",

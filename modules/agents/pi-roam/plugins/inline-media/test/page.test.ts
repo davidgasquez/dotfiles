@@ -24,7 +24,7 @@ it('previews attachments and plays saved audio with range access', { skip: BROWS
   const workspace = await server.host.root(async ctx => (await ctx.get(Things, {})).pi({}, ctx), context);
   const path = server.home + '/quiet.wav';
   await writeFile(path, silence());
-  const script = [callAnswer('codemode', { code: `return await tools.david__inline_media__show({path:${JSON.stringify(path)}})` }), 'Done'];
+  const script = [callAnswer('codemode', { code: `return await tools.local__inline_media__show({path:${JSON.stringify(path)}})` }), 'Done'];
   const provider = await testModelProvider(server, { by: as, workspace, script }, context);
   const session = await server.host.root(async ctx => {
     const things = await ctx.get(Things, {});

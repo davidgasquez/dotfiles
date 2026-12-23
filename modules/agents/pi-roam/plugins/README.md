@@ -9,9 +9,9 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
 | [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |
 | [Git Status](git-status/README.md) | Shows uncommitted +/− counts on local project rows via Project Icons. | `david.git-status` |
-| [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `david.inline-media` |
+| [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `local.inline-media` |
 | [Inline Widgets](inline-widgets/README.md) | Embeds interactive, themed HTML widgets in replies. | `david.inline-widgets` |
-| [Thread Memory](memory/README.md) | Searches indexed text from eligible threads on a single-user Pi. | `david.memory` |
+| [Thread Memory](memory/README.md) | Searches indexed text from eligible threads on a single-user Pi. | `local.memory` |
 | [Next Prompt](next-prompt/README.md) | Suggests editable follow-ups. Configure the prediction model in Plugins. | `david.next-prompt` |
 | [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |

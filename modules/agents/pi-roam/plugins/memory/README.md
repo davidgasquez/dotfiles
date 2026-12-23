@@ -1,6 +1,6 @@
 # Thread Memory
 
-Read-only cross-thread recall for a single-user Pi Roam 1.10. Main agents can find prior work on demand with `david__memory`. No model calls, transcript copies, background jobs or separate index. No changes to built-in plugins or roles.
+Read-only cross-thread recall for a single-user Pi Roam 1.10. Main agents can find prior work on demand with `local__memory`. No model calls, transcript copies, background jobs or separate index. No changes to built-in plugins or roles.
 
 - `list({})` — other open sessions by most recent indexed message (`at`: epoch ms, 0 if not indexed). Use `limit` and `offset` to page.
 - `search({query: '"folder picker" settings'})` — ranked excerpts, all words required. Optional `session`, `limit`, `offset`.
