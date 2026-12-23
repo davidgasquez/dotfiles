@@ -371,15 +371,6 @@ html:root[data-color-scheme="dark"] {
     }
     [data-coding-sidebar] [data-coding-new-more] { opacity: 1; }
 
-    /* Label only the first ungrouped session at Global, never pins or projects. */
-    [data-coding-sidebar] [data-ctp-global-rail] [data-coding-places] > [data-coding-level] > ul > :nth-child(1 of [data-coding-item-of="session"])::before {
-      content: "No project";
-      display: block;
-      padding: .375rem var(--rail-row-start) .5rem;
-      color: var(--ctp-subtext0);
-      font: var(--semantic-typography-ui-tertiary);
-      font-weight: 500;
-    }
     [data-coding-sidebar] [data-coding-item-of="place"] > :has(> [data-coding-row]) {
       margin-block-start: .375rem;
     }
@@ -1236,15 +1227,6 @@ html:root:not([data-color-scheme]) {
     }
     [data-coding-sidebar] [data-coding-new-more] { opacity: 1; }
 
-    /* Label only the first ungrouped session at Global, never pins or projects. */
-    [data-coding-sidebar] [data-ctp-global-rail] [data-coding-places] > [data-coding-level] > ul > :nth-child(1 of [data-coding-item-of="session"])::before {
-      content: "No project";
-      display: block;
-      padding: .375rem var(--rail-row-start) .5rem;
-      color: var(--ctp-subtext0);
-      font: var(--semantic-typography-ui-tertiary);
-      font-weight: 500;
-    }
     [data-coding-sidebar] [data-coding-item-of="place"] > :has(> [data-coding-row]) {
       margin-block-start: .375rem;
     }

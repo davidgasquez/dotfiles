@@ -5,18 +5,18 @@ import { useCommandKeys, useArchived, useNarrowViewport, type usePageView, useWo
 import { watchRegion } from "./watch.ts";
 import { memo, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 
-// Mirror Coding's root resolution. A rail rooted at a project must not say “No project”.
+// Mirror Coding’s root resolution for the archive count.
 export function Rail({ page }: { page: Extract<ReturnType<typeof usePageView>, { kind: "app" }> }) {
   const narrow = useNarrowViewport();
   const pi = useWorkspace(narrow ? undefined : PI_WORKSPACE, ["info"] as const);
   if (narrow) return null;
   const global = pi.kind === "ready" ? pi.held.data.info.workspace : undefined;
   const root = page.root ?? page.path[0]?.workspace ?? global;
-  return root === undefined ? null : <RailDetails root={root} global={root === global} />;
+  return root === undefined ? null : <RailDetails root={root} />;
 }
 
 // Share the native Archive's screen/list. Never fetch extra pages or report a partial total.
-const RailDetails = memo(function RailDetails({ root, global }: { root: WorkspaceId; global: boolean }) {
+const RailDetails = memo(function RailDetails({ root }: { root: WorkspaceId }) {
   // Install before Pi measures the toolbar, including when starting collapsed.
   const patched = useRef(false);
   useInsertionEffect(() => {
@@ -42,14 +42,12 @@ const RailDetails = memo(function RailDetails({ root, global }: { root: Workspac
   // Don't invalidate the whole document's inherited styles when a count changes.
   useLayoutEffect(() => {
     if (!rail) return;
-    rail.toggleAttribute("data-ctp-global-rail", global);
     if (shortcut && shortcut.length <= 8) rail.style.setProperty("--rail-search-keys", JSON.stringify(shortcut));
     if (count !== undefined) rail.style.setProperty("--rail-archive-total", `"${count}"`);
     return () => {
-      rail.removeAttribute("data-ctp-global-rail");
       rail.style.removeProperty("--rail-search-keys");
       rail.style.removeProperty("--rail-archive-total");
     };
-  }, [rail, global, count, shortcut]);
+  }, [rail, count, shortcut]);
   return null;
 });
