@@ -103,13 +103,19 @@ local function parked_app(workspace, app)
     workspace = "special:" .. workspace .. " silent",
     no_initial_focus = true,
   })
-  hl.bind(mainMod .. " + SHIFT + " .. app.key, function()
-    show_parked_app(workspace, app.launch)
-  end, { description = "Open " .. app.name })
+  if app.key then
+    hl.bind(mainMod .. " + SHIFT + " .. app.key, function()
+      show_parked_app(workspace, app.launch)
+    end, { description = "Open " .. app.name })
+  end
 end
 
+parked_app("pi-roam", {
+  name = "Pi Roam", key = "A", launch = "pi-roam-show",
+  match = { initial_class = "^chrome-127[.]0[.]0[.]1__-Default$", initial_title = "^127[.]0[.]0[.]1_/$" },
+})
 parked_app("t3code", {
-  name = "T3 Code", key = "A", launch = "t3code-desktop",
+  name = "T3 Code",
   match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(](Beta|Nightly)[)])?$" },
 })
 parked_app("grok", {

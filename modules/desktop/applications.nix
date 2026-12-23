@@ -14,6 +14,8 @@ let
   t3code = config.programs.t3code.package;
   chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
 
+  roamUrl = "http://127.0.0.1:8799/";
+
   # Give Wi-Fi a chance to connect at login, then let the apps handle offline mode.
   waitForNetwork = "-${pkgs.networkmanager}/bin/nm-online --quiet --timeout=10";
   backgroundApps = {
@@ -31,6 +33,17 @@ let
         RestartSec = 5;
         KillMode = "mixed";
       };
+    };
+    pi-roam-window = {
+      name = "Pi Roam window";
+      exec = "${chrome} --app=${roamUrl}?app=pi.coding.app";
+      after = [
+        "chrome-background.service"
+        "pi-roam.service"
+      ];
+      unit.Wants = [ "pi-roam.service" ];
+      # The server process starts before its HTTP listener is ready.
+      service.ExecStartPre = "${lib.getExe pkgs.curl} -fsS --retry-connrefused --retry 20 --retry-delay 1 --max-time 2 -o /dev/null ${roamUrl}";
     };
     t3code = {
       name = "T3 Code";
@@ -103,6 +116,11 @@ let
     name = "todoist-show";
     workspace = "todoist";
   };
+  roamLauncher = parkedAppLauncher {
+    name = "pi-roam-show";
+    workspace = "pi-roam";
+    service = "pi-roam-window";
+  };
   openT3Project = pkgs.writeShellApplication {
     name = "open-t3-project";
     text = ''
@@ -144,6 +162,7 @@ in
     spotify
     slack
     flakePackages.slacrawl
+    roamLauncher
     (lib.hiPrio t3codeLauncher)
     openT3Project
     t3codeNewThread
@@ -261,7 +280,7 @@ in
 
   xdg.desktopEntries.pi-roam = {
     name = "Pi Roam";
-    exec = "${chrome} --app=http://127.0.0.1:8799/";
+    exec = lib.getExe roamLauncher;
     icon = "pi-roam";
     categories = [ "Development" ];
   };
@@ -342,7 +361,8 @@ in
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ] ++ (app.after or [ ]);
       Requisite = [ "graphical-session.target" ];
-    };
+    }
+    // (app.unit or { });
     Service = {
       Type = "exec";
       ExecStart = app.exec;
