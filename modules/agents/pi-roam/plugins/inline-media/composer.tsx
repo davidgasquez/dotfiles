@@ -1,42 +1,40 @@
-import { SentImages } from "./sent.tsx";
+import { SentMedia } from "./sent.tsx";
 import { Composer, type ComposerValue } from "@earendil-works/elanor-react";
-import { isFullPath, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
-import { createPortal, type PlainAccess, useHeld } from "@earendil-works/pi-roam/v1/web";
+import { createPortal, type PlainAccess, useHeld, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { type MentionTypeEntry, MentionTypes } from "@earendil-works/pi-roam/v1/web/mentions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useImageURL } from "./image-url.ts";
-import { maxBytes, raster } from "./plugin.ts";
+import { fileSubject, mediaKind, type MediaKind, pendingMedia } from "./media.ts";
+import { Stream, Player } from "./player.tsx";
 import styles from "./preview.module.css";
 
 type Chip = { id: string; label: string; kind: string; type?: string; subject?: unknown };
-type Picture = { id: string; label: string; path?: string; machine?: MachineId };
+type Item = { media: MediaKind; id: string; label: string; path?: string; machine?: MachineId };
 
-function pictures(value: ComposerValue<Chip>): Picture[] {
-  const result: Picture[] = [];
+function attachments(value: ComposerValue<Chip>, file: MentionTypeEntry | undefined): Item[] {
+  const result: Item[] = [];
   for (const chip of value) {
     if (typeof chip === "string") continue;
-    const { id, label, kind, type, subject } = chip;
-    if (kind === "upload" && raster(label)) result.push({ id, label });
-    if (kind !== "mention" || type !== "pi.files.file" || !subject || typeof subject !== "object") continue;
-    const { path, machine } = subject as Record<string, unknown>;
-    if (typeof path === "string" && isFullPath(path) && raster(path) && !label.endsWith("/") &&
-        typeof machine === "string" && /^[^/\\?#%\s]{1,200}$/.test(machine) && machine !== "." && machine !== "..") {
-      result.push({ id, label, path, machine: machine as MachineId });
-    }
+    const { id, label, kind } = chip;
+    const subject = kind === "mention" ? fileSubject(chip, file) : undefined;
+    const media = mediaKind(subject?.path ?? (kind === "upload" ? label : ""));
+    if (media) result.push({ id, label, media, ...subject });
   }
   return result;
 }
 
-const same = (a: Picture[], b: Picture[]) => a.length === b.length && a.every((p, i) => {
+const same = (a: Item[], b: Item[]) => a.length === b.length && a.every((p, i) => {
   const q = b[i]!;
   return p.id === q.id && p.path === q.path && p.machine === q.machine && p.label === q.label;
 });
 
 // Files on the new-session screen aren't uploaded until send. Pair File objects only with the
 // new upload IDs created by this exact picker, paste or drop. Never change the upload flow.
-function usePending(field: HTMLElement | null, items: Picture[]) {
+function usePending(field: HTMLElement | null, items: Item[]) {
   const actions = Composer.useActions<Chip>();
   const [local, setLocal] = useState(new Map<string, File>());
   useEffect(() => {
@@ -45,18 +43,14 @@ function usePending(field: HTMLElement | null, items: Picture[]) {
     const options = { capture: true, signal: abort.signal };
     const capture = (list: FileList | null | undefined) => {
       if (!list?.length) return;
-      const files = Array.from(list).filter(f => f.size <= maxBytes && raster(f.name) && /^image\/(png|jpeg|webp|gif|avif)$/.test(f.type));
+      const files = Array.from(list).filter(file => mediaKind(file.name));
       if (!files.length) return;
-      const before = new Set(pictures(actions.getValue()).map(item => item.id));
+      const uploads = () => actions.getValue().filter((chip): chip is Chip => typeof chip !== "string" && chip.kind === "upload");
+      const before = new Set(uploads().map(chip => chip.id));
       // Let the composer's own event handler create the chips first.
       setTimeout(() => {
         if (abort.signal.aborted) return;
-        const added = new Map<string, File>();
-        for (const p of pictures(actions.getValue())) {
-          if (p.machine || before.has(p.id)) continue;
-          const i = files.findIndex(file => file.name === p.label);
-          if (i !== -1) added.set(p.id, files.splice(i, 1)[0]!);
-        }
+        const added = pendingMedia(files, uploads().filter(chip => !before.has(chip.id)));
         if (added.size) setLocal(old => new Map([...old, ...added]));
       }, 0);
     };
@@ -74,13 +68,13 @@ function usePending(field: HTMLElement | null, items: Picture[]) {
   return local;
 }
 
-function Thumbnail({ src, label }: { src: string; label: string }) {
+function Thumbnail({ src, label, failed }: { src: string | null | undefined; label: string; failed: (() => void) | undefined }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [bad, setBad] = useState(false);
-  if (bad) return <span className={styles.missing} title={label}>{label}</span>;
+  if (src === undefined) return null;
+  if (src === null) return <span className={styles.missing} title={label}>{label}</span>;
   return <>
     <button className={styles.zoom} type="button" title={label} aria-label={`Preview ${label}`} onClick={() => dialog.current?.showModal()}>
-      <img src={src} alt={label} draggable={false} onError={() => setBad(true)} />
+      <img src={src} alt={label} draggable={false} onError={failed} />
     </button>
     <dialog ref={dialog} className={styles.lightbox} aria-label={label} onKeyDown={e => e.stopPropagation()}>
       <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()}>
@@ -91,33 +85,38 @@ function Thumbnail({ src, label }: { src: string; label: string }) {
   </>;
 }
 
-function Pending({ file }: { file: File }) {
-  const [src, set] = useState<string>();
+function Pending({ file, media }: { file: File; media: MediaKind }) {
+  const [src, set] = useState<string | null>();
+  const bad = src === null;
   useEffect(() => {
+    if (bad) return;
     const url = URL.createObjectURL(file);
     set(url);
     return () => URL.revokeObjectURL(url);
-  }, [file]);
-  return src ? <Thumbnail src={src} label={file.name} /> : null;
+  }, [file, bad]);
+  if (media !== "image") return src ? <Player tile kind={media} label={file.name} src={src} /> : null;
+  return <Thumbnail src={src} label={file.name} failed={() => set(null)} />;
 }
 
 function Loaded({ files, path, label }: { files: PlainAccess<typeof Files>; path: string; label: string }) {
-  const [src] = useImageURL(files, path);
-  if (src === null) return <span className={styles.missing} title={label}>{label}</span>;
-  return src ? <Thumbnail src={src} label={label} /> : null;
+  const [src, failed] = useImageURL(files, path);
+  return <Thumbnail src={src} label={label} failed={failed} />;
 }
 
-function Mention({ workspace, machine, path, label }: { workspace: WorkspaceId; machine: MachineId; path: string; label: string }) {
+function Mention({ workspace, machine, path, label, media }: { media: MediaKind; workspace: WorkspaceId; machine: MachineId; path: string; label: string }) {
   const hold = useHeld(Files, { workspace, machine }, [] as const);
   if (hold.kind === "loading") return null;
-  return hold.kind === "ready" ? <Loaded files={hold.held.plain} path={path} label={label} /> : <span className={styles.missing}>{label}</span>;
+  if (hold.kind !== "ready") return <span className={styles.missing}>{label}</span>;
+  return media === "image" ? <Loaded files={hold.held.plain} path={path} label={label} /> :
+    <Stream tile kind={media} label={label} files={hold.held.plain} path={path} />;
 }
 
-export function ComposerImages({ where, focus }: ComposerButtonProps) {
+export function ComposerMedia({ where, focus }: ComposerButtonProps) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [field, setField] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setField(anchor.current?.closest<HTMLElement>("[data-composer-field]") ?? null), []);
-  const items = Composer.useValue<Chip, Picture[]>(pictures, same);
+  const fileType = useRegistry(MentionTypes)?.get("pi.files.file")?.value;
+  const items = Composer.useValue<Chip, Item[]>(value => attachments(value, fileType), same);
   const actions = Composer.useActions<Chip>();
   const status = Composer.useStatus();
   const local = usePending(field, items);
@@ -125,13 +124,13 @@ export function ComposerImages({ where, focus }: ComposerButtonProps) {
   useLayoutEffect(() => {
     const prompt = field?.querySelector("[data-message]");
     if (!prompt || !items.length) return;
-    const ids = new Set(items.map(item => item.id));
+    const ids = new Set(items.filter(item => item.media === "image").map(item => item.id));
     const mark = (node: Node) => {
       if (node instanceof HTMLElement && node.dataset.chipId !== undefined)
         node.toggleAttribute("data-inline-image-chip", ids.has(node.dataset.chipId));
     };
     prompt.querySelectorAll("[data-chip-id]").forEach(mark);
-    // Undo or editor reconciliation can replace a chip host without changing the list of pictures.
+    // Undo or editor reconciliation can replace a chip host without changing the list of attachments.
     const observer = new MutationObserver(records => {
       for (const change of records) change.addedNodes.forEach(mark);
     });
@@ -156,14 +155,14 @@ export function ComposerImages({ where, focus }: ComposerButtonProps) {
   // The slot lives in Controls. Portal to that same composer's flex field, outside its editable text.
   const root = field?.closest<HTMLElement>("[data-attach-drop]");
   return <><span ref={anchor} hidden />
-    {root && where.session && where.conversation ? <SentImages root={root} session={where.session} conversation={where.conversation} /> : null}
+    {root && fileType && where.session && where.conversation ? <SentMedia root={root} fileType={fileType} session={where.session} conversation={where.conversation} /> : null}
     {field && items.length > 0 ? createPortal(
-    <div className={styles.strip} role="group" aria-label="Attached images" data-inline-image-strip="">
-      {items.map(({ id, path, machine, label }) => {
+    <div className={styles.strip} role="group" aria-label="Attached media" data-inline-media-strip="">
+      {items.map(({ id, path, machine, label, media }) => {
         const file = local.get(id);
         return <div key={id} className={styles.tile}>
-          {path && machine ? <Mention key={`${machine}:${path}`} workspace={where.workspace} machine={machine} path={path} label={label} /> :
-            file ? <Pending file={file} /> : <span className={styles.missing}>{label}</span>}
+          {path && machine ? <Mention media={media} key={`${machine}:${path}`} workspace={where.workspace} machine={machine} path={path} label={label} /> :
+            file ? <Pending media={media} file={file} /> : <span className={styles.missing}>{label}</span>}
           <button type="button" className={styles.remove} title={`Remove ${label}`} aria-label={`Remove ${label}`}
             onClick={() => remove(id)} disabled={status.disabled || status.readOnly}>×</button>
         </div>;

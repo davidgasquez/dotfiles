@@ -2,6 +2,7 @@
 // Never retain a ticket or keep an access object alive for the cache.
 type Cached = { blob: Blob; path: string; modified: number; expires: number };
 type Pending = { abort: AbortController; users: number; promise: Promise<Blob | null> };
+type Load = (signal: AbortSignal) => Promise<Blob | null>;
 export type Stamp = {path: string; size: number; modified: number};
 
 export class PreviewPool {
@@ -9,6 +10,7 @@ export class PreviewPool {
   private next = 0;
   private pending = new Map<string, Pending>();
   private cached = new Map<string, Cached>();
+  private displays = new DisplayURLs();
   private bytes = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private limit: number;
@@ -17,6 +19,14 @@ export class PreviewPool {
   constructor(limit = 32 * 1024 * 1024, ttl = 30_000) {
     this.limit = limit;
     this.ttl = ttl;
+  }
+  clear() {
+    clearTimeout(this.timer);
+    delete this.timer;
+    this.cached.clear();
+    this.bytes = 0;
+    for (const task of this.pending.values()) task.abort.abort();
+    this.pending.clear();
   }
   key(scope: object, path: string) {
     let id = this.scopes.get(scope);
@@ -57,7 +67,7 @@ export class PreviewPool {
   }
   // Concurrent mounts join the same metadata check and download. A navigation away
   // aborts immediately once the last user has left, even before a fetch starts.
-  join(key: string, run: (signal: AbortSignal) => Promise<Blob | null>) {
+  join(key: string, run: Load) {
     let task = this.pending.get(key);
     if (!task) {
       const abort = new AbortController();
@@ -77,6 +87,30 @@ export class PreviewPool {
         this.pending.delete(key); joined.abort.abort();
       }
     }};
+  }
+  // Each consumer owns either a pending request or a display lease, never both.
+  show(key: string, run: Load, publish: (url: string | null, failed?: () => void) => void) {
+    const task = this.join(key, run);
+    let release: ((failed: boolean) => void) | undefined = task.release;
+    const finish = (failed: boolean) => {
+      if (!release) return;
+      release(failed);
+      release = undefined;
+      if (failed) publish(null);
+    };
+    const failed = () => finish(true);
+    void task.promise.then(blob => {
+      if (!release) return;
+      if (!blob) return failed();
+      const lease = this.displays.acquire(blob);
+      release = bad => {
+        lease.release();
+        // A newer download for this path may already have succeeded.
+        if (bad && this.cached.get(key)?.blob === blob) this.drop(key);
+      };
+      publish(lease.url, failed);
+    });
+    return () => finish(false);
   }
 }
 

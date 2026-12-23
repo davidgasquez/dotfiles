@@ -591,9 +591,9 @@ html:root[data-color-scheme="dark"] {
           grid-template-columns: minmax(0, 1fr);
           grid-template-rows: subgrid;
           row-gap: 0;
-          /* Inline Images appends its preview strip after the controls, but places it
+          /* Inline Media appends its preview strip after the controls, but places it
              before the prompt. Its hidden anchor inside a plugin slot needs no room. */
-          & > :nth-last-child(1 of :not([data-inline-image-strip])) {
+          & > :nth-last-child(1 of :not([data-inline-media-strip])) {
             grid-row: 4;
             margin-block-start: .25rem;
             /* Send/Stop is last, sometimes wrapped in a span. Reserve a separate
@@ -1447,9 +1447,9 @@ html:root:not([data-color-scheme]) {
           grid-template-columns: minmax(0, 1fr);
           grid-template-rows: subgrid;
           row-gap: 0;
-          /* Inline Images appends its preview strip after the controls, but places it
+          /* Inline Media appends its preview strip after the controls, but places it
              before the prompt. Its hidden anchor inside a plugin slot needs no room. */
-          & > :nth-last-child(1 of :not([data-inline-image-strip])) {
+          & > :nth-last-child(1 of :not([data-inline-media-strip])) {
             grid-row: 4;
             margin-block-start: .25rem;
             /* Send/Stop is last, sometimes wrapped in a span. Reserve a separate
