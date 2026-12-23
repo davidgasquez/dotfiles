@@ -3,49 +3,74 @@
   stdenv,
   stdenvNoCC,
   fetchurl,
+  importNpmLock,
+  makeWrapper,
   patchelf,
 }:
 
 let
-  # Update with: curl -fsSLo manifest.json https://dl.earendil.com/pi-roam/stable/manifest.json
-  manifest = lib.importJSON ./manifest.json;
-  platform =
+  # The binary installer can lag npm. The npm release includes pi-env for every SSH target.
+  # To update, copy the lock to a temporary directory, run the following there and copy it back:
+  # jq '.packages[""]' package-lock.json > package.json
+  # npm install --package-lock-only --ignore-scripts --save-exact @earendil-works/pi-roam@VERSION
+  packageLock = lib.importJSON ./package-lock.json;
+  package = packageLock.packages."";
+
+  # Roam requires >=26.15.1; the flake's nodejs_26 is still 26.15.0.
+  nodeVersion = "26.15.1";
+  node =
     {
-      x86_64-linux = "linux-x64";
-      aarch64-linux = "linux-arm64";
+      x86_64-linux = {
+        arch = "x64";
+        sha256 = "382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae";
+      };
+      aarch64-linux = {
+        arch = "arm64";
+        sha256 = "47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420";
+      };
     }
     .${stdenv.hostPlatform.system};
-  fetch =
-    piece:
-    fetchurl {
-      url = "https://dl.earendil.com/pi-roam/stable/files/${piece.file}";
-      inherit (piece) sha256;
-    };
-  # Roam copies the matching daemon to each remote machine.
-  daemons = map fetch (builtins.attrValues manifest.pieces.piEnv);
 in
 stdenvNoCC.mkDerivation {
   pname = "pi-roam";
-  version = manifest.build;
-  src = fetch manifest.pieces.pi-roam;
-  sourceRoot = ".";
-  nativeBuildInputs = [ patchelf ];
-  # Leave the bundled runtime and foreign daemons intact except for Node's loader.
+  version = package.dependencies."@earendil-works/pi-roam";
+  src = fetchurl {
+    url = "https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-linux-${node.arch}.tar.xz";
+    inherit (node) sha256;
+  };
+  npmDeps = importNpmLock { inherit package packageLock; };
+  nativeBuildInputs = [
+    makeWrapper
+    patchelf
+  ];
+  # Keep the foreign daemons intact.
   dontFixup = true;
 
   installPhase = ''
     root=$out/lib/pi-roam
-    mkdir -p $out/bin "$root/node" "$root/pi-env"
-    mv bin node_modules "$root/"
-    tar -xf ${fetch manifest.pieces.node.${platform}} -C "$root/node"
-    for archive in ${lib.escapeShellArgs daemons}; do
-      tar -xf "$archive" -C "$root/pi-env"
-    done
+    mkdir -p $out/bin "$root/node"
+    mv bin lib LICENSE "$root/node/"
     patchelf --set-interpreter '${stdenv.cc.bintools.dynamicLinker}' \
-      --set-rpath '$ORIGIN/../lib:${lib.makeLibraryPath [ stdenv.cc.cc.lib ]}' "$root/node/bin/node"
-    ln -s "$root/bin/pi-roam" $out/bin/pi-roam
-    install -Dm644 "$root/node_modules/@earendil-works/pi-roam/src/web/public/icons/icon-512.png" \
+      --set-rpath '${lib.makeLibraryPath [ stdenv.cc.cc.lib ]}' "$root/node/bin/node"
+
+    export HOME=$TMPDIR
+    cp "$npmDeps"/package*.json .
+    "$root/node/bin/node" "$root/node/lib/node_modules/npm/bin/npm-cli.js" ci \
+      --offline --ignore-scripts --no-audit --no-fund --no-bin-links
+    rm -f node_modules/.package-lock.json
+    mv node_modules "$root/"
+    roam="$root/node_modules/@earendil-works/pi-roam"
+    makeWrapper "$root/node/bin/node" "$out/bin/pi-roam" --add-flags "$roam/dist/pi-roam.js"
+    install -Dm644 "$roam/src/web/public/icons/icon-512.png" \
       "$out/share/icons/hicolor/512x512/apps/pi-roam.png"
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    test "$("$out/bin/pi-roam" --version)" = "$version"
+    cd "$out/lib/pi-roam"
+    test "$(node_modules/@earendil-works/pi-env/bin/pi-env-linux-${node.arch}/pi-env --version)" = "pi-env $version"
+    node/bin/node -e 'require("esbuild").transformSync("const x: number = 1", { loader: "ts" })'
   '';
 
   meta = {
