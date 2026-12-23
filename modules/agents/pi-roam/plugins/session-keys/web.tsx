@@ -1,8 +1,8 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { ArchiveIcon, type Command, command, useAction, useCommand, usePageView, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { type Command, command, useCommand, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef } from "react";
+import { archive, archiveControl } from "./archive.ts";
 import { copySession } from "./copy.ts";
 import { messages, sessionKeys } from "./plugin.ts";
 
@@ -12,28 +12,6 @@ const next: Command = {
 const previous: Command = {
   id: sessionKeys.id("previous"), title: messages.message("previous"), keys: ["ctrl+shift+tab", "ctrl+alt+up"],
 };
-
-const archive: Command = {
-  id: sessionKeys.id("archive-current"), title: messages.message("archive"), icon: ArchiveIcon,
-};
-
-// A new-session screen, settings or inbox can still have the old session in its path.
-// Only enable the command on the session itself, its panes, or an exact message.
-function useArchiveCurrent() {
-  const page = usePageView();
-  const leaf = page.kind === "app" && page.focus?.kind === "workspace" &&
-    [undefined, "~side", "~thing", "~c"].includes(page.piece[0]) ? page.path.at(-1) : undefined;
-  const session = leaf?.kind === SessionWorkspace.name ? leaf.workspace : undefined;
-  const current = useWorkspace(session, ["info"] as const);
-  const info = current.kind === "ready" ? current.held.data.info : undefined;
-  const parent = useWorkspace(info?.parent ?? undefined, [] as const);
-  const held = parent.kind === "ready" ? parent.held : undefined;
-  const action = useAction(held);
-  const move = held?.can.move;
-  useCommand(archive, session && info?.workspace === session && move
-    ? () => action.run(ctx => move.archiveWorkspace({ workspace: session, archived: true }, ctx))
-    : undefined);
-}
 
 // Read the live list on demand: pinned rows, open projects, loaded pages and current sort order.
 // Opening the existing link follows exactly the route Pi generated for that row.
@@ -54,10 +32,12 @@ function step(marker: HTMLElement | null, direction: 1 | -1) {
 
 function SessionKeys() {
   const marker = useRef<HTMLSpanElement>(null);
-  useArchiveCurrent();
+  const page = usePageView();
   useCommand(next, () => step(marker.current, 1));
   useCommand(previous, () => step(marker.current, -1));
-  return <span hidden ref={marker} />;
+  return <span hidden ref={marker}>
+    {page.kind === "app" && archiveControl(page, page.app.route?.parse(page.piece)?.value)}
+  </span>;
 }
 
 export default defineFacet((_host, self) => {
