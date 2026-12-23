@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { empty, lines, summary } from "../counts.ts";
+import { badge, empty, lines, summary } from "../counts.ts";
 
 it("combines additions and deletions without dropping rename-only or binary files", async () => {
   const result = await summary(async () => ({
@@ -11,7 +11,8 @@ it("combines additions and deletions without dropping rename-only or binary file
     ],
     folders: [], cut: false,
   }));
-  assert.deepEqual(result, { added: 1200, removed: 56, files: 3, partial: false });
+  assert.deepEqual(result, { added: 1200, removed: 56, files: 3, coverage: "complete" });
+  assert.equal(badge(result).fileText, undefined);
   assert.equal(lines(result.added), "1.2K");
 });
 
@@ -23,7 +24,7 @@ it("includes nested groups without double-counting their files", async () => {
     assert.equal(folder, "src/plugins");
     return { files: Array.from({ length: 100 }, () => added(2)), folders: [], cut: false };
   });
-  assert.deepEqual(result, { files: 102, added: 336, removed: 0, partial: false });
+  assert.deepEqual(result, { files: 102, added: 336, removed: 0, coverage: "complete" });
 });
 
 it("reports the file count without walking large generated trees", async () => {
@@ -31,5 +32,21 @@ it("reports the file count without walking large generated trees", async () => {
     assert.equal(folder, undefined);
     return { files: [], folders: [{ path: "dist", files: 8000 }], cut: false };
   });
-  assert.deepEqual(result, { ...empty, files: 8000, partial: true });
+  assert.deepEqual(result, { ...empty, files: 8000, coverage: "filesOnly" });
+  assert.equal(badge(result).fileText, "8K files");
+});
+
+it("marks a truncated root as a lower bound without rounding up", async () => {
+  const result = await summary(async () => ({ files: [], folders: [{ path: "dist", files: 3099 }], cut: true }));
+  const { fileText, label } = badge(result);
+  assert.equal(fileText, "3K+ files");
+  assert.match(label, /^At least 3099 changed files/);
+});
+
+it("keeps the root's exact file count when a grouped listing is cut", async () => {
+  const result = await summary(async folder => folder
+    ? { files: [], folders: [], cut: true }
+    : { files: [], folders: [{ path: "src", files: 100 }], cut: false });
+  assert.equal(badge(result).fileText, "100 files");
+  assert.match(badge(result).label, /^100 changed files/);
 });
