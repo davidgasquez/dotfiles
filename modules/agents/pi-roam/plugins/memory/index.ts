@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { Hits, Page, Read, Search } from "./own.ts";
@@ -15,15 +16,24 @@ export function withIndex<T>(file: string, run: (db: DatabaseSync) => T): T {
 export function search(db: DatabaseSync, allowed: ReadonlyMap<SessionId, string>, args: Search): Hits {
   const terms = args.query.match(/"[^"]+"|[^\s"]+/gu) ?? [];
   const match = terms.map(s => s.replaceAll('"', '')).filter(s => /[\p{L}\p{N}]/u.test(s))
-    .slice(0, 32).map(s => `"${s}"`).join(' AND ');
+    .map(s => `"${s}"`).join(' AND ');
   const ids = args.session === undefined ? [...allowed.keys()] : allowed.has(args.session) ? [args.session] : [];
   if (!match || !ids.length) return [];
-  const rows = db.prepare(`SELECT m.session, m.conversation, m.entry, m.role, m.messageAt AS at,
-    substr(snippet(message_search, 0, '', '', '…', 32), 1, 420) AS snippet
+  // Like pi.search, mark the first match before cropping: 32 tokens can span far more than 420 characters.
+  const rows = db.prepare(`WITH ranked AS MATERIALIZED (
+    SELECT m.session, m.conversation, m.entry, m.role, m.messageAt AS at, m.rowid AS id, rank,
+      snippet(message_search, 0, $marker, '', '…', 32) AS marked
     FROM message_search JOIN messages m ON m.rowid = message_search.rowid
     WHERE message_search MATCH ? AND m.session IN (SELECT value FROM json_each(?))
-    ORDER BY rank, m.messageAt DESC, m.rowid DESC LIMIT ? OFFSET ?`)
-    .all(match, JSON.stringify(ids), args.limit ?? 8, args.offset ?? 0) as unknown as Omit<Hits[number], 'name'>[];
+    ORDER BY rank, at DESC, id DESC LIMIT ? OFFSET ?
+  ), excerpt AS (
+    SELECT *, replace(marked, $marker, '') AS text, instr(marked, $marker) AS firstMatch FROM ranked
+  )
+  SELECT session, conversation, entry, role, at,
+    CASE WHEN length(text) <= 420 OR firstMatch <= 49 THEN substr(text, 1, 420)
+         ELSE '…' || substr(text, firstMatch - 48, 419) END AS snippet
+  FROM excerpt ORDER BY rank, at DESC, id DESC`)
+    .all({ marker: randomUUID() }, match, JSON.stringify(ids), args.limit ?? 8, args.offset ?? 0) as unknown as Omit<Hits[number], 'name'>[];
   return rows.map(row => ({ ...row, name: allowed.get(row.session)! }));
 }
 

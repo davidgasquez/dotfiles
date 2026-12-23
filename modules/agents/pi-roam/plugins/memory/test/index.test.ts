@@ -35,6 +35,22 @@ test('visibility is applied before ranking, paging and direct reads', () => {
   assert.deepEqual(search(db, names, {query:'\"\" * ()'}), []);
   db.close();
 });
+test('all query terms are required, even beyond the first 32', t => {
+  const db = fixture();
+  t.after(() => db.close());
+  const prefix = 'green '.repeat(32);
+  assert.equal(search(db, names, {query:prefix + 'tea'}).length, 2);
+  assert.deepEqual(search(db, names, {query:prefix + 'missing'}), []);
+});
+test('oversized excerpts retain the match without leaking markers', t => {
+  const db = fixture();
+  t.after(() => db.close());
+  db.prepare('UPDATE messages SET text=? WHERE entry=4').run('x'.repeat(500) + ' needle needle');
+  db.exec("INSERT INTO message_search(message_search) VALUES('rebuild')");
+  const [hit] = search(db, names, {query:'needle'});
+  assert.match(hit.snippet, /^…x+ needle needle$/);
+  assert.ok(Array.from(hit.snippet).length <= 420);
+});
 test('chronological tail and inclusive entry reads across gaps', () => {
   const db = fixture();
   assert.deepEqual(read(db,names,{session:open,limit:2}).map(m=>m.entry),[3,4]);
