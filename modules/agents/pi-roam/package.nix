@@ -60,6 +60,9 @@ stdenvNoCC.mkDerivation {
     rm -f node_modules/.package-lock.json
     mv node_modules "$root/"
     roam="$root/node_modules/@earendil-works/pi-roam"
+    # Roam loads built-in web facets from source. Keep its published plugin types in sync.
+    patch -d "$roam" -p1 --fuzz=0 < ${./composer-thinking.patch}
+    cp "$roam/plugins/providers/thinking-mode.d.ts" "$roam/dist/plugins/providers/"
     makeWrapper "$root/node/bin/node" "$out/bin/pi-roam" --add-flags "$roam/dist/pi-roam.js"
     install -Dm644 "$roam/src/web/public/icons/icon-512.png" \
       "$out/share/icons/hicolor/512x512/apps/pi-roam.png"
