@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 import {
-  constant, type Ctx, defineFacet, epochNow, forbidden, type JsonValue, method, type Model,
+  allow, constant, type Ctx, defineFacet, deny, epochNow, forbidden, type JsonValue, method, type Model,
   obj, type PersonId, PI_WORKSPACE, type PiRoamPrincipal, PluginError, type Static, unknown,
 } from "@earendil-works/pi-roam/v1";
 import {
@@ -9,10 +9,27 @@ import {
 } from "@earendil-works/pi-roam/v1/providers";
 import { callerKey, OwnerAccess, RolePersons, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { modelDefinition, ModelDefinitions, modelInfo, ModelRows, modelRows } from "@earendil-works/pi-roam/v1/server/providers";
-import { agyPlugin, AntigravityModels, CliStatus, messages } from "./plugin.ts";
+import { agyPlugin, AntigravityModels, CliStatus, messages, Owner } from "./plugin.ts";
 
 const provider = "antigravity" as ProviderTypeId;
 type AgyModel = Model<"antigravity-acp">;
+
+// Standard API USD per million tokens, not the price of an Antigravity subscription.
+// https://ai.google.dev/gemini-api/docs/pricing (implicit cache); https://platform.claude.com/docs/en/about-claude/pricing (5m writes).
+// Orchestrators use their named base model as a proxy; never guess prices for new model IDs.
+function rates(id: string): AgyModel["cost"] {
+  switch (id) {
+    case "gemini-pro-orchestrator-neon":
+    case "gemini-4-neon": return { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 };
+    case "gemini-pro-orchestrator":
+    case "gemini-4-carbon": return { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 };
+    case "gemini-helium":
+    case "gemini-4-hydrogen": return { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 };
+    case "claude-opus-5-5": return { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 };
+    case "claude-sonnet-5-5": return { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 };
+    default: return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  }
+}
 
 // agy models prints effort variants, but ACP and Roam both select effort separately.
 export function parseModels(output: string): AgyModel[] {
@@ -28,9 +45,8 @@ export function parseModels(output: string): AgyModel[] {
     if (!models.has(id)) models.set(id, {
       id, name: modelName, provider, api: "antigravity-acp", baseUrl: "acp://antigravity", input: ["text"], reasoning: !!effort,
       ...(effort && { thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null } }),
-      // Pi requires budgets and prices; agy controls its own context and subscription.
-      contextWindow: 1_000_000, maxTokens: 64_000,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      contextWindow: id.startsWith("gemini-") ? 1_048_576 : 1_000_000, maxTokens: 64_000,
+      cost: rates(id),
     });
     const levels = models.get(id)?.thinkingLevelMap;
     if (effort && levels) levels[effort] = effort;
@@ -55,7 +71,7 @@ async function requireOwner(ctx: Ctx<PiRoamPrincipal>, caller?: { kind: string; 
   if (sole && (!caller || (caller.kind === "person" && caller.person === sole))) {
     const access = await ctx.get(OwnerAccess, { callerKey: callerKey({ kind: "person", person: sole, name: "" }) });
     const current = roles.persons.value;
-    if (access.owner.value && current.length === 1 && current[0] === sole) return;
+    if (access.owner.value && current.length === 1 && current[0] === sole) return sole;
   }
   throw forbidden("Antigravity requires a single owner", { message: messages.message("blocked") });
 }
@@ -75,6 +91,9 @@ function requireReady(status: Listing["status"]) {
 }
 
 export default defineFacet((host, self) => {
+  host.serve(Owner, () => ({ require: (_, ctx) => requireOwner(ctx) }), {
+    admit: (_, caller) => constant(caller.kind === "worker" ? allow({}) : deny("Session worker required")),
+  });
   host.serve(Catalog, (_params, self) => {
     const persons = self.get(RolePersons, { workspace: PI_WORKSPACE }).persons;
     const listing = self.writable<Listing>({ status: "checking", models: [], refreshed: { kind: "never" } });
@@ -116,7 +135,7 @@ export default defineFacet((host, self) => {
   }]);
   thingServer(host, AntigravityModels, {
     policy: { restrict: {} },
-    making: ({ by }, ctx) => requireOwner(ctx, by),
+    making: async ({ by }, ctx) => { await requireOwner(ctx, by); },
     implement: ({ self, caller }) => {
       const catalog = self.get(Catalog, {});
       return {

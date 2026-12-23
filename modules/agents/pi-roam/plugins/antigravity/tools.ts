@@ -84,9 +84,19 @@ function search(agent: Agent, query: string): McpResult {
 // Only the value visible to a nested caller and its diagnostics, never UI details,
 // task metadata or an entire stored tool receipt. Preserve native image results.
 type Returned = Pick<NonNullable<NestedCallState["result"]>, "structuredOutput" | "structured" | "diagnostics" | "isError">;
-export function render(result: Returned): McpResult {
+export function render(result: Returned, name?: string): McpResult {
   const content: McpResult["content"] = [];
   const value = result.structuredOutput;
+  // Durable can successfully deliver a failed task. Only interpret the subagent contracts,
+  // not arbitrary tool JSON or an error field inside a successful schema result.
+  let isError = result.isError;
+  if (result.structured && value && typeof value === "object" && !Array.isArray(value)) {
+    if (name === "pi__subagents__tools__spawn" || name === "pi__subagents__tools__send") {
+      isError ||= typeof value.error === "string";
+    } else if (name === "pi__subagents__tools__answer") {
+      isError ||= value.state === "failed" || value.state === "stopped";
+    }
+  }
   if (value !== undefined) {
     if (result.structured || typeof value === "string") {
       content.push({ type: "text", text: bounded(typeof value === "string" ? value : JSON.stringify(value)) });
@@ -104,7 +114,7 @@ export function render(result: Returned): McpResult {
     content.push({ type: "text", text: `${diagnostic.severity}: ${diagnostic.message}` });
   }
   if (!content.length) return text(result.isError ? "Tool failed" : "Done", result.isError);
-  return { content, isError: result.isError };
+  return { content, isError };
 }
 
 // A generation has no executeTool() convenience method. Use Durable's public
@@ -153,6 +163,6 @@ export function roamTools(durable: Harness, api: HookApi, activity: (name: strin
       throw error;
     }
     const result = (await durable.snapshot(NestedCallDoc, parent, key, ctx))?.result;
-    return result ? render(result) : text("Tool interrupted or unavailable", true);
+    return result ? render(result, name) : text("Tool interrupted or unavailable", true);
   };
 }

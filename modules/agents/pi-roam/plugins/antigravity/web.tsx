@@ -1,10 +1,9 @@
-import { defineFacet, Translations, type SessionId } from "@earendil-works/pi-roam/v1";
+import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
-  ConfirmSheet, useHeld, useWatch, ErrorLine, RowList, TerminalIcon, type ThingSettingsProps, thingPage, useAction, useMessages,
+  ErrorLine, RowList, TerminalIcon, type ThingSettingsProps, thingPage, useAction, useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelsRefreshedRow, ModelsRow } from "@earendil-works/pi-roam/v1/web/providers";
-import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { agyPlugin, Approval, AntigravityModels, messages } from "./plugin.ts";
+import { AntigravityModels, messages } from "./plugin.ts";
 
 const read = ["cli", "info", "models", "modelsRefreshedAt"] as const;
 
@@ -28,25 +27,9 @@ function Settings({ held, readOnly }: ThingSettingsProps<typeof AntigravityModel
 
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
-  composerPart(self, { slot: "controls", part: agyPlugin.id("permission"), component: ({ where }) =>
-    where.session ? <Permission session={where.session} /> : null });
   thingPage(self, AntigravityModels, {
     title: messages.message("title"), icon: TerminalIcon, views: [], configuration: true,
     settings: { component: Settings, read },
     status: { read: ["cli"], component: ({ held }) => <span>{useMessages(messages).t(held.data.cli)}</span> },
   });
 });
-
-function Permission({ session }: { session: SessionId }) {
-  const held = useHeld(Approval, { session }, [] as const);
-  const can = held.kind === "ready" ? held.held.can.configure : undefined;
-  const question = useWatch(can?.question);
-  const action = useAction(can);
-  if (!question || !can) return null;
-  const { id, title, detail } = question;
-  return <ConfirmSheet key={id} title="Antigravity requests permission" text={title} act="Allow once"
-    onClose={() => void action.run(ctx => can.answer({ id, allow: false }, ctx))}
-    onConfirm={ctx => can.answer({ id, allow: true }, ctx)}>
-    <pre style={{ maxHeight: '40dvh', overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{detail}</pre>
-  </ConfirmSheet>;
-}

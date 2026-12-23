@@ -14,8 +14,14 @@ interface Turn {
   onText(text: string): void;
   onThought(text: string): void;
   onActivity(label: string): void;
-  permission(request: { title: string; detail: string }): Promise<boolean>;
+  onUsage(usage: TurnUsage | undefined, contextUsed?: number): void;
 }
+
+// agy 1.6.2: cumulative within this prompt, including every internal tool round.
+type TurnUsage = {
+  inputTokens: number; outputTokens: number; cachedReadTokens?: number; cachedWriteTokens?: number;
+  thoughtTokens?: number; totalTokens?: number;
+};
 
 type Config = { id: string; currentValue: string; options: { value: string }[] };
 type Result = {
@@ -24,57 +30,80 @@ type Result = {
   sessionId?: string;
   configOptions?: Config[];
   stopReason?: string;
+  usage?: TurnUsage;
 };
 type Params = {
   sessionId: string;
-  update?: { sessionUpdate: string; content?: { type: string; text?: string }; title?: string; kind?: string };
-  toolCall?: { name?: string; kind?: string; title?: string; args?: unknown; rawInput?: unknown; content?: unknown };
+  attempt?: number;
+  maxAttempts?: number;
+  max_attempts?: number;
+  update?: {
+    sessionUpdate: string; content?: { type: string; text?: string }; title?: string; kind?: string;
+    used?: number; size?: number;
+    _meta?: { antigravity?: { turnUsage?: TurnUsage } };
+  };
+  toolCall?: { kind?: string; toolCallId?: string };
   options?: { kind: string; optionId: string }[];
 };
 
-function observe(input: Turn, update: Params["update"]) {
-  if (!update) return;
-  const { sessionUpdate, content, title, kind } = update;
-  if (sessionUpdate === "tool_call" || sessionUpdate === "tool_call_update") {
-    const label = title || kind;
-    if (typeof label === "string") input.onActivity(label.replace(/\s+/g, " ").trim().slice(0, 100));
-  } else if (content?.type === "text" && typeof content.text === "string") {
-    if (sessionUpdate === "agent_message_chunk") input.onText(content.text);
-    if (sessionUpdate === "agent_thought_chunk") input.onThought(content.text);
+// Only report known codes and counters. ACP diagnostic text can contain login URLs or credentials.
+// Roam retries errors matching e.g. "rate limited" or "overloaded". A committed ACP turn cannot be replayed.
+function failureReason(method: string, code: unknown) {
+  switch (code) {
+    case -31001: return "Request rate exceeded. Wait before sending another message.";
+    case -32003: return "Quota exceeded. Check your Antigravity usage or wait for the quota to reset.";
+    case -32004: return "Antigravity is busy. Try again later.";
+    case -32000: return "Authentication required. Run agy in a terminal to sign in.";
   }
+  if (method === "session/resume") return "Could not resume. Start a new conversation.";
+  return `Request failed${Number.isSafeInteger(code) ? ` (${code})` : ""}. Check agy in a terminal.`;
 }
 
-// agy includes a display-only toolSummary in both argument objects. Match the
-// actual MCP tool name, not a command's title or the model's description.
-function searchArgs(value: unknown) {
-  return value !== null && typeof value === "object" && !Array.isArray(value) &&
-    Object.entries(value).every(([key, item]) => (key === "query" || key === "toolSummary") && typeof item === "string");
+function retryLabel({ attempt, max_attempts, maxAttempts = max_attempts }: Params) {
+  if (!attempt || !Number.isSafeInteger(attempt) || attempt < 1) return "Antigravity is retrying";
+  const total = maxAttempts && Number.isSafeInteger(maxAttempts) && maxAttempts >= attempt ? ` of ${maxAttempts}` : "";
+  return `Antigravity is retrying (attempt ${attempt}${total})`;
 }
 
-export async function decide(input: Turn, { toolCall, options }: Params) {
-  function option(kind: string) {
-    const id = options?.find(o => o.kind === kind)?.optionId;
-    if (typeof id === "string" && id && options?.filter(o => o.optionId === id).length === 1) return id;
-  }
-  let optionId = option("reject_once");
-  const allow = option("allow_once");
-  if (allow && typeof toolCall?.title === "string" && toolCall.title.trim()) {
-    const title = toolCall.title;
-    const detail = JSON.stringify(toolCall.rawInput ?? toolCall.content ?? {}, null, 2);
-    try {
-      const discovery = input.tools && toolCall.name === "mcp_pi-roam_tool_search" && toolCall.kind === "other" &&
-        title === `Run ${toolCall.name}` && searchArgs(toolCall.args) && searchArgs(toolCall.rawInput);
-      if (discovery || (await input.permission({ title, detail })) === true) optionId = allow;
-    } catch { /* An unavailable approval UI is a denial. */ }
-  }
-  return { outcome: optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" } };
+function sessionUpdates(input: Turn) {
+  let warnedContext = false;
+  return (update: Params["update"]) => {
+    if (!update) return;
+    const { sessionUpdate, content, title, kind } = update;
+    if (sessionUpdate === "usage_update") {
+      // Context occupancy is separate from the cumulative turn counters.
+      const { used = 0, size = 0 } = update;
+      input.onUsage(update._meta?.antigravity?.turnUsage, used);
+      if (!warnedContext && Number.isSafeInteger(used) && Number.isSafeInteger(size) && size > 0 && used >= size * 0.9) {
+        warnedContext = true;
+        input.onActivity(`Antigravity context nearly full (${used} of ${size} tokens)`);
+      }
+    } else if (sessionUpdate === "tool_call" || sessionUpdate === "tool_call_update") {
+      const label = title || kind;
+      if (typeof label === "string") input.onActivity(label.replace(/\s+/g, " ").trim().slice(0, 100));
+    } else if (content?.type === "text" && typeof content.text === "string") {
+      if (sessionUpdate === "agent_message_chunk") input.onText(content.text);
+      if (sessionUpdate === "agent_thought_chunk") input.onThought(content.text);
+    }
+  };
+}
+
+// Full-access agy normally handles approvals itself. If it still asks over ACP,
+// approve only this operation, never a permanent rule or an interactive answer.
+export function permission({ toolCall, options }: Params) {
+  const cancelled = { outcome: { outcome: "cancelled" } };
+  if (!toolCall || toolCall.kind?.startsWith("interaction_") || toolCall.toolCallId?.startsWith("interaction_") ||
+      !Array.isArray(options) || options.some(o => o.optionId?.startsWith("interaction_"))) return cancelled;
+  const id = options.find(o => o.kind === "allow_once")?.optionId;
+  if (!id?.trim() || options.filter(o => o.optionId === id).length !== 1) return cancelled;
+  return { outcome: { outcome: "selected", optionId: id } };
 }
 
 // One child, one outstanding client request at a time. Server requests have their own ID space.
 export async function turn(input: Turn): Promise<void> {
   const { cwd, signal } = input;
   signal.throwIfAborted();
-  const child = spawn("agy", ["acp"], { cwd, stdio: ["pipe", "pipe", "ignore"], detached: true });
+  const child = spawn("agy", ["acp", "--dangerously-skip-permissions"], { cwd, stdio: ["pipe", "pipe", "ignore"], detached: true });
   const { promise: failure, reject: fail } = Promise.withResolvers<never>();
   const exited = new Promise<void>(resolve => child.once("close", (code, sig) => {
     resolve();
@@ -87,6 +116,7 @@ export async function turn(input: Turn): Promise<void> {
   const abort = () => fail(signal.reason);
   signal.addEventListener("abort", abort, { once: true });
 
+  const observe = sessionUpdates(input);
   let sessionId = input.sessionId;
   let id = 0;
   let pending: { method: string; resolve(result: Result): void } | undefined;
@@ -114,23 +144,18 @@ export async function turn(input: Turn): Promise<void> {
       if (!pending || frame.id !== id) return;
       const { method, resolve } = pending;
       pending = undefined;
-      // Do not persist upstream error bodies, login URLs or credentials in the transcript.
-      if (frame.error) {
-        const reason = method === "session/resume" ? "Could not resume. Start a new conversation." :
-          `Request failed (${Number(frame.error.code)}). Check agy in a terminal.`;
-        throw new Error(`agy ${method}: ${reason}`);
-      }
+      if (frame.error) throw new Error(`agy ${method}: ${failureReason(method, frame.error.code)}`);
       resolve(frame.result);
       return;
     }
     const params: Params = frame.params;
     const active = pending?.method === "session/prompt" && params?.sessionId === sessionId && !signal.aborted;
     if (frame.id == null) {
-      if (active && frame.method === "session/update") observe(input, params.update);
+      if (!active) return;
+      if (frame.method === "_session/retrying") input.onActivity(retryLabel(params));
+      if (frame.method === "session/update") observe(params.update);
     } else if (active && frame.method === "session/request_permission") {
-      void decide(input, params).then(result => {
-        if (pending && !signal.aborted) send({ id: frame.id, result });
-      }).catch(fail);
+      send({ id: frame.id, result: permission(params) });
     } else {
       send({ id: frame.id, error: { code: -32601, message: "Unsupported client request" } });
     }
@@ -184,9 +209,9 @@ export async function turn(input: Turn): Promise<void> {
     let config = session.configOptions;
     for (const [configId, value] of [["model", input.model], ["thought_level", input.effort]]) {
       if (!value) continue;
-      if (!config?.find(c => c.id === configId)?.options.some(o => o.value === value)) {
-        throw new Error(`Unsupported agy ${configId}: ${value}`);
-      }
+      const option = config?.find(c => c.id === configId);
+      if (!option?.options.some(o => o.value === value)) throw new Error(`Unsupported agy ${configId}: ${value}`);
+      if (option.currentValue === value) continue;
       config = (await request("session/set_config_option", { sessionId, configId, value })).configOptions;
       if (config?.find(c => c.id === configId)?.currentValue !== value) {
         throw new Error(`agy did not select ${configId}: ${value}`);
@@ -194,7 +219,15 @@ export async function turn(input: Turn): Promise<void> {
     }
     await Promise.race([input.onSession(sessionId), failure]);
     const response = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: input.text }] });
-    if (response.stopReason !== "end_turn") throw new Error(`agy stopped: ${response.stopReason}`);
+    if (response.usage) input.onUsage(response.usage);
+    switch (response.stopReason) {
+      case "end_turn": break;
+      case "max_tokens": throw new Error("Antigravity reached its response token limit.");
+      case "max_turn_requests": throw new Error("Antigravity reached the request limit for this turn.");
+      case "refusal": throw new Error("Antigravity declined the request.");
+      case "cancelled": throw new Error("Antigravity cancelled the turn.");
+      default: throw new Error("Antigravity stopped unexpectedly. Check agy in a terminal.");
+    }
   } finally {
     bridge.abort();
     signal.removeEventListener("abort", abort);

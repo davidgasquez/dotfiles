@@ -19,3 +19,17 @@ test("preserve native images, not arbitrary objects that look like images", () =
   assert.deepEqual(render({ ...base, structured: true, structuredOutput: image }).content,
     [{ type: "text", text: JSON.stringify(image) }]);
 });
+
+test("only failed subagent outcomes become MCP errors, not successful replies containing error fields", () => {
+  const output = (action: string, value: Record<string, string | { error: string }>) => render({
+    ...base, structured: true, structuredOutput: value,
+  }, `pi__subagents__tools__${action}`).isError;
+  for (const action of ["spawn", "send"]) {
+    assert.equal(output(action, { error: "Failed: model_error" }), true);
+    assert.equal(output(action, { result: { error: "part of the requested data" } }), false);
+    assert.equal(output(action, { text: "Failed: quoted text" }), false);
+  }
+  for (const state of ["failed", "stopped"]) assert.equal(output("answer", { state }), true);
+  for (const state of ["idle", "working"]) assert.equal(output("answer", { state }), false);
+  assert.equal(render({ ...base, structured: true, structuredOutput: { error: "data" } }, "other").isError, false);
+});
