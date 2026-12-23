@@ -108,6 +108,15 @@
       mask: url("./reasoning.svg") center / contain no-repeat;
       background: linear-gradient(to right, var(--bar-color) calc(100% * var(--bars) / 6), var(--ctp-surface2) 0);
     }
+    /* The open menu inserts focus guards between the button and input. */
+    &:has(~ input[value="persistent"]) {
+      @media (pointer: fine) { inline-size: 1.5rem; }
+      &::before {
+        inline-size: 1rem;
+        mask-image: url("./infinity.svg");
+        background: currentColor;
+      }
+    }
     & > span {
       position: absolute;
       inset-block-end: calc(100% + .375rem);

@@ -13,6 +13,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Inline Widgets](inline-widgets/README.md) | Embeds interactive, themed HTML widgets in replies. | `david.inline-widgets` |
 | [Thread Memory](memory/README.md) | Searches indexed text from eligible threads on a single-user Pi. | `david.memory` |
 | [Next Prompt](next-prompt/README.md) | Suggests editable follow-ups. Configure the prediction model in Plugins. | `david.next-prompt` |
+| [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds keyboard navigation and session actions. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and reveals the fold button after the row menu. | `david.sidebar` |

@@ -1,0 +1,18 @@
+{
+  "name": "pi-roam-openai",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.10.0"
+  },
+  "scripts": {
+    "test": "node --import @earendil-works/pi-roam/v1/testing/register --test test/*.test.ts",
+    "check": "tsc -p . && pi-roam plugin check ."
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.10.0",
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3"
+  }
+}
