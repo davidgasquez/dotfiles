@@ -2,7 +2,6 @@
   config,
   inputs,
   lib,
-  llmAgents,
   osConfig,
   pkgs,
   ...
@@ -23,7 +22,6 @@ let
     config.programs.codex.package
     config.programs.claude-code.package
     config.programs.pi-coding-agent.package
-    llmAgents.antigravity-cli
   ];
   # The upstream wrapper forces its own launcher, bypassing our Hyprland service.
   t3codePackage =

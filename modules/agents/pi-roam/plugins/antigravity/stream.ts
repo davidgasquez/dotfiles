@@ -1,0 +1,79 @@
+import {
+  type Api, type AssistantMessage, clampThinkingLevel, createAssistantMessageEventStream, createProvider,
+  type Message, type Model, type SimpleStreamOptions, type TranscriptContext,
+} from "@earendil-works/pi-roam/v1/worker";
+import type { turn } from "./acp.ts";
+
+type Input = Parameters<typeof turn>[0];
+type Output = Pick<Input, "onText" | "onThought" | "onActivity" | "signal">;
+export type Dispatch = (output: Output, model: string, effort?: string) => Promise<void>;
+
+// A fresh marker object binds one authorized interactive send to one stream. Other
+// consumers (titles, cache warming, compaction, etc.) cannot start an agy turn.
+export function provider(tickets: WeakMap<Message, Dispatch>) {
+  function stream(model: Model<Api>, context: TranscriptContext, options?: SimpleStreamOptions) {
+    const events = createAssistantMessageEventStream();
+    const signal = options?.signal ?? new AbortController().signal;
+    const reply: AssistantMessage = {
+      role: "assistant", provider: model.provider, model: model.id, api: model.api,
+      timestamp: Date.now(), content: [], stopReason: "stop",
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+    };
+    let index = -1;
+    function endBlock() {
+      const block = reply.content[index];
+      if (block?.type === "text") events.push({ type: "text_end", contentIndex: index, content: block.text, partial: reply });
+      if (block?.type === "thinking") events.push({ type: "thinking_end", contentIndex: index, content: block.thinking, partial: reply });
+      index = -1;
+    }
+    function append(kind: "text" | "thinking", delta: string) {
+      if (!delta || signal.aborted) return;
+      if (kind !== reply.content[index]?.type) {
+        endBlock();
+        index = reply.content.length;
+        reply.content.push(kind === "text" ? { type: kind, text: "" } : { type: kind, thinking: "" });
+        events.push({ type: `${kind}_start`, contentIndex: index, partial: reply });
+      }
+      const block = reply.content[index];
+      if (block?.type === "thinking") block.thinking += delta;
+      if (block?.type === "text") block.text += delta;
+      events.push({ type: `${kind}_delta`, contentIndex: index, delta, partial: reply });
+    }
+    void (async () => {
+      try {
+        const last = context.messages.at(-1);
+        const dispatch = last && tickets.get(last);
+        if (!last || !dispatch) throw new Error("Antigravity only accepts direct messages from a person in a local conversation.");
+        tickets.delete(last);
+        signal.throwIfAborted();
+        events.push({ type: "start", partial: reply });
+        let activity = "";
+        await dispatch({
+          signal,
+          onText: text => append("text", text),
+          onThought: text => append("thinking", text),
+          // ACP tool activity has already happened. Never return an executable Pi tool call.
+          onActivity: label => {
+            if (label && label !== activity) append("thinking", `\n${label}\n`);
+            activity = label;
+          },
+        }, model.id, model.reasoning ? clampThinkingLevel(model, options?.reasoning ?? "off") : undefined);
+        signal.throwIfAborted();
+        endBlock();
+        events.push({ type: "done", reason: "stop", message: reply });
+      } catch (error) {
+        endBlock();
+        reply.stopReason = signal.aborted ? "aborted" : "error";
+        reply.errorMessage = signal.aborted ? "Stopped" : error instanceof Error ? error.message : "Antigravity failed";
+        events.push({ type: "error", reason: reply.stopReason, error: reply });
+      } finally { events.end(reply); }
+    })();
+    return events;
+  }
+  return createProvider({
+    id: "antigravity", name: "Antigravity", models: [],
+    auth: { apiKey: { name: "Antigravity", resolve: async () => ({ auth: {} }) } },
+    api: { "antigravity-acp": { stream, streamSimple: stream } },
+  });
+}

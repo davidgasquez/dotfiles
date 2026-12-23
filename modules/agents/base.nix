@@ -26,6 +26,7 @@ in
   ];
 
   home.packages = [
+    llmAgents.antigravity-cli
     pkgs.file
     pkgs.poppler-utils
     pkgs.unzip

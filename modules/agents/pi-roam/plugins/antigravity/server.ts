@@ -1,0 +1,150 @@
+import { execFile } from "node:child_process";
+import { stripVTControlCharacters } from "node:util";
+import {
+  constant, type Ctx, defineFacet, epochNow, forbidden, type JsonValue, method, type Model,
+  obj, type PersonId, PI_WORKSPACE, type PiRoamPrincipal, PluginError, type Static, unknown,
+} from "@earendil-works/pi-roam/v1";
+import {
+  ModelId, type ModelProviderInfo, ModelsRefreshedAt, type ProviderTypeId,
+} from "@earendil-works/pi-roam/v1/providers";
+import { callerKey, OwnerAccess, RolePersons, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { modelDefinition, ModelDefinitions, modelInfo, ModelRows, modelRows } from "@earendil-works/pi-roam/v1/server/providers";
+import { agyPlugin, AntigravityModels, CliStatus, messages } from "./plugin.ts";
+
+const provider = "antigravity" as ProviderTypeId;
+type AgyModel = Model<"antigravity-acp">;
+
+// agy models prints effort variants, but ACP and Roam both select effort separately.
+export function parseModels(output: string): AgyModel[] {
+  const models = new Map<string, AgyModel>();
+  for (const line of stripVTControlCharacters(output).split(/\r?\n/)) {
+    const [slug, label, extra] = line.split("\t");
+    const name = label?.trim();
+    if (!slug || !/^[a-z0-9][a-z0-9._-]*$/.test(slug) || !name || extra !== undefined) continue;
+    const variant = /^(.*)-(low|medium|high|xhigh)$/.exec(slug);
+    const id = variant?.[1] ?? slug;
+    const modelName = variant ? name.replace(/\s*\((low|medium|high|xhigh)\)$/i, "") : name;
+    const effort = variant?.[2] as "low" | "medium" | "high" | "xhigh" | undefined;
+    if (!models.has(id)) models.set(id, {
+      id, name: modelName, provider, api: "antigravity-acp", baseUrl: "acp://antigravity", input: ["text"], reasoning: !!effort,
+      ...(effort && { thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null } }),
+      // Pi requires budgets and prices; agy controls its own context and subscription.
+      contextWindow: 1_000_000, maxTokens: 64_000,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    });
+    const levels = models.get(id)?.thinkingLevelMap;
+    if (effort && levels) levels[effort] = effort;
+  }
+  return [...models.values()];
+}
+
+function discover(signal?: AbortSignal): Promise<AgyModel[]> {
+  return new Promise(resolve => {
+    // Never pass CLI diagnostics (potentially containing account details) to the page.
+    execFile("agy", ["models"], { timeout: 20_000, signal }, (error, stdout) => {
+      resolve(error ? [] : parseModels(stdout));
+    }).stdin?.end();
+  });
+}
+
+// Use belongs to agents, not people. Check the whole Pi again on every authorization,
+// including sessions and providers made before another person gained access.
+async function requireOwner(ctx: Ctx<PiRoamPrincipal>, caller?: { kind: string; person?: PersonId }) {
+  const roles = await ctx.get(RolePersons, { workspace: PI_WORKSPACE });
+  const [sole] = roles.persons.value;
+  if (sole && (!caller || (caller.kind === "person" && caller.person === sole))) {
+    const access = await ctx.get(OwnerAccess, { callerKey: callerKey({ kind: "person", person: sole, name: "" }) });
+    const current = roles.persons.value;
+    if (access.owner.value && current.length === 1 && current[0] === sole) return;
+  }
+  throw forbidden("Antigravity requires a single owner", { message: messages.message("blocked") });
+}
+
+const Catalog = agyPlugin.local("catalog", {
+  version: 1, params: {},
+  members: {
+    status: CliStatus, rows: ModelRows, refreshed: ModelsRefreshedAt,
+    refresh: method(obj({})), definition: method(obj({ model: ModelId }), unknown()),
+  },
+});
+
+type Listing = { status: Static<typeof CliStatus>; models: AgyModel[]; refreshed: ModelsRefreshedAt };
+
+function requireReady(status: Listing["status"]) {
+  if (status !== "ready") throw new PluginError("refused", status, { message: messages.message(status) });
+}
+
+export default defineFacet((host, self) => {
+  host.serve(Catalog, (_params, self) => {
+    const persons = self.get(RolePersons, { workspace: PI_WORKSPACE }).persons;
+    const listing = self.writable<Listing>({ status: "checking", models: [], refreshed: { kind: "never" } });
+    let generation = 0;
+    async function refresh(ctx: Ctx<PiRoamPrincipal>) {
+      const run = ++generation;
+      if (persons.value.length !== 1) {
+        listing.set({ status: "blocked", models: [], refreshed: { kind: "none" } });
+        return;
+      }
+      const models = await discover(ctx.abortSignal);
+      if (run !== generation || ctx.abortSignal?.aborted) return;
+      listing.set(models.length
+        ? { status: "ready", models, refreshed: { kind: "refreshed", at: epochNow() } }
+        : { status: "unavailable", models: [], refreshed: { kind: "never" } });
+    }
+    self.on(persons, (_, ctx) => refresh(ctx));
+    return {
+      status: self.derive([listing], ([value]) => value.status),
+      rows: modelRows(self, self.derive([listing], ([value]) => value.models.map(modelInfo))),
+      refreshed: self.derive([listing], ([value]) => value.refreshed),
+      refresh: async (_, ctx) => {
+        await refresh(ctx);
+        requireReady(listing.value.status);
+        return null;
+      },
+      definition: async ({ model }) => {
+        const found = listing.value.models.find(({ id }) => id === model);
+        return found ? modelDefinition(found) : null;
+      },
+    };
+  });
+  self.contribute(ModelDefinitions, [{
+    kind: AntigravityModels.name,
+    definition: async (_provider, model, ctx) => {
+      const catalog = await ctx.get(Catalog, {});
+      return (await catalog.definition({ model }, ctx) ?? undefined) as JsonValue | undefined;
+    },
+  }]);
+  thingServer(host, AntigravityModels, {
+    policy: { restrict: {} },
+    making: ({ by }, ctx) => requireOwner(ctx, by),
+    implement: ({ self, caller }) => {
+      const catalog = self.get(Catalog, {});
+      return {
+        cli: self.derive([catalog.status], ([status]) => status),
+        info: self.derive([catalog.status], ([status]): ModelProviderInfo => ({
+          providerType: provider, providerName: "Antigravity", method: "oauth",
+          status: status === "ready" ? "signedIn" : "signInAgain", catalog: { kind: "listed" },
+        })),
+        models: self.list("models", catalog.rows).value,
+        modelsRefreshedAt: self.derive([catalog.refreshed], ([value]) => value),
+        refreshModels: async (_, ctx) => {
+          await requireOwner(ctx, caller);
+          return catalog.refresh({}, ctx);
+        },
+        authorize: async (_, ctx) => {
+          await requireOwner(ctx);
+          requireReady(catalog.status.value);
+          return { auth: { baseUrl: "acp://antigravity" }, source: "Antigravity CLI" };
+        },
+        signInAgain: async () => {
+          throw new PluginError("refused", "Run agy", { message: messages.message("unavailable") });
+        },
+        // Never replay a turn for cache warming.
+        promptCache: constant({ retention: "short" as const, warm: false }),
+        setPromptCache: async () => {
+          throw new PluginError("refused", "CLI managed", { message: messages.message("cache") });
+        },
+      };
+    },
+  });
+});
