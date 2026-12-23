@@ -1,10 +1,10 @@
-import { type Context, defineFacet, forbidden, invalid, until } from "@earendil-works/pi-roam/v1";
+import { defineFacet, forbidden, invalid, until } from "@earendil-works/pi-roam/v1";
 import {
   conversationId, conversationKey, INPUT_ENTRY, inputAuthor, inputMentions, saidParts,
 } from "@earendil-works/pi-roam/v1/harness";
 import type { SendPart } from "@earendil-works/pi-roam/v1/sessions";
 import {
-  admitBySessionAccess, AgentDoc, configure, type EntryId, type EntryRecord, InboxDoc, LiveDoc, type Tx,
+  admitBySessionAccess, AgentDoc, configure, type EntryId, type EntryRecord, InboxDoc, LiveDoc,
 } from "@earendil-works/pi-roam/v1/worker";
 import { SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Edits } from "./plugin.ts";
@@ -33,45 +33,35 @@ export default defineFacet(host => {
     const settings = self.registry(SessionSettings);
     const id = conversationId(conversation);
 
-    async function withPrompt<T>(
-      entry: number, ctx: Context,
-      use: (tx: Tx, target: EntryRecord, before: EntryRecord | undefined, latest: EntryId) => T | Promise<T>,
-    ) {
-      const open = await until(harness, value => !!value, ctx);
-      await open!.ready(ctx);
-      const source = await open!.durable.conversation(id, ctx);
-      if (!source) throw invalid("args", "Missing conversation");
-      return source.commit(async tx => {
-        // Scan the visible history, including inherited prompts. IDs are session-wide, not consecutive.
-        const [target, before] = (await tx.scanEntries({ conversationId: id, maxEntryId: entry as EntryId }, 2)).items;
-        const author = inputAuthor(target);
-        if (target?.id !== entry || target.kind !== INPUT_ENTRY || principal?.kind !== "person" ||
-            author?.kind !== "person" || author.person !== principal.person) throw forbidden("Not your prompt");
-        const latest = (await tx.latestEntryId(id))!;
-        const live = await tx.doc(LiveDoc, id);
-        const inbox = await tx.doc(InboxDoc, id);
-        const current = settings.value;
-        if (!current?.known || current.ended || current.main !== conversation) throw invalid("args", "Conversation changed. Reopen the edit.");
-        if (live.run || live.compactions?.length || inbox.items.length) throw invalid("args", "Wait for Pi to finish first.");
-        return use(tx, target, before, latest);
-      }, ctx);
-    }
-
     return {
-      original: ({ entry }, ctx) => withPrompt(entry, ctx, (_, target, _before, latest) => ({
-        parts: originalParts(target), latest,
-      })),
-      fork: ({ entry, latest }, ctx) => withPrompt(entry, ctx, async (tx, _, before, current) => {
-        if (current !== latest) throw invalid("args", "Conversation changed. Reopen the edit.");
-        const agent = await tx.doc(AgentDoc, id);
-        // The fork includes its boundary. Editing the first entry needs a fresh top-level conversation.
-        const options = { ownership: { kind: "ownerless" } } as const;
-        const child = before ? await tx.forkConversation(id, before.id, options) : await tx.createConversation(options);
-        if (agent.model) await configure(tx, child.id, {
-          model: { ...agent.model }, thinkingLevel: agent.thinkingLevel ?? null,
-        });
-        return conversationKey(child.id);
-      }),
+      async rewind({ entry }, ctx) {
+        const open = await until(harness, value => !!value, ctx);
+        await open!.ready(ctx);
+        const source = await open!.durable.conversation(id, ctx);
+        if (!source) throw invalid("args", "Missing conversation");
+        return source.commit(async tx => {
+          // Scan the visible history, including inherited prompts. IDs are session-wide, not consecutive.
+          const [target, before] = (await tx.scanEntries({ conversationId: id, maxEntryId: entry as EntryId }, 2)).items;
+          const author = inputAuthor(target);
+          if (target?.id !== entry || target.kind !== INPUT_ENTRY || principal?.kind !== "person" ||
+              author?.kind !== "person" || author.person !== principal.person) throw forbidden("Not your prompt");
+          const live = await tx.doc(LiveDoc, id);
+          const inbox = await tx.doc(InboxDoc, id);
+          const current = settings.value;
+          if (!current?.known || current.ended || current.main !== conversation) throw invalid("args", "Conversation changed. Try again.");
+          if (live.run || live.compactions?.length || inbox.items.length) throw invalid("args", "Wait for Pi to finish first.");
+
+          const parts = originalParts(target);
+          const agent = await tx.doc(AgentDoc, id);
+          // The fork includes its boundary. Editing the first entry needs a fresh top-level conversation.
+          const options = { ownership: { kind: "ownerless" } } as const;
+          const child = before ? await tx.forkConversation(id, before.id, options) : await tx.createConversation(options);
+          if (agent.model) await configure(tx, child.id, {
+            model: { ...agent.model }, thinkingLevel: agent.thinkingLevel ?? null,
+          });
+          return { conversation: conversationKey(child.id), parts };
+        }, ctx);
+      },
     };
   }, { admit: admitBySessionAccess(Edits) });
 });

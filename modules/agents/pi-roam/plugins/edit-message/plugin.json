@@ -3,6 +3,6 @@
   "name": "david.edit-message",
   "version": "0.1.0",
   "title": "Edit Message",
-  "description": "Edit and resend your earlier prompts without overwriting the original conversation.",
+  "description": "Rewind the chat to an earlier prompt and open it in the composer.",
   "requires": ["pi.harness", "pi.sessions", "pi.transcript"]
 }

@@ -32,40 +32,34 @@ it("edits an earlier prompt, then edits the inherited first prompt", { skip: BRO
     }, ctx);
     await page.open("/?app=pi.coding.app");
     await browser.click(`[data-coding-row="${session}"]`);
-    const editor = '[data-message-editor] [data-message]';
     const transcript = 'document.querySelector("[data-transcript]")';
     const draft = "[data-main-foot] [data-message]";
+    const field = `document.querySelector('${draft}')`;
     await browser.type(draft, "Keep this draft");
-    await browser.click("[data-edit-message]");
-    await browser.wait(`document.querySelector('${editor}')?.textContent === "Intro"`);
-    await browser.escape();
-    await browser.wait("!document.querySelector('[data-message-editor]')");
-    assert.equal(await browser.evaluate(`document.querySelector('${draft}').textContent`), "Keep this draft");
-    assert.match(await browser.evaluate<string>(transcript + ".innerText"), /Discarded/);
-    async function edit(index: number, original: string, answer: string) {
+    async function rewind(index: number, original: string) {
       const pencil = `document.querySelectorAll('[data-edit-message]')[${index}]`;
       await browser.wait(pencil);
       const id = await browser.evaluate<string>(pencil + '.dataset.editMessage');
       await browser.click(`[data-edit-message="${id}"]`);
-      await browser.wait(`document.querySelector('${editor}')?.textContent === '${original}'`);
+      await browser.wait(`${field}?.textContent === '${original}' && document.activeElement === ${field}`);
+      await browser.wait(`${transcript} && !${transcript}.innerText.includes('${original}')`);
+      assert.equal(await browser.evaluate("!!document.querySelector('[data-message-editor]')"), false);
+    }
+    async function send(original: string, answer: string) {
       await browser.call("Input.insertText", { text: " revised" });
-      await browser.click("[data-message-editor] [data-composer-send]");
+      await browser.click("[data-main-foot] [data-composer-send]");
       await browser.wait(`${transcript}?.innerText.includes('${original} revised') && ${transcript}.innerText.includes('${answer}')`);
     }
-    await edit(1, "Original", "Second answer");
-    const text = await browser.evaluate<string>(transcript + '.innerText');
-    assert.match(text, /Intro/);
-    assert.doesNotMatch(text, /Discarded|Last answer/);
+    await rewind(1, "Original");
+    await browser.wait(`${transcript}?.innerText.includes("First answer")`);
+    assert.doesNotMatch(await browser.evaluate<string>(transcript + '.innerText'), /Original|Second answer|Discarded|Last answer/);
+    await send("Original", "Second answer");
     await browser.size(PHONE);
     await browser.wait("document.querySelector('[data-edit-message]')");
     assert.ok((await browser.box("[data-edit-message]")).x > 0);
-    await browser.click("[data-edit-message]");
-    await browser.wait(`document.querySelector('${editor}')?.textContent === "Intro"`);
-    assert.ok((await browser.box(editor)).width < PHONE.width);
-    await browser.click("[data-message-editor] button");
-    await browser.size(DESKTOP);
-    await edit(0, "Intro", "First answer");
-    assert.doesNotMatch(await browser.evaluate<string>(transcript + '.innerText'), /Original|Second answer/);
+    await rewind(0, "Intro");
+    assert.doesNotMatch(await browser.evaluate<string>(transcript + '.innerText'), /First answer|Original|Second answer/);
+    await send("Intro", "First answer");
     // The active transcript changed twice without truncating the original conversation.
     const original = await server.host.root(async root => {
       const control = await root.get(SessionControl, { session });
