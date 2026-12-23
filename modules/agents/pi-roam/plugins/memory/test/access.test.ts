@@ -23,10 +23,17 @@ test('only live network peers outside private places can appear; a second user s
   }) };
   const runtime = { dataDir, host: {root: (run: (ctx:unknown)=>unknown) => run(root)} };
   const disabled: string[] = [];
-  const ctx = { get: async () => ({ granted: new Set(['use']),disabled:{value:disabled},
-    list: async ({cursor}: {cursor?:string}) => cursor ? {sessions:[{may:'start',by:'network',session:'peer'}]} : {
-      next:'page2',sessions:[{may:'reply',session:'reply'}, {may:'start',by:'admin',session:'admin'},
-        ...['self','private','nested','archived'].map(session=>({may:'start',by:'network',session}))],
+  const granted = new Set(['use']);
+  const state = {value:{kind:'live'}};
+  let onSecondPage: () => void = () => {};
+  const ctx = { get: async () => ({ state, granted, disabled:{value:disabled},
+    list: async ({cursor}: {cursor?:string}) => {
+      if (!cursor) return {
+        next:'page2',sessions:[{may:'reply',session:'reply'}, {may:'start',by:'admin',session:'admin'},
+          ...['self','private','nested','archived'].map(session=>({may:'start',by:'network',session}))],
+      };
+      onSecondPage();
+      return {sessions:[{may:'start',by:'network',session:'peer'}]};
     },
   }) };
   type Service = {list: (args:object, context:unknown)=>Promise<{session:string}[]>};
@@ -46,6 +53,20 @@ test('only live network peers outside private places can appear; a second user s
   disabled.push('answer');
   await assert.rejects(list,/answers/);
   disabled.pop();
-  people.push('someone');
+  closed.delete('peer');
+  for (const tool of ['answer', 'list']) {
+    onSecondPage = () => disabled.push(tool);
+    await assert.rejects(list,/Agent to agent/);
+    disabled.pop();
+  }
+  onSecondPage = () => granted.clear();
+  await assert.rejects(list,/Agent to agent/);
+  granted.add('use');
+  onSecondPage = () => { state.value.kind = 'ended'; };
+  await assert.rejects(list,/Agent to agent/);
+  state.value.kind = 'live';
+  onSecondPage = () => people.push('someone');
+  await assert.rejects(list,/single-user/);
+  onSecondPage = () => assert.fail('an existing second user must block paging');
   await assert.rejects(list,/single-user/);
 });
