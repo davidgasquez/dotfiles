@@ -7,6 +7,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Auto-commit](auto-commit/README.md) | Ask a subagent to review, commit and push changes via the toolbar, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
 | [Auto Title](auto-title/README.md) | Names new sessions from the first message. | `david.auto-title` |
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
+| [Chrome](browser/README.md) | Controls a group of signed-in Chrome tabs through the Playwright Extension. | `david.browser` |
 | [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |
 | [Git Status](git-status/README.md) | Shows uncommitted +/− counts on local project rows via Project Icons. | `david.git-status` |
 | [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `local.inline-media` |
@@ -17,6 +18,8 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds keyboard navigation and session actions. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and reveals the fold button after the row menu. | `david.sidebar` |
+
+Agent actions use `local__browser__tools`, `local__memory` and `local__inline_media`. Pi Roam reserves `pi.*` for shipped plugins. Chrome keeps its original settings ID (`david.browser.tools`) for the saved pairing and per-place switches.
 
 ## Maintaining the plugins
 

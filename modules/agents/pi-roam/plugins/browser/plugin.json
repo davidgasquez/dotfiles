@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.browser",
+  "title": "Chrome",
+  "version": "0.1.0",
+  "description": "Let the main agent use your signed-in Chrome tabs through the Playwright Extension on this device.",
+  "default": "off",
+  "requires": ["pi.harness", "pi.control", "pi.environments", "pi.secrets"]
+}
