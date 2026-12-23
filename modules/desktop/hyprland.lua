@@ -126,7 +126,19 @@ parked_app("todoist", {
   name = "Todoist", key = "T", launch = "uwsm-app -- todoist.desktop",
   match = { initial_class = "^chrome-app[.]todoist[.]com__.*$" },
 })
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("t3code-new-thread"), { description = "New T3 Code thread without a project" })
+function pi_roam_shortcut(key)
+  local window = hl.get_active_window()
+  if not window then error("Pi Roam isn't focused") end
+  for _, tag in ipairs(window.tags) do
+    if tag == "park-pi-roam*" then
+      hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL ALT", key = key }))
+      return
+    end
+  end
+  error("Pi Roam isn't focused")
+end
+
+hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("pi-roam-new-session"), { description = "New Pi Roam session without a project" })
 
 hl.bind(mainMod .. " + SHIFT + Q", function()
   local window = hl.get_active_window()

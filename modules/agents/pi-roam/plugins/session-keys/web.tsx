@@ -1,10 +1,20 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { type Command, command, useCommand, usePageView } from "@earendil-works/pi-roam/v1/web";
+import { type Command, command, homePath, navigate, pageHold, useCommand, usePageView } from "@earendil-works/pi-roam/v1/web";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef } from "react";
 import { archive, archiveControl } from "./archive.ts";
 import { copySession } from "./copy.ts";
 import { messages, sessionKeys } from "./plugin.ts";
+
+const scratch: Command = {
+  id: sessionKeys.id("scratch"), title: messages.message("scratch"), keys: ["ctrl+alt+n"],
+};
+
+function DesktopShortcuts() {
+  useCommand(scratch, () => navigate(homePath([], CodingApp)));
+  return null;
+}
 
 const next: Command = {
   id: sessionKeys.id("next"), title: messages.message("next"), keys: ["ctrl+tab", "ctrl+alt+down"],
@@ -42,6 +52,8 @@ function SessionKeys() {
 
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
+  command(self, scratch);
+  pageHold(self, DesktopShortcuts);
   command(self, next);
   command(self, previous);
   command(self, archive);

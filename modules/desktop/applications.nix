@@ -121,6 +121,13 @@ let
     workspace = "pi-roam";
     service = "pi-roam-window";
   };
+  roamNewSession = pkgs.writeShellApplication {
+    name = "pi-roam-new-session";
+    text = ''
+      ${lib.getExe roamLauncher}
+      ${lib.getExe' pkgs.hyprland "hyprctl"} -q eval 'pi_roam_shortcut("N")'
+    '';
+  };
   openT3Project = pkgs.writeShellApplication {
     name = "open-t3-project";
     text = ''
@@ -163,6 +170,7 @@ in
     slack
     flakePackages.slacrawl
     roamLauncher
+    roamNewSession
     (lib.hiPrio t3codeLauncher)
     openT3Project
     t3codeNewThread

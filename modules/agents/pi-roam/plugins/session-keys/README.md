@@ -8,6 +8,10 @@ Browsers may keep Ctrl+Tab for browser tabs. **Ctrl+Alt+Down** and **Ctrl+Alt+Up
 
 This Pi’s `keybindings.json` binds **Ctrl+N** to **New session** (`pi.coding.new-session`) and **Ctrl+Shift+S** to **Archive current session immediately** (`david.sessionkeys.archive-current`). The latter skips the command menu’s confirmation and only works in a session you can archive. Use **Restore session…** to bring it back. A browser may reserve Ctrl+N for a new window.
 
+## Desktop shortcuts
+
+**Win+Shift+A** brings Pi Roam here. **Win+Shift+I** sends **Ctrl+Alt+N** to that window: open Coding’s global composer, not the current project’s. **Win+Shift+Q** parks the window again.
+
 ## Copy a session mention
 
 Choose **⋯ → Copy** on a session (including a pinned one). Paste with **Ctrl+V** in a composer on this Pi at the same origin. Pi gets its normal clickable `@` chip, keyed by session ID; plain-text paste gives `@` and the title. No conversation contents or permissions are copied. Alternatively drag a session row into a composer.
