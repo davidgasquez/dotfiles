@@ -17,9 +17,10 @@ const commit: Command = {
 };
 
 // Only the main agent can spawn a subagent. Send a normal, visible request without touching the draft.
-const request = `Auto-commit: spawn one Pi subagent with forked context to review and make one local Git commit in this session’s repository. Pass it these rules. Do not commit yourself, even if subagents are unavailable.
-Follow repository instructions and hooks. Review status and diffs. If anything is staged, commit only the reviewed index as-is. Otherwise stage only specific reviewed changes from this session. Leave unrelated work untouched. Recheck the staged diff before committing. Stop on conflicts, concurrent edits, secrets, unrelated staged work, unclear scope or nothing to commit. Never push, amend or discard changes.
-Wait for the subagent and report the hash and subject or why it stopped.`;
+const request = `Auto-commit: spawn one Pi subagent with forked context to review, commit and push changes in this session’s repository. Pass it these rules. Do not commit or push yourself, even if subagents are unavailable.
+Follow repository instructions and hooks. Review status and diffs. If anything is staged, commit only the reviewed index as-is. Otherwise stage only specific reviewed changes from this session. Leave unrelated work untouched. Recheck the staged diff before committing. Stop on conflicts, concurrent edits, secrets, unrelated staged work, unclear scope or nothing to commit. Make one new commit. Never amend or discard changes.
+Only after a successful commit, push that exact commit to the current branch’s configured remote upstream. Verify the branch and HEAD are unchanged since committing and the remote tip is the new commit’s parent. Use an explicit remote and single refspec. Never force-push, push tags or other commits, or change tracking. If verification fails, the upstream is missing or the push fails, leave the commit local and explain why.
+Wait for the subagent and report the commit hash and subject, push destination and outcome, or why it stopped.`;
 
 // Phones: next to the session heading, after any project logo and subtitle.
 // Desktop: next to + in the transcript's tab strip. Keep the title-bar item

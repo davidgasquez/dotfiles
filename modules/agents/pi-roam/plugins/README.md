@@ -4,7 +4,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 
 | Plugin | What it does | Plugin ID |
 | --- | --- | --- |
-| [Auto-commit](auto-commit/README.md) | Request a reviewed local commit from a subagent via the toolbar, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
+| [Auto-commit](auto-commit/README.md) | Ask a subagent to review, commit and push changes via the toolbar, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
 | [Auto Title](auto-title/README.md) | Names new sessions from the first message. | `david.auto-title` |
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
 | [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |

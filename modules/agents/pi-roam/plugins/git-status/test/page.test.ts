@@ -10,7 +10,7 @@ import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
 
-it("shows Git counts, opens the local commit confirmation and clears clean projects on focus", { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
+it("shows Git counts, opens the commit and push confirmation and clears clean projects on focus", { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
   const context = withAbortSignal(AbortSignal.timeout(55000), BACKGROUND_CONTEXT);
   const plugins = join(import.meta.dirname, "../..");
   const page = await openPage({
@@ -47,8 +47,9 @@ it("shows Git counts, opens the local commit confirmation and clears clean proje
     const add = await browser.box("[data-pane-group-end] [data-coding-add]");
     const check = await browser.box(commit);
     assert.ok(check.x < add.x && add.x - check.x < 52, "Commit immediately before Add");
+    const confirm = `document.body.innerText.includes('Commit and push')`;
     await browser.click(commit);
-    await browser.wait(`document.body.innerText.includes('Commit locally')`);
+    await browser.wait(confirm);
     assert.ok(await browser.evaluate(`document.body.innerText.includes('${folder}')`));
     if (process.env.RAIL_SHOT) {
       await new Promise(resolve => setTimeout(resolve, 350));
@@ -56,7 +57,6 @@ it("shows Git counts, opens the local commit confirmation and clears clean proje
     }
     await browser.escape();
     const editor = '[data-main-foot] [data-message]';
-    const confirm = `document.body.innerText.includes('Commit locally')`;
     await browser.wait(`!${confirm}`);
     await browser.click(editor);
     await browser.type(editor, "unfinished draft");
@@ -71,7 +71,7 @@ it("shows Git counts, opens the local commit confirmation and clears clean proje
     assert.equal(await browser.evaluate(input), "unfinished draft");
     await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
     await browser.call("Input.insertText", { text: "/comm" });
-    await browser.wait(`document.body.innerText.includes("Review and commit changes locally")`);
+    await browser.wait(`document.body.innerText.includes("Review, commit and push changes")`);
     if (process.env.RAIL_SHOT) await browser.screenshot(process.env.RAIL_SHOT + '.slash.png');
     await browser.call("Input.insertText", { text: "it" });
     await browser.enter();
@@ -80,7 +80,7 @@ it("shows Git counts, opens the local commit confirmation and clears clean proje
     await browser.escape();
     await browser.wait(`!${confirm}`);
     await browser.type(editor, "/comm");
-    await browser.wait(`document.body.innerText.includes("Review and commit changes locally")`);
+    await browser.wait(`document.body.innerText.includes("Review, commit and push changes")`);
     await browser.enter(); // Accept the suggestion, then click Send.
     await browser.wait(`${input}.trimEnd() === '/commit'`);
     await browser.click("[data-main-foot] [data-composer-send]");

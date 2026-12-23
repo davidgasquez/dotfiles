@@ -3,6 +3,6 @@
   "name": "david.auto-commit",
   "version": "0.1.0",
   "title": "Auto-commit",
-  "description": "Ask a Pi subagent to review and commit this Coding session’s changes locally.",
+  "description": "Ask a Pi subagent to review, commit and push this Coding session’s changes.",
   "requires": ["pi.chrome", "pi.coding", "pi.sessions", "pi.subagents", "pi.commands", "pi.transcript"]
 }
