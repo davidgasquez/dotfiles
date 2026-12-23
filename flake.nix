@@ -3,10 +3,6 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     llm-agents.url = "github:numtide/llm-agents.nix";
     nix-t3code.url = "github:limwa/nix-t3code";
-    memex = {
-      url = "github:nicosuave/memex";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     nix-openclaw-tools = {
       url = "github:openclaw/nix-openclaw-tools";
       flake = false;
