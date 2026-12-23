@@ -4,14 +4,14 @@ import { messages, Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { AddIcon, createPortal, MakeElsewhere, useMessages, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailSections, type RailModel } from "@earendil-works/pi-roam/v1/web/coding";
-import { useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { sidebarPlugin } from "./plugin.ts";
 import "./sidebar.css";
 
-function NewSession({ model, workspace }: { model: RailModel; workspace: WorkspaceId }) {
+const NewSession = memo(function NewSession({ source, workspace }: { source: RailModel["source"]; workspace: WorkspaceId }) {
   const { t } = useMessages(messages);
   const start = useRegistry(MakeElsewhere)?.get(SessionWorkspace.name);
-  const facts = model.source.useFacts(workspace);
+  const facts = source.useFacts(workspace);
   if (!start || facts.kind !== "ready" || facts.value.kind !== Project.name ||
       !facts.value.makes.includes(SessionWorkspace.name)) return null;
 
@@ -22,6 +22,19 @@ function NewSession({ model, workspace }: { model: RailModel; workspace: Workspa
       <AddIcon />
     </IconButton>
   );
+});
+
+const place = '[data-coding-item-of="place"]';
+const foldButton = 'button[data-coding-fold]';
+
+// A place can arrive inside a whole level, or swap its own line (desktop ↔ phone).
+// Opening a level of only sessions changes neither, even though each has a menu.
+function placesChanged({ target, addedNodes, removedNodes }: MutationRecord) {
+  const changed = (node: Node) => node instanceof Element && (
+    node.matches(place) || node.querySelector(place) ||
+    (target instanceof Element && target.matches(place) && node.querySelector(`:scope > ${foldButton}`))
+  );
+  return Array.from(addedNodes).some(changed) || Array.from(removedNodes).some(changed);
 }
 
 // Coding has one row look per kind (Project Icons owns the project's). Share
@@ -33,19 +46,17 @@ function ProjectActions({ model }: { model: RailModel }) {
     const rail = marker.current?.closest("[data-coding-rail]");
     if (!rail) return;
     const update = () => {
-      const next = [];
-      const selector = '[data-coding-item-of="place"] > * > button[data-coding-fold]';
-      for (const fold of rail.querySelectorAll<HTMLElement>(selector)) {
+      const next: typeof targets = [];
+      for (const fold of rail.querySelectorAll<HTMLElement>(`${place} > * > ${foldButton}`)) {
         const workspace = fold.dataset.codingFold as WorkspaceId;
         const group = fold.parentElement?.querySelector("[data-coding-more]")?.parentElement;
         if (workspace && group) next.push({ workspace, group });
       }
-      setTargets(next);
+      setTargets(prev => prev.length === next.length && next.every(({ workspace, group }, i) =>
+        prev[i]?.workspace === workspace && prev[i]?.group === group) ? prev : next);
     };
-    const hasMenu = (node: Node) => node instanceof Element &&
-      (node.matches("[data-coding-more]") || node.querySelector("[data-coding-more]"));
     const observer = new MutationObserver(changes => {
-      if (changes.some(c => Array.from(c.addedNodes).some(hasMenu) || Array.from(c.removedNodes).some(hasMenu))) update();
+      if (changes.some(placesChanged)) update();
     });
     observer.observe(rail, { childList: true, subtree: true });
     update();
@@ -53,7 +64,7 @@ function ProjectActions({ model }: { model: RailModel }) {
   }, []);
   return <>
     <span hidden ref={marker} />
-    {targets.map(({ workspace, group }) => createPortal(<NewSession model={model} workspace={workspace} />, group, workspace))}
+    {targets.map(({ workspace, group }) => createPortal(<NewSession source={model.source} workspace={workspace} />, group, workspace))}
   </>;
 }
 
