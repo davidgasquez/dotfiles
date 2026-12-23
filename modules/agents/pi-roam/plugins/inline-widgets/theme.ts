@@ -23,20 +23,51 @@ function palette() {
   return vars;
 }
 
-export function sendTheme(frame: HTMLIFrameElement) {
-  frame.contentWindow?.postMessage({ channel: "david.inline-widgets.theme", vars: palette() }, "*");
-}
+// One observer for all loaded previews. A root style change (e.g. safe-area
+// insets) needn't cause every canvas to redraw.
+const frames = new Set<HTMLIFrameElement>();
+let themes: ReturnType<typeof observeTheme> | undefined;
 
-export function watchTheme(frame: HTMLIFrameElement) {
-  const update = () => sendTheme(frame);
+function observeTheme() {
+  let vars = palette();
+  const send = (frame: HTMLIFrameElement) => {
+    frame.contentWindow?.postMessage({ channel: "david.inline-widgets.theme", vars }, "*");
+  };
+  const update = () => {
+    const next = palette();
+    if (JSON.stringify(vars) === JSON.stringify(next)) return;
+    vars = next;
+    frames.forEach(send);
+  };
   const observer = new MutationObserver(update);
   observer.observe(document.documentElement, { attributeFilter: ["data-color-scheme", "class", "style"] });
   observer.observe(document.head, { childList: true });
   const system = matchMedia("(prefers-color-scheme: dark)");
   system.addEventListener("change", update);
-  return () => {
+  return { send, stop() {
     observer.disconnect();
     system.removeEventListener("change", update);
+  }};
+}
+
+// A widget URL is good for one load. A second load of the same iframe needs
+// a new URL, not another injection into the spent address's response.
+export function connectPreview(frame: HTMLIFrameElement, measure: string, reload: () => void) {
+  function loaded() {
+    if (frames.has(frame)) return reload();
+    frame.contentWindow?.postMessage({
+      channel: "pi.html-widgets", kind: "run", id: "inline-preview", code: installTheme + measure,
+    }, "*");
+    frames.add(frame);
+    (themes ??= observeTheme()).send(frame);
+  }
+  frame.addEventListener("load", loaded);
+  return () => {
+    frame.removeEventListener("load", loaded);
+    if (frames.delete(frame) && !frames.size) {
+      themes?.stop();
+      themes = undefined;
+    }
   };
 }
 

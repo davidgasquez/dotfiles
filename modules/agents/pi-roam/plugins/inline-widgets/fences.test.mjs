@@ -10,7 +10,16 @@ test('cached plans isolate sessions and exact answers; preserve duplicate order'
   assert.notEqual(widgetFences('two','key',answer),a);
   assert.deepEqual(widgetFences('one','key',answer.replaceAll(ref,'other')).fences,[]);
 });
-test('no widget promotion of quoted examples or literal outer fences', () => {
+test('nested examples consume duplicate snippets without becoming widgets', () => {
+  const widget = '~~~widget\n'+ref+'\n~~~';
+  const quoted = widget.split('\n').map(l=>'> '+l).join('\n');
+  const listed = '- '+widget.replaceAll('\n', '\n  ');
+  const details = '<details>\n\n'+widget+'\n\n</details>';
+  for (const example of [quoted, listed, details]) {
+    const plan = widgetFences('s','q',example+'\n\n'+widget);
+    assert.deepEqual(plan.fences,[{code:ref,pinned:false},{code:ref,pinned:true}], example);
+  }
+});
+test('no widget promotion of literal outer fences', () => {
   assert.deepEqual(widgetFences('s','q','````markdown\n'+answer+'\n````').fences,[]);
-  assert.deepEqual(widgetFences('s','q',answer.split('\n').map(l=>'> '+l).join('\n')).fences,[]);
 });

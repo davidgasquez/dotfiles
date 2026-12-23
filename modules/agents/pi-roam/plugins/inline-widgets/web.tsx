@@ -7,7 +7,7 @@ import { AnswerFoot, type AnswerFootProps, useSessionSide } from "@earendil-work
 import { widgetFences } from "./fences.ts";
 import { useLayoutEffect, useEffect, useEffectEvent, useRef, useState } from "react";
 import { parseReference } from "./reference.ts";
-import { installTheme, sendTheme, watchTheme } from "./theme.ts";
+import { connectPreview } from "./theme.ts";
 import styles from "./widget.module.css";
 
 type Read = Access<typeof WidgetKind.contract, "read">;
@@ -121,6 +121,7 @@ const measure = `
 function Preview({read, version, title}: {read: Read; version: number; title: string}) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(280);
+  const [reload, setReload] = useState(0);
   const [loaded, setLoaded] = useState<{read: Read; url?: string}>();
   const request = useEffectEvent(useAction(read).overlap);
   useEffect(() => {
@@ -139,22 +140,19 @@ function Preview({read, version, title}: {read: Read; version: number; title: st
       current = false;
       window.removeEventListener("message", resize);
     };
-  }, [read, version]);
+  }, [read, version, reload]);
 
-  useEffect(() => {
-    if (iframe.current) return watchTheme(iframe.current);
+  useLayoutEffect(() => {
+    if (iframe.current) return connectPreview(iframe.current, measure, () => {
+      setLoaded(undefined);
+      setReload(n => n + 1);
+    });
   }, [loaded, read]);
 
   if (loaded?.read !== read) return <Placeholder />;
   if (!loaded.url) return <small>Widget unavailable</small>;
   return <iframe ref={iframe} key={loaded.url} title={title} src={loaded.url}
-    style={{height}} sandbox="allow-scripts" referrerPolicy="no-referrer"
-    onLoad={({currentTarget: frame}) => {
-      frame.contentWindow?.postMessage({
-        channel: "pi.html-widgets", kind: "run", id: "inline-preview", code: installTheme + measure,
-      }, "*");
-      sendTheme(frame);
-    }} />;
+    style={{height}} sandbox="allow-scripts" referrerPolicy="no-referrer" />;
 }
 
 export default defineFacet((_host, self) => {
