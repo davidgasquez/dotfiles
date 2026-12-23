@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SessionId } from '@earendil-works/pi-roam/v1';
-import { read, search, withIndex } from '../index.ts';
+import { list, read, search, withIndex } from '../index.ts';
 
 const open = 'visible' as SessionId;
 const hidden = 'not-allowed' as SessionId;
-const names = new Map([[open, 'Visible title']]);
+const names = new Map([[open, {name: 'Visible title', archived: false}]]);
 function fixture() {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE messages(rowid INTEGER PRIMARY KEY, session TEXT, conversation TEXT, entry INTEGER, role TEXT, messageAt INTEGER, text TEXT, UNIQUE(session,entry));
@@ -80,4 +80,54 @@ test('missing or unknown indexes fail closed, format 1 opens read-only', () => {
     db.close();
     assert.throws(() => withIndex(path,conn=>conn.exec('CREATE TABLE test(a)')), /readonly/);
   } finally { rmSync(dir,{recursive:true}); }
+});
+
+test('prefixes are explicit, phrases and operators remain literal', t => {
+  const db = fixture();
+  t.after(() => db.close());
+  const hits = (query: string) => search(db, names, {query}).map(row => row.entry);
+  assert.deepEqual(hits('gre* ic*'), [3]);
+  assert.deepEqual(hits('"green iced" te*'), [3]);
+  assert.deepEqual(hits('gre tea'), []);
+  assert.deepEqual(hits('"gre*"'), []);
+  assert.deepEqual(hits('gre* OR nothing'), []);
+  assert.deepEqual(hits('green\0missing'), []);
+  assert.deepEqual(hits('*'), []);
+});
+
+test('list and search filter messages by role and half-open time window before paging', t => {
+  const db = fixture();
+  t.after(() => db.close());
+  const window = {since:123, before:124, limit:1};
+  assert.deepEqual(search(db,names,{query:'green', ...window}).map(m => m.entry), [1]);
+  assert.deepEqual(list(db,names,window).map(m => m.at), [123]);
+  assert.deepEqual(list(db,names,{...window,role:'assistant'}), []);
+  assert.deepEqual(search(db,names,{query:'green',role:'assistant'}).map(m => m.entry), [3]);
+  assert.deepEqual(search(db,names,{query:'green',since:125}), []);
+});
+
+test('best match per thread first, then more from each in stable pages', t => {
+  const db = fixture();
+  t.after(() => db.close());
+  const all = new Map(names).set(hidden, {name:'Older',archived:true});
+  db.exec(`UPDATE messages SET text='green ' || replace(hex(zeroblob(250)), '0','word ') WHERE rowid=4;
+    INSERT INTO message_search(message_search) VALUES('rebuild');`);
+  const rows = search(db,all,{query:'green'});
+  assert.deepEqual(rows.map(m => m.session), [open,hidden,open]);
+  assert.equal(rows[1].archived, true);
+  assert.deepEqual(search(db,all,{query:'green',offset:1,limit:1}), [rows[1]]);
+  assert.deepEqual(search(db,all,{query:'green',session:open}), [rows[0],rows[2]]);
+});
+
+test('around anchors exactly, stays in one conversation and skips entry gaps', t => {
+  const db = fixture();
+  t.after(() => db.close());
+  db.exec(`INSERT INTO messages VALUES(5,'visible','main',10,'assistant',190,'more')`);
+  const args = {session:open, from:3, around:1};
+  assert.deepEqual(read(db,names,args).map(m => m.entry), [1,3,10]);
+  assert.deepEqual(read(db,names,{...args,around:0}).map(m => m.entry), [3]);
+  assert.deepEqual(read(db,names,{...args,conversation:'branch'}), []);
+  assert.deepEqual(read(db,names,{...args,from:2}), []);
+  assert.throws(() => read(db,names,{...args,limit:1}), /around/);
+  assert.throws(() => read(db,names,{session:open,around:2}), /from/);
 });

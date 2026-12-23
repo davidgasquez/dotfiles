@@ -6,8 +6,9 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { MessagesKind } from "@earendil-works/pi-roam/v1/agent-to-agent";
 import { RolePersons, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
-import { Memory } from "./own.ts";
-import { read, search, withIndex } from "./index.ts";
+import { archives } from "./archives.ts";
+import { type List, Memory, type Thread } from "./own.ts";
+import { list, read, search, withIndex } from "./index.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
 
@@ -51,42 +52,52 @@ async function visible(session: SessionId, ids: Set<SessionId>, root: Context) {
     } catch (e) { if (!isChordError(e, 'forbidden')) throw e; }
   }
   // Recheck live references synchronously immediately before the bounded SQLite read.
-  function shared(id: WorkspaceId): boolean {
+  // Undefined is not shared, null is shared outside a coding project.
+  function projectOf(id: WorkspaceId): WorkspaceId | null | undefined {
     const ref = refs.get(id);
-    if (!ref || ref.state.value.kind !== 'live') return false;
+    if (!ref || ref.state.value.kind !== 'live') return undefined;
     const info = ref.info.value;
-    return info.present && !info.private && (info.parent === null || shared(info.parent));
+    if (!info.present || info.private) return undefined;
+    const above = info.parent === null ? null : projectOf(info.parent);
+    return above !== undefined && info.kind === 'pi.coding.project' ? id : above;
   }
-  if (!shared(session)) throw forbidden("Thread Memory is off inside private places.");
-  const names = new Map<SessionId, string>();
-  for (const id of ids) if (shared(id)) names.set(id, refs.get(id)!.info.value.name);
-  return names;
+  if (projectOf(session) === undefined) throw forbidden("Thread Memory is off inside private places.");
+  const threads = new Map<SessionId, Thread>();
+  for (const id of ids) {
+    const project = projectOf(id);
+    if (project !== undefined) threads.set(id, { name: refs.get(id)!.info.value.name, archived: false, ...(project && { project }) });
+  }
+  return threads;
 }
 
 export default defineFacet(host => {
   host.serve(Memory, ({ network }, _principal, { session }, self) => {
     const runtime = self.registry(ServerRuntime);
     const people = self.get(RolePersons, { workspace: PI_WORKSPACE }).persons;
-    async function run<T>(ctx: Context, only: SessionId | undefined, fn: (db: DatabaseSync, names: Map<SessionId, string>) => T) {
+    async function run<T>(ctx: Context, { scope, project }: List, only: SessionId | undefined,
+      fn: (db: DatabaseSync, threads: Map<SessionId, Thread>) => T) {
       if (people.value.length !== 1) throw forbidden("Thread Memory requires a single-user Pi.");
       const ref = await ctx.get(MessagesKind.contract, { workspace: session, thing: network });
       const ids = await candidates(session, ref, ctx, only);
       return runtime.value.host.root(async root => {
-        const names = await visible(session, ids, root);
+        const threads = await visible(session, scope === 'archived' ? new Set() : ids, root);
         // Both the roster and the broker can change while paging or checking ancestors.
         if (people.value.length !== 1) throw forbidden("Thread Memory requires a single-user Pi.");
         requireBroker(ref);
-        return withIndex(join(runtime.value.dataDir, "server", "search.sqlite"), db => fn(db, names));
+        const dir = join(runtime.value.dataDir, "server");
+        if (scope !== 'live' && (!only || !threads.has(only))) {
+          for (const [id, thread] of archives(join(dir, "store.sqlite"), session, network, only)) threads.set(id, thread);
+        }
+        if (project !== undefined) {
+          for (const [id, thread] of threads) if (thread.project !== project) threads.delete(id);
+        }
+        return withIndex(join(dir, "search.sqlite"), db => fn(db, threads));
       }, ctx);
     }
     return {
-      list: ({ limit = 10, offset = 0 }, ctx) => run(ctx, undefined, (db, names) => {
-        const last = db.prepare("SELECT messageAt FROM messages WHERE session = ? ORDER BY entry DESC LIMIT 1");
-        return [...names].map(([session, name]) => ({session, name, at: Number(last.get(session)?.messageAt ?? 0)}))
-          .sort((a,b) => b.at - a.at).slice(offset, offset + limit);
-      }),
-      search: (args, ctx) => run(ctx, args.session, (db, names) => search(db, names, args)),
-      read: (args, ctx) => run(ctx, args.session, (db, names) => read(db, names, args)),
+      list: (args, ctx) => run(ctx, args, undefined, (db, threads) => list(db, threads, args)),
+      search: (args, ctx) => run(ctx, args, args.session, (db, threads) => search(db, threads, args)),
+      read: (args, ctx) => run(ctx, {}, args.session, (db, threads) => read(db, threads, args)),
     };
   }, {
     admit: (_params, principal) => constant(principal.kind === 'worker'
