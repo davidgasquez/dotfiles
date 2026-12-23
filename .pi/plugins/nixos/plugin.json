@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.nixos",
+  "title": "NixOS Control Center",
+  "version": "0.1.0",
+  "description": "Monitor Helix, review recommendations and delegate maintenance from the NixOS project.",
+  "requires": ["pi.coding", "pi.sessions", "pi.harness", "pi.environments"]
+}

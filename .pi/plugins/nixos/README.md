@@ -1,0 +1,9 @@
+# NixOS Control Center
+
+A single dashboard in the NixOS project on Helix. The plugin checks the project ID, local machine and folder; it does not offer a global New action. The owner can inspect live measurements and delegate work to private sessions. Agents in this project can list, suggest and resolve their own recommendations via `david__nixos__dashboard`. Do not put secrets or private transcript excerpts in findings.
+
+Performance history is held in memory for up to 24 hours. While visible, the dashboard polls performance every five seconds and refreshes system checks about every 15 seconds. Background sampling runs once a minute; the store size estimate is cached for 15 minutes. Only live failures contribute to alerts. Maintenance → Last recorded runs separates earlier journal outcomes from current status. Unreviewed Helix health and performance suggestions from before boot move to Inbox → Earlier without being marked resolved. Session links and recommendations persist. SSH checks are on demand only; configure Pi SSH hosts named `zephyr` and `tau` for the remote cards. Agent prompts request confirmation before making changes; they do not restrict the session's tools.
+
+Pi Roam does not discover `.pi/plugins/` automatically. On Helix, register this folder once as a local source with `pi-roam plugin install /etc/nixos/.pi/plugins/nixos`. Keep the plugin ID `david.nixos` and the existing project ID in `scope.ts`; the source is installed for the Pi, while the dashboard and tools are scoped to this project. Do not copy it into the shared plugin directory. Use **Plugins → Apply** after reviewing all pending changes.
+
+For development, run `npm test` with Node 26 and the pinned Pi Roam dependencies. The optional Chromium test uses an isolated server and scripted model on Helix: set `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN`.
