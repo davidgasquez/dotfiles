@@ -1,5 +1,7 @@
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import { defineFacet, Pi } from '@earendil-works/pi-roam/v1';
+import { CodingApp } from '@earendil-works/pi-roam/v1/coding';
+import { SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
 import { createPortal, FolderOpenIcon, pageHold, PersonAddIcon, useNames, useNarrowViewport, usePageView } from '@earendil-works/pi-roam/v1/web';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { watchRegion } from './watch.ts';
@@ -43,10 +45,10 @@ function Header({ id, name, project }: { id: string; name: string; project?: str
     }
     function find() {
       observer.disconnect();
-      fallback.disconnect();
       const band = frame?.querySelector<HTMLElement>('[data-pane-tabs][data-pane-solo="transcript"]');
       const tab = band?.querySelector<HTMLElement>('[data-pane-tab] [role="tab"]');
-      const dock = band?.nextElementSibling?.querySelector<HTMLElement>('[data-main-foot]');
+      const body = band?.nextElementSibling;
+      const dock = body?.querySelector<HTMLElement>('[data-main-foot]');
       const invite = dock?.querySelector<HTMLButtonElement>('button[data-coding-here-share]') ?? null;
       if (frame && band && tab && dock) {
         path(tab);
@@ -59,28 +61,27 @@ function Header({ id, name, project }: { id: string; name: string; project?: str
           observer.observe(line, { childList: true, subtree: true, attributeFilter: ['data-coding-here-share', 'aria-label'] });
         }
       } else if (frame) {
-        // No solo Chat: only look for tabs being created or changing back to solo.
-        fallback.observe(frame, { childList: true, subtree: true, attributeFilter: ['data-pane-solo'] });
+        // Follow split/merge and the return to solo Chat without observing
+        // edits or transcript updates in the bodies of other tabs.
+        const bands = frame.querySelectorAll('[data-pane-tabs]');
+        for (const strip of bands) {
+          path(strip);
+          observer.observe(strip, { attributeFilter: ['data-pane-solo'] });
+        }
+        // Broader discovery only until a missing piece mounts.
+        if (!bands.length) observer.observe(frame, { childList: true, subtree: true });
+        if (band && !tab) observer.observe(band, { childList: true, subtree: true, attributeFilter: ['data-pane-solo'] });
+        if (body && !dock) observer.observe(body, { childList: true, subtree: true });
       }
       const label = invite?.getAttribute('aria-label');
       setSlots(old => !band || !tab ? null : old?.band === band && old.tab === tab && old.invite === invite && old.label === label
         ? old : { band, tab, invite, label });
     }
-    const fallback = new MutationObserver(records => {
-      for (const r of records) {
-        if (r.target instanceof Element && r.target.closest('[data-composer], [data-transcript-scroller]')) continue;
-        if (r.type === 'attributes' || Array.from(r.addedNodes).some(n => n instanceof Element &&
-          (n.matches('[data-pane-tabs], [data-pane-tab], [data-main-foot]') || n.querySelector('[data-pane-tabs], [data-pane-tab], [data-main-foot]')))) {
-          find();
-          break;
-        }
-      }
-    });
     const stop = watchRegion(selector, node => {
       frame = node;
       find();
     });
-    return () => { observer.disconnect(); fallback.disconnect(); stop(); };
+    return () => { observer.disconnect(); stop(); };
   }, [id]);
   // Keep the duplicate-title rule local to the title slot. Matching :has()
   // on the whole chrome frame taints later keystrokes after a rail collapse.
@@ -118,7 +119,7 @@ function SessionHeader({ page }: { page: Extract<ReturnType<typeof usePageView>,
   const narrow = useNarrowViewport();
   if (narrow) return null;
   const session = page.path.at(-1);
-  if (!session || session.kind !== 'pi.sessions.session') return null;
+  if (!session || session.kind !== SessionWorkspace.name) return null;
   const parent = page.path.at(-2);
   const project = parent && parent.kind !== Pi.name ? names.place(parent.kind, parent.name) : undefined;
   return <Header key={session.workspace} id={session.workspace} project={project} name={names.place(session.kind, session.name)} />;
@@ -129,7 +130,7 @@ function SessionHeader({ page }: { page: Extract<ReturnType<typeof usePageView>,
 // tokens on <html> and then repeats the work on arrival.
 function Coding() {
   const page = useDrawnPage(usePageView());
-  if (page.kind !== 'app' || page.app.id !== 'pi.coding.app') return null;
+  if (page.kind !== 'app' || page.app.id !== CodingApp) return null;
   return <><Rail page={page} /><SessionRows /><SessionHeader page={page} /></>;
 }
 function Theme() {
