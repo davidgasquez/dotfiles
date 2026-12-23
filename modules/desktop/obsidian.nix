@@ -46,6 +46,12 @@ let
       working_directory = "";
       shell_commands = [
         {
+          id = "open-pi-roam-project";
+          alias = "Open Project in Pi Roam";
+          platform_specific_commands.default = "open-pi-roam-project";
+          shells.linux = "nixos-sh";
+        }
+        {
           id = "open-t3-project";
           alias = "Open Project in T3 Code";
           platform_specific_commands.default = "open-t3-project";
@@ -190,7 +196,7 @@ in
           "editor:swap-line-up" = modShift "ArrowUp";
           "editor:swap-line-down" = modShift "ArrowDown";
           "obsidian-git:push" = modShift "S";
-          "obsidian-shellcommands:shell-command-open-t3-project" = modShift "A";
+          "obsidian-shellcommands:shell-command-open-pi-roam-project" = modShift "A";
           "obsidian-shellcommands:shell-command-open-terminal" = modShift "_";
         };
       communityPlugins = [

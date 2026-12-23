@@ -1,18 +1,30 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { type Command, command, homePath, navigate, pageHold, useCommand, usePageView } from "@earendil-works/pi-roam/v1/web";
+import { type Command, command, homePath, navigate, pageHold, useAction, useCommand, useHeld, useLinks, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { useRef } from "react";
 import { archive, archiveControl } from "./archive.ts";
 import { copySession } from "./copy.ts";
-import { messages, sessionKeys } from "./plugin.ts";
+import { DesktopProject, messages, sessionKeys } from "./plugin.ts";
 
 const scratch: Command = {
   id: sessionKeys.id("scratch"), title: messages.message("scratch"), keys: ["ctrl+alt+n"],
 };
+const project: Command = {
+  id: sessionKeys.id("desktop-project"), title: messages.message("project"), keys: ["ctrl+alt+p"],
+};
 
 function DesktopShortcuts() {
   useCommand(scratch, () => navigate(homePath([], CodingApp)));
+  const links = useLinks();
+  const request = useHeld(DesktopProject, {}, [] as const);
+  const held = request.kind === "ready" ? request.held : undefined;
+  const action = useAction(held);
+  useCommand(project, held && !action.pending ? () => {
+    void action.overlap(ctx => held.plain.take({}, ctx)).then(result => {
+      if (result.kind === "done" && result.value) links.open({ kind: "workspace", workspace: result.value });
+    });
+  } : undefined);
   return null;
 }
 
@@ -53,6 +65,7 @@ function SessionKeys() {
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
   command(self, scratch);
+  command(self, project);
   pageHold(self, DesktopShortcuts);
   command(self, next);
   command(self, previous);

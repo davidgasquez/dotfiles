@@ -80,7 +80,7 @@ in
         project="''${projects[selection]}"
         case "$fuzzel_status" in
           0) exec zeditor --new -- "$project" ;;
-          10) exec open-t3-project "$project" ;;
+          10) exec open-pi-roam-project "$project" ;;
         esac
       '';
     })

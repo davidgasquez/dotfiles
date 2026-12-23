@@ -128,6 +128,40 @@ let
       ${lib.getExe' pkgs.hyprland "hyprctl"} -q eval 'pi_roam_shortcut("N")'
     '';
   };
+  openRoamProject = pkgs.writeShellApplication {
+    name = "open-pi-roam-project";
+    runtimeInputs = with pkgs; [
+      coreutils
+      hyprland
+      libnotify
+      util-linux
+    ];
+    text = ''
+      project=$(realpath -e -- "''${1:-.}")
+      [[ -d $project ]]
+      request=$XDG_RUNTIME_DIR/pi-roam-project
+      exec 9>"$request.lock"
+      flock -w 15 9
+      ${lib.getExe roamLauncher}
+      # Session Keys reads just this symlink. Don't type paths or touch the clipboard.
+      trap 'rm -f -- "$request" "$request.missing"' EXIT
+      rm -f -- "$request.missing"
+      ln -sfnT -- "$project" "$request"
+      # Chrome can appear before the page is ready to handle shortcuts.
+      for ((i=0; i<40; i++)); do
+        [[ -L $request ]] || break
+        hyprctl -q eval 'pi_roam_shortcut("P")'
+        sleep 0.25
+      done
+      if [[ -L $request.missing ]]; then
+        notify-send 'Pi Roam' 'No unique matching project. Add or select the project in Pi Roam.'
+        exit 1
+      elif [[ -L $request ]]; then
+        notify-send 'Pi Roam' 'Project shortcut not received. Check that Session Keys is enabled.'
+        exit 1
+      fi
+    '';
+  };
   openT3Project = pkgs.writeShellApplication {
     name = "open-t3-project";
     text = ''
@@ -171,6 +205,7 @@ in
     flakePackages.slacrawl
     roamLauncher
     roamNewSession
+    openRoamProject
     (lib.hiPrio t3codeLauncher)
     openT3Project
     t3codeNewThread

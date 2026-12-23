@@ -4,5 +4,5 @@
   "version": "0.1.0",
   "title": "Session Keys",
   "description": "Cycle through sessions in sidebar order and copy session mentions from the sidebar.",
-  "requires": ["pi.coding", "pi.mentions", "pi.sessions"]
+  "requires": ["pi.coding", "pi.mentions", "pi.sessions", "pi.environments"]
 }
