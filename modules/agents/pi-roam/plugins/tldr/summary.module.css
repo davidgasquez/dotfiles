@@ -1,0 +1,39 @@
+.panel {
+  inline-size: min(25rem, 90vw);
+  max-block-size: min(70dvh, var(--available-height));
+  overflow: auto;
+  padding: .9rem .5rem .9rem 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: .35rem;
+}
+.body {
+  font-size: .9375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.body > * + .note { margin-block-start: .65rem; }
+.note {
+  font-size: .8125rem;
+  color: var(--semantic-color-text-secondary);
+}
+.info {
+  color: var(--semantic-color-text-secondary);
+  & svg { inline-size: 1.125rem; block-size: 1.125rem; }
+  &:not(:hover, :focus-visible, [aria-expanded="true"]) { opacity: .8; }
+}
+.body ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  list-style: disc;
+}
+.body li + li { margin-block-start: .45rem; }
+.body li::marker { color: var(--semantic-color-text-secondary); }
+.panel .refresh {
+  margin-block-start: -.25rem;
+  color: var(--semantic-color-text-secondary);
+  & svg { inline-size: 1rem; block-size: 1rem; }
+  &:not(:hover, :focus-visible) { opacity: .65; }
+}
