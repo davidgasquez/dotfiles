@@ -22,7 +22,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 
 1. Run `pi-roam paths` to check the plugin directories. This one is `~/.config/pi/plugins/`. An instance-specific plugin under `~/.config/pi/server/<name>/plugins/` takes precedence over one with the same ID here.
 2. Edit the relevant folder in place. See its README for tests and build steps. For Catppuccin, regenerate `frappe.css` with `node generate.mjs` in `catppuccin/` instead of editing the generated file.
-3. Run `pi-roam plugin check .` from the plugin’s folder. This checks the plugin files without loading them.
+3. Run `pi-roam plugin check .` in the plugin’s folder for a quick static check. For the whole suite, run `modules/agents/pi-roam/check-plugins.sh` from the repository root. It builds the flake’s Pi Roam package and uses its Node and SDK in a temporary copy, ignoring local `node_modules`. It checks each plugin, type-checks with the flake’s TypeScript, and runs Node tests. Set `PI_ROAM_BROWSER_TESTS=1` to also run Chromium against disposable servers (defaults to `google-chrome`; override with `CHROMIUM_BIN`).
 4. Review all pending changes in **Plugins**. **Apply** (or `pi-roam apply`) loads every pending change for that instance, not just the plugin you edited. Check its status and test the affected feature afterward.
 
 Use the Plugins page to disable an individual plugin without deleting its files. The list of separately registered sources can be empty even when all of these plugins are loaded.
