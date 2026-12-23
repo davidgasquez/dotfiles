@@ -10,6 +10,11 @@ trap 'rm -rf "$work"' EXIT
 # Browser tests also load sibling plugins. Keep TypeScript output and test edits off the live Pi.
 tar -C modules/agents/pi-roam --exclude=node_modules -cf - plugins | tar -C "$work" -xf -
 ln -s "$roam/lib/pi-roam/node_modules" "$work/node_modules"
+# Test offline HTML extraction even without a Home Manager activation.
+defuddle=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#defuddle)
+export XDG_DATA_HOME="$work/data"
+mkdir -p "$XDG_DATA_HOME/pi-roam"
+ln -s "$defuddle/lib/node_modules/defuddle" "$XDG_DATA_HOME/pi-roam/defuddle"
 projects=()
 for manifest in "$work"/plugins/*/plugin.json; do
   dir=${manifest%/*}

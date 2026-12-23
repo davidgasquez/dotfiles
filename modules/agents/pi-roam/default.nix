@@ -15,6 +15,9 @@
     hash = "sha256-lGGZyW72mVo6KgnT37XYJBe7vlQUfzzShb3OIKrlRpQ=";
   };
 
+  # Markdown extraction runs locally, outside the worker's plugin bundle.
+  xdg.dataFile."pi-roam/defuddle".source = "${pkgs.defuddle}/lib/node_modules/defuddle";
+
   xdg.configFile = {
     # Edit in the checkout and use Roam's Apply without a system rebuild.
     "pi/plugins".source =
