@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { appendFile, cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
-import { BACKGROUND_CONTEXT, until, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { test, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { BACKGROUND_CONTEXT, type Context, sessionOf, until, uuidv7, withAbortSignal, withTicks } from "@earendil-works/pi-roam/v1";
 import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BROWSER_SKIP, DESKTOP, ids, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
-import { ASTRA } from "../plugin.ts";
+import { callerKey, makeWorkspace, SessionAccess, Things } from "@earendil-works/pi-roam/v1/server";
+import { AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { BROWSER_SKIP, DESKTOP, ids, openPage, owner, type PagePerson, PHONE, testServer, type TestServer } from "@earendil-works/pi-roam/v1/testing";
+import { ASTRA, Mode } from "../plugin.ts";
 
 // Installed only in a disposable copy of the test worker. Report the first actual
 // serialized request back through the normal stream rather than trusting the picker.
@@ -16,32 +17,34 @@ async function mockResponses(_url: unknown, init: RequestInit) {
   const body = JSON.parse(String(init.body));
   const persistent = body.reasoning?.experimental?.persistent?.deadline === "24h" && !body.reasoning.effort &&
     body.tools.some((tool: { type: string }) => tool.type === "clock");
-  const text = persistent ? "Persistent request received." : "Fixed request received.";
+  const replayed = body.input.some((item: { type: string }) => item.type === "reasoning_deadline");
+  const turn = 1 + body.input.filter((item: { role: string }) => item.role === "assistant").length;
+  // Give the harness time to try a mode change while the request is in flight.
+  await new Promise(resolve => setTimeout(resolve, 500));
+  const text = replayed ? "Stale deadline." : persistent ? "Persistent request received." : "Fixed request received.";
   const output = [
-    { type: "reasoning_deadline", id: "rd_1", reason: "activated", deadline: "2027-01-02T00:00:00Z" },
-    { type: "message", role: "assistant", id: "msg_1", phase: "final_answer", status: "completed",
+    { type: "reasoning_deadline", id: `rd_${turn}`, reason: "activated", deadline: "2027-01-02T00:00:00Z" },
+    { type: "message", role: "assistant", id: `msg_${turn}`, phase: "final_answer", status: "completed",
       content: [{ type: "output_text", text, annotations: [] }] },
   ];
-  const response = { id: "resp_1", status: "completed", output };
+  const response = { id: `resp_${turn}`, status: "completed", output };
   const events = [{ type: "response.created", response },
     ...output.map((item, output_index) => ({ type: "response.output_item.done", item, output_index })),
     { type: "response.completed", response }];
   return new Response(events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
 }
 
-test("New without a project applies persistent to the first Astra request and can return to fixed effort", {
-  skip: BROWSER_SKIP, timeout: 45000,
-}, async t => {
-  const ctx = withAbortSignal(AbortSignal.timeout(40000), BACKGROUND_CONTEXT);
+async function mockPlugin(t: TestContext) {
   const plugin = await mkdtemp(join(tmpdir(), "openai-picker-"));
   t.after(() => rm(plugin, { recursive: true, force: true }));
   await cp(join(import.meta.dirname, ".."), plugin, { recursive: true, filter: path => !path.endsWith("/node_modules") });
   await appendFile(join(plugin, "worker.ts"), `\nglobalThis.fetch = ${mockResponses};\n`);
-  const page = await openPage({ plugins: [plugin], as: owner, viewport: DESKTOP }, ctx);
-  t.after(() => page.close(BACKGROUND_CONTEXT));
-  const { browser, server, as: by } = page;
+  return plugin;
+}
+
+async function makeAstra(server: TestServer, by: PagePerson, ctx: Context) {
   await writeFile(join(server.userRoot, "..", "models.json"), JSON.stringify({ providers: { openai: { apiKey: "sk-dummy" } } }));
-  const id = await server.host.root(async root => {
+  return server.host.root(async root => {
     const things = await root.get(Things, {});
     const workspace = await things.pi({}, root);
     const models = await root.get(SessionModels, { workspace, agents: "new" });
@@ -52,6 +55,56 @@ test("New without a project applies persistent to the first Astra request and ca
     }, root);
     return made.workspace;
   }, ctx);
+}
+
+test("worker harness isolates persistent turns, rejects busy changes and clears consent on a model switch", async t => {
+  const ctx = withAbortSignal(AbortSignal.timeout(40000), BACKGROUND_CONTEXT);
+  const server = await testServer({ plugins: [await mockPlugin(t)] }, ctx);
+  t.after(() => server.close(BACKGROUND_CONTEXT));
+  const by = await owner(server, ctx);
+  const session = sessionOf(await makeAstra(server, by, ctx));
+  await server.host.root(async root => {
+    const mode = withTicks(await root.get(Mode, { session }), "read", "configure")!;
+    const choice = await until(mode.choice, choice => !!choice, root);
+    assert.ok(choice && !choice.enabled);
+    const { target } = choice;
+    await mode.set({ target, enabled: true }, root);
+    const control = await root.get(SessionControl, { session });
+    for (const text of ["First", "Second"]) {
+      await control.send({ text, requestId: uuidv7(), author: by }, root);
+      assert.equal((await control.answer({}, root)).state, "working");
+      await assert.rejects(mode.set({ target, enabled: false }, root), /busy/);
+      let result;
+      do {
+        await delay(30, undefined, { signal: ctx.abortSignal });
+        result = await control.answer({ entries: 20 }, root);
+      } while (result.state === "working");
+      assert.deepEqual(result.answers.map(a => a.text), Array(text === "First" ? 1 : 2).fill("Persistent request received."));
+    }
+    const access = await root.get(SessionAccess, { session, callerKey: callerKey(by) });
+    const agent = withTicks(await root.get(AgentKind.contract, {
+      workspace: session, thing: access.answer.value!.agentThing,
+    }), "configure")!;
+    const setModel = (id: string) => agent.setModel({ conversation: target.conversation,
+      model: { provider: target.provider, model: ids.model(id), thinking: "high" } }, root);
+    await setModel("gpt-5.4");
+    await until(mode.choice, value => value === null, root);
+    await setModel(ASTRA);
+    const restored = await until(mode.choice, value => !!value, root);
+    assert.deepEqual(restored, { target, enabled: false });
+  }, ctx);
+  assert.deepEqual(server.errors, []);
+});
+
+test("New without a project applies persistent to the first Astra request and can return to fixed effort", {
+  skip: BROWSER_SKIP, timeout: 45000,
+}, async t => {
+  const ctx = withAbortSignal(AbortSignal.timeout(40000), BACKGROUND_CONTEXT);
+  const plugin = await mockPlugin(t);
+  const page = await openPage({ plugins: [plugin], as: owner, viewport: DESKTOP }, ctx);
+  t.after(() => page.close(BACKGROUND_CONTEXT));
+  const { browser, server, as: by } = page;
+  const id = await makeAstra(server, by, ctx);
   await page.open("/?app=pi.coding.app");
   await browser.click(`[data-coding-row="${id}"]`);
   const trigger = "[data-main-foot] [data-providers-thinking]";
@@ -77,7 +130,6 @@ test("New without a project applies persistent to the first Astra request and ca
   }
   await browser.wait(`document.querySelector('[data-main-foot] [data-providers-thinking]')`);
   assert.equal(await browser.evaluate(`document.querySelectorAll('${trigger}').length`), 1);
-  assert.equal(await browser.evaluate(`document.querySelector("[data-openai-thinking]")`), null);
   assert.equal(await browser.evaluate(selected), "high");
   await browser.click(trigger);
   await browser.wait(`document.querySelector('${option("persistent")}')`);
@@ -96,7 +148,11 @@ test("New without a project applies persistent to the first Astra request and ca
   await browser.click("[data-coding-new]");
   const start = "[data-coding-start-composer]";
   await browser.click(`${start} [data-providers-model-trigger]`);
-  await browser.click(`[data-providers-model="${ASTRA}"]`);
+  const astra = `document.querySelector('[data-providers-model="${ASTRA}"]')`;
+  await browser.wait(astra);
+  // The provider catalog can still be laying out rows. Select by identity, not stale coordinates.
+  await browser.evaluate(`${astra}.click()`);
+  await browser.wait(`document.querySelector('${start} [data-providers-model-trigger]')?.textContent.includes('Astra')`);
   await browser.type(`${start} [contenteditable=true]`, "Check");
   await browser.click(`${start} [data-providers-thinking]`);
   await browser.wait(`document.querySelector('${option("persistent")}')`);

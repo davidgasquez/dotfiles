@@ -4,7 +4,7 @@ import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { testHarness, TEST_MODEL_PROVIDER, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, loadProvider, normalizeContext, type Message } from "@earendil-works/pi-roam/v1/worker";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
-import { type Holding, interfaceSlot } from "@earendil-works/pi-roam/v1/worker/harness";
+import { type InterfaceHeld } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ASTRA, Mode } from "../plugin.ts";
 import { defaults, direct, PersistentRequest } from "../requests.ts";
 import { openAIAccount, observeOnce } from "../worker.ts";
@@ -22,6 +22,7 @@ test("Fast by capability, preserving existing overrides and JSON output", () => 
   const text = { format: { type: "json_schema" } };
   for (const model of [ASTRA, "gpt-6.2-sol", "gpt-5.4-mini", "gpt-6-astra"]) {
     assert.deepEqual(defaults(model, { model, text }), { model, service_tier: "priority", text: { ...text, verbosity: "low" } });
+    assert.deepEqual(defaults(model, { model, text: { ...text, verbosity: undefined } })?.text, { ...text, verbosity: "low" });
     const explicit = { model, text: { ...text, verbosity: "high" }, service_tier: "flex" };
     assert.deepEqual(defaults(model, explicit), explicit);
   }
@@ -38,7 +39,7 @@ test("real pi-ai Responses encoder and SSE parser replay the hosted clock across
   const messages: Message[] = [{ role: "user", content: "Check", timestamp: 0 }];
   const original = provider.streamSimple;
   const output = [deadline, reminder, reasoning, clock, result, comment, call];
-  const request = new PersistentRequest(provider.id, messages);
+  const request = new PersistentRequest(provider.id, messages, 1);
   const restore = observeOnce(provider, messages[0]!, request);
   const seen: unknown[] = [];
   const stream = provider.streamSimple(model, normalizeContext({ messages: [...messages] }), {
@@ -70,7 +71,7 @@ test("real pi-ai Responses encoder and SSE parser replay the hosted clock across
     role: "toolResult", toolName: "check", toolCallId: "call_2|fc_1", isError: false,
     content: [{ type: "text", text: "ok" }], timestamp: 0,
   });
-  const next = new PersistentRequest(provider.id, messages);
+  const next = new PersistentRequest(provider.id, messages, 1);
   let captured;
   await provider.streamSimple(model, normalizeContext({ messages }), {
     apiKey: "sk-dummy", reasoning: "max", maxRetries: 0,
@@ -82,14 +83,24 @@ test("real pi-ai Responses encoder and SSE parser replay the hosted clock across
   assert.deepEqual(body.input.slice(1, -1), output);
   assert.equal(body.input.at(-1).type, "function_call_output");
   assert.equal(body.reasoning.effort, undefined);
-  assert.equal(new PersistentRequest("another-account", messages).history.length, 0);
+  assert.equal(new PersistentRequest("another-account", messages, 1).history.length, 0);
+  // A new turn still includes the previous calls and their anchors, but none
+  // of the hosted clock items bound to the previous run.
+  const input = [reasoning, comment, call];
+  const turn = new PersistentRequest(provider.id, messages, 2);
+  assert.deepEqual(turn.payload({ ...body, input }).input, input);
+  assert.equal(turn.deadline, undefined);
+  const legacy = { ...answer, openaiClock: { provider: provider.id, groups: request.groups, deadline } };
+  const unknown = new PersistentRequest(provider.id, [legacy]);
+  assert.equal(unknown.recover(legacy), false);
+  assert.deepEqual(unknown.payload({ ...body, input }).input, input);
 });
 
 test("refuses incompatible requests and fails closed before tools if no deadline arrives", () => {
   const request = new PersistentRequest("openai", []);
-  const body = { model: ASTRA, input: [], store: false, tools: [{ type: "function" }, { type: "clock" }], include: ["other"] };
+  const body = { model: ASTRA, input: [], store: false, stream: true, tools: [{ type: "function" }, { type: "clock" }], include: ["other"] };
   assert.throws(() => request.payload(null));
-  for (const conflict of [{ truncation: "auto" }, { store: true }, { conversation: "conv" }]) {
+  for (const conflict of [{ stream: false }, { stream: undefined }, { truncation: "auto" }, { store: true }, { conversation: "conv" }]) {
     assert.throws(() => request.payload({ ...body, ...conflict }));
   }
   const sent = request.payload(body);
@@ -124,7 +135,7 @@ test("no renewal on continuation, even after compaction, and no reuse in a diffe
   assert.equal(new PersistentRequest("project", [], 73).recover(saved), false);
   assert.equal(new PersistentRequest("different", [], 72).recover(saved), false);
   assert.equal(request.recover(saved), true);
-  const body = request.payload({ model: ASTRA, store: false, input: [
+  const body = request.payload({ model: ASTRA, store: false, stream: true, input: [
     { role: "developer", content: "Context" },
     { type: "configuration_update", reasoning: { effort: "max" } },
     { type: "configuration_update", reasoning: { experimental: { persistent: { deadline: "24h" } } } },
@@ -155,16 +166,45 @@ test("one-shot observer excludes concurrent messages and unwinds on cancellation
   assert.equal(provider.streamSimple, original);
 });
 
+test("a cache refresh cannot feed the previous request, and a changed endpoint fails closed", async () => {
+  const base = (await loadProvider("openai"))!;
+  const model = base.getModels().find(m => m.id === ASTRA)!;
+  const marker: Message = { role: "user", content: "Check", timestamp: 0 };
+  const transcript = normalizeContext({ messages: [marker] });
+  let warmed: Parameters<typeof base.streamSimple>[2];
+  const provider: typeof base = {
+    ...base,
+    streamSimple(model, transcript, options) {
+      warmed = { onProviderStreamEvent: options?.onProviderStreamEvent };
+      return base.streamSimple(model, transcript, options);
+    },
+  };
+  const original = provider.streamSimple;
+  const request = new PersistentRequest(provider.id, [marker], 1);
+  observeOnce(provider, marker, request);
+  const result = await provider.streamSimple(model, transcript, {
+    apiKey: "sk-dummy", maxRetries: 0,
+    onPayload() { throw new Error("offline"); },
+    async fetch() { throw new Error("unexpected fetch"); },
+  }).result();
+  assert.match(result.errorMessage!, /offline/);
+  assert.ok(warmed?.onProviderStreamEvent);
+  await warmed.onProviderStreamEvent({ type: "response.completed", response: { id: "warm", output: [deadline] } }, model);
+  assert.equal(request.received, undefined);
+  observeOnce(provider, marker, request);
+  assert.throws(() => provider.streamSimple({ ...model, baseUrl: "https://proxy.invalid" }, transcript), /direct OpenAI/);
+  assert.equal(provider.streamSimple, original);
+});
+
 test("account routing uses the held provider, not a model name or project-specific id", () => {
   const account = (thing: string, method: string, providerType: string, use = true) => ({
     thing, granted: new Set(use ? ["use"] : []), ref: { info: { value: { providerType, method } } },
   });
-  const slot = interfaceSlot(ModelProvider.name, "providers");
-  const holding = { things: new Map([[slot, [
+  const holding = [
     account("one", "api_key", "openai"), account("two", "api_key", "openai"),
     account("chatgpt", "oauth", "openai"), account("azure", "api_key", "azure"),
     account("denied", "api_key", "openai", false),
-  ]]]) } as unknown as Holding;
+  ] as unknown as readonly InterfaceHeld<typeof ModelProvider>[];
   for (const id of ["one", "two", "chatgpt"]) assert.equal(openAIAccount(holding, id), true);
   for (const id of ["azure", "denied", "unknown"]) assert.equal(openAIAccount(holding, id), false);
 });

@@ -1,9 +1,9 @@
-import { bool, defineFacet, method, nul, obj, type Provider, type Static, union } from "@earendil-works/pi-roam/v1";
+import { defineFacet, invalid, method, nul, obj, type Provider, type Static, union, until } from "@earendil-works/pi-roam/v1";
 import { conversationId } from "@earendil-works/pi-roam/v1/harness";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
-import { admitBySessionAccess, defineExtension, GenerationTask, hook, LiveDoc, type Message } from "@earendil-works/pi-roam/v1/worker";
-import { HarnessPlugins, HeldThings, type Holding, interfaceSlot, type InterfaceHeld, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
-import { ASTRA, Choice, Mode, openai, Target } from "./plugin.ts";
+import { admitBySessionAccess, defineExtension, GenerationTask, hook, LiveDoc, type Message, type SimpleStreamOptions } from "@earendil-works/pi-roam/v1/worker";
+import { HarnessPlugins, type InterfaceHeld, SessionHarness, SessionSettings, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import { ASTRA, Choice, messages as labels, Mode, openai, Setting, Target } from "./plugin.ts";
 import { defaults, direct, PersistentRequest } from "./requests.ts";
 
 const Saved = openai.document("saved", {
@@ -11,17 +11,26 @@ const Saved = openai.document("saved", {
   persist: true, checkpointWhen: () => true,
 });
 const Store = openai.local("store", {
-  version: 1, params: {}, members: { choice: Choice, set: method(obj({ target: Target, enabled: bool() })) },
+  version: 2, params: {}, members: { choice: Choice, set: method(Setting) },
 });
 
 // Model.provider is a Roam thing id, not "openai". Check the actual account without reading its credentials.
-export function openAIAccount(holding: Holding | null | undefined, id: string) {
-  const things = holding?.things.get(interfaceSlot(ModelProvider.name, "providers"))
-    ?? holding?.things.get(interfaceSlot(ModelProvider.name, "pi.providers"));
-  const row = things?.find(t => t.thing === id) as InterfaceHeld<typeof ModelProvider> | undefined;
+type Accounts = readonly InterfaceHeld<typeof ModelProvider>[];
+export function openAIAccount(accounts: Accounts, id: string) {
+  const row = accounts.find(t => t.thing === id);
   if (!row?.granted.has("use")) return false;
   // Both ChatGPT OAuth and API keys use the same direct Responses endpoint.
   return row.ref.info.value.providerType === "openai";
+}
+
+// Cache warming keeps the stream callback but not onPayload. Give it only a
+// detachable observer, not the request, its transcript, or the generation options.
+function streamObserver(slot: { current?: PersistentRequest }, next: SimpleStreamOptions["onProviderStreamEvent"]) {
+  const observe: SimpleStreamOptions["onProviderStreamEvent"] = (event, sent) => {
+    slot.current?.observe(event);
+    return next?.(event, sent);
+  };
+  return observe;
 }
 
 // Durable exposes an outbound payload hook but no raw SSE hook. Bind pi-ai's stream observer to
@@ -31,46 +40,62 @@ export function observeOnce(provider: Provider, marker: Message, request: Persis
   const original = provider.streamSimple;
   const restore = () => { if (provider.streamSimple === wrapped) provider.streamSimple = original; };
   const wrapped: Provider["streamSimple"] = (model, transcript, options) => {
-    if (!transcript.messages.includes(marker) || model.id !== ASTRA || !direct(model)) {
-      return original.call(provider, model, transcript, options);
-    }
+    if (!transcript.messages.includes(marker)) return original.call(provider, model, transcript, options);
     restore();
+    if (model.id !== ASTRA || !direct(model)) throw new Error("Persistent Astra requires direct OpenAI Responses.");
 
-    return original.call(provider, model, transcript, {
+    const slot: { current?: PersistentRequest } = { current: request };
+    const stream = original.call(provider, model, transcript, {
       ...options,
-      // Hook exceptions alone are reported and skipped by Durable. Check conflicts here instead,
-      // inside pi-ai, so a failed preflight actually stops the HTTP request.
+      // Durable reports and skips hook exceptions. Reject here, in pi-ai, before the HTTP request.
       async onPayload(payload, sent) {
-        const body = await options?.onPayload?.(payload, sent) ?? payload;
-        if (sent.provider !== "openai" || sent.id !== ASTRA || !direct(sent)) return body;
+        if (sent.provider !== "openai" || sent.id !== ASTRA || !direct(sent)) {
+          throw new Error("Persistent Astra requires direct OpenAI Responses.");
+        }
         request.connected = true;
+        const body = await options?.onPayload?.(payload, sent) ?? payload;
         return request.payload(body);
       },
-      onProviderStreamEvent(event, sent) {
-        request.observe(event);
-        return options?.onProviderStreamEvent?.(event, sent);
-      },
+      onProviderStreamEvent: streamObserver(slot, options?.onProviderStreamEvent),
     });
+    const detach = () => { delete slot.current; };
+    void stream.result().then(detach, detach);
+    return stream;
   };
   provider.streamSimple = wrapped;
   return restore;
 }
 
-function same(a: Static<typeof Target> | null, b: Static<typeof Target>) {
+function same(a: Static<typeof Target> | null | undefined, b: Static<typeof Target>) {
   return a?.conversation === b.conversation && a.provider === b.provider;
+}
+
+function selected(now: SessionSettings | null | undefined) {
+  if (!now?.known || now.ended) return undefined;
+  const model = now.conversations.get(now.main)?.model ?? now.model;
+  return model?.model === ASTRA ? { conversation: now.main, provider: model.provider } : null;
 }
 
 export default defineFacet(host => {
   host.serve(Store, (_params, self) => {
     const saved = self.document(Saved);
-    const held = self.registry(HeldThings);
+    // Interface slots use installation directory names, not manifest IDs.
+    // Ask the harness for the held accounts directly rather than guessing a slot.
+    const held = self.writable<Accounts>([]);
+    thingHarness(self, ModelProvider, accounts => ({ effect: async () => held.set(accounts) }));
     const settings = self.registry(SessionSettings);
+    const harness = self.registry(SessionHarness);
+    // Forget consent on a real model/account switch, not a transient loss of the holding.
+    self.on(settings, async ({ value: now }, ctx) => {
+      const value = selected(now);
+      const target = saved.value.target;
+      if (value === undefined || !target || same(value, target)) return;
+      await saved.change(draft => { if (same(draft.target, target)) draft.target = null; }, ctx);
+    });
     const choice = self.derive([settings, held, saved], ([now, holding, state]) => {
-      if (!now?.known || now.ended) return null;
-      const model = now.conversations.get(now.main)?.model ?? now.model;
-      if (model?.model !== ASTRA || !openAIAccount(holding, model.provider)) return null;
-      const target = { conversation: now.main, provider: model.provider };
-      return { ...target, enabled: same(state.target, target) };
+      const target = selected(now);
+      if (!target || !openAIAccount(holding, target.provider)) return null;
+      return { target, enabled: same(state.target, target) };
     });
 
     let pending: { conversation: number; task: number; request: PersistentRequest; restore: () => void } | undefined;
@@ -80,14 +105,20 @@ export default defineFacet(host => {
       name: openai.id("requests"),
       hooks: [hook(GenerationTask, {
         async beforeRequest({ messages }, api, ctx) {
-          const active = choice.value;
-          if (!active?.enabled || api.conversationId !== conversationId(active.conversation) ||
-              !openAIAccount(held.value, active.provider)) return;
-          clear();
+          // A concurrent subagent must not disarm the main request. Clean up
+          // before any other early return, including a change of main conversation.
+          const target = saved.value.target;
+          const active = target && api.conversationId === conversationId(target.conversation);
+          if (active || pending?.conversation === api.conversationId) clear();
+          if (!active) return;
+          const { model } = await api.agent(ctx);
+          if (model?.modelId !== ASTRA || model.provider !== target.provider ||
+              !openAIAccount(held.value, model.provider)) return;
           const run = (await api.snapshot(LiveDoc, api.conversationId, ctx))?.run;
-          const request = new PersistentRequest(active.provider, messages, run?.first);
+          if (run?.first === undefined) return;
+          const request = new PersistentRequest(model.provider, messages, run.first);
           // If compaction removed even the latest tool round, recover only this run's cutoff.
-          if (run?.turns && run.first && !request.deadline) {
+          if (run.turns && !request.deadline) {
             let cursor;
             do {
               const page = await api.entries({ minEntryId: run.first, order: "descending" }, 8, cursor, ctx);
@@ -96,23 +127,41 @@ export default defineFacet(host => {
               }
               cursor = page.next;
             } while (cursor && !request.deadline);
+            if (!request.deadline) return;
           }
-          const provider = api.models.getProvider(active.provider);
+          const provider = api.models.getProvider(model.provider);
           const last = messages.at(-1);
-          if (!provider || !last) return;
+          if (!provider || !last || ctx.abortSignal?.aborted || !same(saved.value.target, target)) return;
           const marker = { ...last };
-          pending = { conversation: api.conversationId, task: api.taskId, request, restore: observeOnce(provider, marker, request) };
+          const restore = observeOnce(provider, marker, request);
+          const cancel = () => { if (pending?.request === request) clear(); };
+          ctx.abortSignal?.addEventListener("abort", cancel, { once: true });
+          pending = {
+            conversation: api.conversationId, task: api.taskId, request,
+            restore() { ctx.abortSignal?.removeEventListener("abort", cancel); restore(); },
+          };
           return { messages: [...messages.slice(0, -1), marker] };
         },
-        beforeProviderRequest({ model, payload }) {
+        beforeProviderRequest({ model, payload }, api) {
+          const target = saved.value.target;
+          if (target && conversationId(target.conversation) === api.conversationId &&
+              model.provider === target.provider && model.id === ASTRA &&
+              (pending?.task !== api.taskId || !pending.request.connected)) {
+            // A stale agent, lost marker, replaced provider or failed preflight
+            // must not silently send fixed effort. Durable swallows hook throws;
+            // abort serialization in pi-ai instead, before any network I/O.
+            if (pending?.task === api.taskId) clear();
+            return { payload: { toJSON() { throw new Error("Could not attach the persistent Astra clock. Please retry."); } } };
+          }
           if (!direct(model) || !openAIAccount(held.value, model.provider)) return;
           const body = defaults(model.id, payload);
           return body && { payload: body };
         },
         afterResponse(message, api) {
           if (pending?.task !== api.taskId) return;
-          if (pending.request.connected) pending.request.finish(message);
+          const { request } = pending;
           clear();
+          request.finish(message);
         },
         onRunEnd(_end, api) {
           if (pending?.conversation === api.conversationId) clear();
@@ -122,7 +171,17 @@ export default defineFacet(host => {
     return {
       choice,
       async set({ target, enabled }, ctx) {
-        if (!same(choice.value, target)) throw new Error("Switch back to the original Astra conversation first.");
+        const checkTarget = () => {
+          if (!same(choice.value?.target, target)) {
+            throw invalid("args", "openai: stale target", { message: labels.message("stale") });
+          }
+        };
+        checkTarget();
+        const open = await until(harness, value => value !== undefined, ctx);
+        if (!open || open.closing) throw invalid("args", "openai: unavailable", { message: labels.message("unavailable") });
+        const live = await open.durable.snapshot(LiveDoc, conversationId(target.conversation), ctx);
+        if (live?.run) throw invalid("args", "openai: busy", { message: labels.message("busy") });
+        checkTarget();
         await saved.change(draft => { draft.target = enabled ? target : null; }, ctx);
         return null;
       },

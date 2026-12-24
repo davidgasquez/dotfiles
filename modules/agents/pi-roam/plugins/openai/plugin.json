@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "OpenAI",
   "description": "Request Fast processing and concise replies on supported OpenAI API models. Opt into persistent reasoning in GPT-6.3 Astra chats.",
-  "requires": ["pi.providers", "pi.harness", "pi.sessions", "pi.transcript"]
+  "icon": "smart_toy",
+  "requires": ["pi.providers", "pi.harness", "pi.sessions"]
 }

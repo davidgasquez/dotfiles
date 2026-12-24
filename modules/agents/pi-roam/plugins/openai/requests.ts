@@ -27,7 +27,7 @@ export function defaults(id: string, body: unknown) {
   // Existing samplingParams, including an explicit standard/flex tier, win.
   if (body.service_tier === undefined) result.service_tier = "priority";
   if (!id.startsWith("gpt-4") && (body.text === undefined || record(body.text))) {
-    result.text = { verbosity: "low", ...body.text };
+    result.text = { ...body.text, verbosity: body.text?.verbosity ?? "low" };
   }
   return result;
 }
@@ -44,7 +44,7 @@ function anchor(item: Item) {
   return typeof id === "string" ? id : undefined;
 }
 
-export function clockGroups(output: Item[]): Group[] {
+function clockGroups(output: Item[]): Group[] {
   const groups: Group[] = [];
   let previous: string | undefined;
   let items: Item[] = [];
@@ -74,14 +74,13 @@ export class PersistentRequest {
     this.provider = provider;
     this.history = messages.flatMap(m => {
       const replay = m.role === "assistant" ? (m as Recorded).openaiClock : undefined;
-      return replay?.provider === provider ? [replay] : [];
+      return this.first !== undefined && replay?.provider === provider && replay.first === this.first ? [replay] : [];
     });
-    const latest = this.history.at(-1);
-    if (latest && latest.first === this.first) this.deadline = latest.deadline;
+    this.deadline = this.history.at(-1)?.deadline;
   }
 
   recover(message: unknown) {
-    if (!record(message) || !record(message.openaiClock)) return false;
+    if (this.first === undefined || !record(message) || !record(message.openaiClock)) return false;
     const saved = message.openaiClock;
     if (saved.first !== this.first || saved.provider !== this.provider || !record(saved.deadline)) return false;
     this.deadline = saved.deadline;
@@ -89,7 +88,8 @@ export class PersistentRequest {
   }
 
   payload(body: unknown): Item {
-    if (!record(body) || body.model !== ASTRA || !Array.isArray(body.input) || body.store !== false || body.conversation != null ||
+    if (!record(body) || body.model !== ASTRA || !Array.isArray(body.input) || body.store !== false ||
+        body.stream !== true || body.conversation != null ||
         body.previous_response_id != null || body.truncation != null || body.background === true) {
       throw new Error("Persistent Astra needs a stateless, streaming OpenAI Responses request without truncation.");
     }
