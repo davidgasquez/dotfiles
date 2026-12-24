@@ -1,5 +1,5 @@
 import { PluginError, sessionOf } from "@earendil-works/pi-roam/v1";
-import { mentionPart } from "@earendil-works/pi-roam/v1/mentions";
+import { LABEL_MAX, mentionPart } from "@earendil-works/pi-roam/v1/mentions";
 import { SessionMention, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { LinkIcon } from "@earendil-works/pi-roam/v1/web";
 import type { RailAction, RailRow } from "@earendil-works/pi-roam/v1/web/coding";
@@ -11,11 +11,11 @@ function isSession(row: RailRow): row is Extract<RailRow, { kind: "workspace" }>
 }
 
 export const copySession: RailAction = {
-  id: sessionKeys.id("copy-mention"), title: messages.message("copy"), order: 15,
+  id: sessionKeys.id("copy-mention"), title: messages.message("copy"), order: 80,
   icon: LinkIcon, appliesTo: isSession,
   async run(row) {
     if (!isSession(row)) return;
-    const label = row.name.trim() || "Session";
+    const label = row.name.replace(/\s+/gu, " ").trim().slice(0, LABEL_MAX).replace(/[\uD800-\uDBFF]$/, "") || "Session";
     const part = mentionPart(SessionMention, { session: sessionOf(row.workspace) }, label);
     // Use the browser's copy event: Pi reads its custom data type through clipboardData
     // on paste. Async Clipboard's web-prefixed types aren't the same clipboard format.
@@ -24,7 +24,7 @@ export const copySession: RailAction = {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.clipboardData) return;
-      event.clipboardData.setData("text/plain", `@${label.replace(/[\r\n]+/g, " ")}`);
+      event.clipboardData.setData("text/plain", `@${label}`);
       copyMentionParts(event.clipboardData, [part]);
       written = true;
     };

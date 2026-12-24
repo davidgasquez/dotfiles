@@ -1,9 +1,12 @@
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { type AppProps, ArchiveIcon, type Command, useAction, useCommand, useWorkspace } from "@earendil-works/pi-roam/v1/web";
-import { createElement } from "react";
+import { type AppProps, ArchiveIcon, type Command, useAction, useCommand, useLinks, useNarrowViewport, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { Drawer } from "@earendil-works/elanor-react";
+import { usePlaceActs } from "@earendil-works/pi-roam/v1/web/sessions";
+import { createElement, useRef } from "react";
 import { messages, sessionKeys } from "./plugin.ts";
 
+export const NO_READ = [] as const;
 export const archive: Command = {
   id: sessionKeys.id("archive-current"), title: messages.message("archive"), icon: ArchiveIcon,
 };
@@ -25,12 +28,22 @@ export function archiveControl({ path, focus, root }: Pick<AppProps, "path" | "f
 }
 
 function ArchiveCurrent({ session, parent }: { session: WorkspaceId; parent: WorkspaceId }) {
-  const hold = useWorkspace(parent, [] as const);
-  const held = hold.kind === "ready" ? hold.held : undefined;
-  const action = useAction(held);
-  const move = held?.can.move;
-  useCommand(archive, move && !action.pending
-    ? () => action.run(ctx => move.archiveWorkspace({ workspace: session, archived: true }, ctx))
-    : undefined);
-  return null;
+  const acts = usePlaceActs(session);
+  const hold = useWorkspace(acts?.move && acts.parent === parent ? parent : undefined, NO_READ);
+  const move = hold.kind === "ready" ? hold.held.can.move : undefined;
+  const action = useAction(move);
+  const links = useLinks();
+  const narrow = useNarrowViewport();
+  const close = useRef<HTMLButtonElement>(null);
+  useCommand(archive, move ? () => {
+    if (action.pending) return;
+    return action.run(ctx => {
+      // As in Coding's rail, close the drawer's history entry before replacing
+      // the session's. Keep the granted call alive as the page moves away.
+      if (close.current?.closest("[data-coding-drawer]")) close.current.click();
+      links.replace({ kind: "workspace", workspace: parent });
+      return move.archiveWorkspace({ workspace: session, archived: true }, ctx);
+    });
+  } : undefined);
+  return narrow ? createElement(Drawer.Close, { ref: close, hidden: true }) : null;
 }

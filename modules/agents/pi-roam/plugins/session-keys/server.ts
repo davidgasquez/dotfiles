@@ -14,7 +14,8 @@ export default defineFacet(host => {
     const device = self.get(OneThing, { kind: ThisDevice.name }).thing;
     return {
       async take(_, ctx) {
-        if (!process.env.XDG_RUNTIME_DIR) return null;
+        const here = device.value;
+        if (!here || !process.env.XDG_RUNTIME_DIR) return null;
         const request = join(process.env.XDG_RUNTIME_DIR, "pi-roam-project");
         const folder = await readlink(request).catch(() => null);
         if (!folder) return null;
@@ -27,16 +28,22 @@ export default defineFacet(host => {
         const matches: WorkspaceId[] = [];
         for (const { workspace } of rows) {
           const choice = (await nearestDefaults(workspace, ctx)).location;
-          if (choice?.kind !== "folder" || choice.location.machine !== device.value) continue;
+          if (choice?.kind !== "folder" || choice.location.machine !== here) continue;
           if (await realpath(choice.location.folder).catch(() => null) === folder) matches.push(workspace);
         }
         if (await readlink(request).catch(() => null) !== folder) return null;
-        if (matches.length !== 1) {
-          await rename(request, `${request}.missing`);
-          return null;
+        try {
+          if (matches.length !== 1) {
+            await rename(request, `${request}.missing`);
+            return null;
+          }
+          await unlink(request);
+          return matches[0]!;
+        } catch (error) {
+          // A second tab or the launcher's timeout already took it.
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw error;
         }
-        await unlink(request);
-        return matches[0]!;
       },
     };
   }, { admit: admitOwner });

@@ -3,6 +3,7 @@
   "name": "david.sessionkeys",
   "version": "0.1.0",
   "title": "Session Keys",
-  "description": "Cycle through sessions in sidebar order and copy session mentions from the sidebar.",
+  "description": "Cycle or archive sessions, copy mentions, and open a project or a fresh session from the desktop.",
+  "icon": "keyboard",
   "requires": ["pi.coding", "pi.mentions", "pi.sessions", "pi.environments"]
 }

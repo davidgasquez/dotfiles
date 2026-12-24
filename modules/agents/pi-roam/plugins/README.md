@@ -20,7 +20,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Next Prompt](next-prompt/README.md) | Suggests editable follow-ups. Configure the prediction model in Plugins. | `david.next-prompt` |
 | [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
-| [Session Keys](session-keys/README.md) | Adds keyboard navigation and session actions. | `david.sessionkeys` |
+| [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI account and reads public pages directly as Markdown. | `local.web` |
 

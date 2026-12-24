@@ -54,5 +54,14 @@ it("opens an existing local project by real path and never creates a missing one
     }
     assert.fail("Missing project not reported");
   });
+  await symlink(folder, request);
+  await browser.click("[data-account]");
+  await browser.wait(`document.querySelector('[role="dialog"]')?.checkVisibility()`);
+  await press();
+  await press("n");
+  assert.equal(await readlink(request), folder);
+  assert.equal(await browser.evaluate(`!!document.querySelector('[role="dialog"]')?.checkVisibility()`), true);
+  await browser.escape();
+  await browser.wait(`!document.querySelector('[role="dialog"]')?.checkVisibility()`);
   assert.deepEqual(browser.errors, []);
 });
