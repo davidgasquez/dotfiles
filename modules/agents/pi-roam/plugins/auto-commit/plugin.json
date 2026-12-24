@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "Auto-commit",
   "description": "Ask a Pi subagent to review, commit and push this Coding session’s changes.",
-  "requires": ["pi.chrome", "pi.coding", "pi.sessions", "pi.subagents", "pi.commands", "pi.transcript"]
+  "icon": "task_alt",
+  "requires": ["pi.chrome", "pi.coding", "pi.sessions", "pi.subagents", "pi.environments", "pi.commands", "pi.mentions", "pi.transcript"]
 }

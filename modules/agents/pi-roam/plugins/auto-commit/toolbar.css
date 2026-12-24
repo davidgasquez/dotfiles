@@ -19,3 +19,5 @@
     outline-offset: -2px;
   }
 }
+
+[data-composer-below]:has(> * > [data-commit-marker]):not(:has(> * > :not([hidden]))) { display: none; }
