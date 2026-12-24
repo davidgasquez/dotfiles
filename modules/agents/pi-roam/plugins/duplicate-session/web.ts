@@ -15,7 +15,7 @@ export default defineFacet((host, facet) => {
         await until(me, value => value.kind === "person" && value.owner, ctx);
         const copies = await ctx.get(Duplicates, {});
         actions.set([{
-          id: duplicate.id("session"), title: messages.message("duplicate"), icon: LayersIcon, order: 16,
+          id: duplicate.id("session"), title: messages.message("duplicate"), icon: LayersIcon, order: 80,
           appliesTo: row => row.kind === "workspace" && row.workspaceKind === SessionWorkspace.name && row.presence.kind === "present",
           async run(row, context, links) {
             const workspace = await copies.make({ session: sessionOf(row.workspace) }, context);

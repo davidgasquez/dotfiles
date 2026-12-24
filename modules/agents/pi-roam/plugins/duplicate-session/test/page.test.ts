@@ -41,6 +41,10 @@ it("opens a populated copy from the native project sidebar menu", { skip: BROWSE
     // Duplicate from another view, not the current transcript.
     await browser.click(`[data-coding-row="${project}"]`);
     await browser.evaluate(`document.querySelector('[data-coding-item="${session}"] [data-coding-more]').click()`);
+    await browser.wait(`document.querySelector('[data-coding-action="david.duplicate.session"]')`);
+    assert.deepEqual(await browser.evaluate(`Array.from(document.querySelectorAll('[data-coding-action]'),
+      item => item.dataset.codingAction).filter(id => ['pi.coding.share', 'david.duplicate.session', 'pi.coding.settings'].includes(id))`),
+      ["pi.coding.share", "david.duplicate.session", "pi.coding.settings"]);
     await browser.click('[data-coding-action="david.duplicate.session"]');
     await browser.wait(`document.querySelector('[data-coding-row][aria-current="page"]')?.innerText.includes('Copy of My session')`);
     await browser.wait(`${transcript}?.includes('Original question') && ${transcript}?.includes('Original answer')`);

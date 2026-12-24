@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "Duplicate Session",
   "description": "Duplicate a conversation as a private session from the Coding sidebar.",
+  "icon": "call_split",
   "requires": ["pi.coding", "pi.harness", "pi.sessions"]
 }
