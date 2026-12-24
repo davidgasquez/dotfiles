@@ -1,14 +1,15 @@
-import { KeepAll } from "./keep.tsx";
-import { useMe } from "@earendil-works/pi-roam/v1/web";
-import { useDrawnPage } from '@earendil-works/pi-roam/v1/web/kit';
 import { defineFacet, sessionOf, type SessionId, type WorkspaceId, Workspace } from '@earendil-works/pi-roam/v1';
+import { CodingApp } from '@earendil-works/pi-roam/v1/coding';
 import { AgentConversation, ConversationChoice, SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
-import { pageHold, preHoldLocate, useHeld, useLocate, usePageView, usePreHold, useRegistry, useWorkspace } from '@earendil-works/pi-roam/v1/web';
+import { SessionView } from '@earendil-works/pi-roam/v1/transcript';
+import { pageHold, preHoldLocate, useHeld, useLocate, useMe, usePageView, usePreHold, useRegistry, useWorkspace } from '@earendil-works/pi-roam/v1/web';
 import { CodingRailRows } from '@earendil-works/pi-roam/v1/web/coding';
+import { type PageShown, useDrawnPage } from '@earendil-works/pi-roam/v1/web/kit';
 import { useMainConversation } from '@earendil-works/pi-roam/v1/web/sessions';
 import { preHoldSessionComposer } from '@earendil-works/pi-roam/v1/web/transcript';
 import { memo, useEffect, useRef, useState } from 'react';
-import { DWELL, hoverBudget, recent, type Visit } from './policy.ts';
+import { KeepAll } from './keep.tsx';
+import { hoverBudget, recent, timing, type Visit } from './policy.ts';
 
 const NONE = [] as const;
 // Contract copies share the synced wire object, NOT the transcript plugin's private model.
@@ -80,18 +81,22 @@ const Intent = memo(function Intent() {
       const parent = link.closest<HTMLElement>('[data-coding-level]')?.dataset.codingLevel as WorkspaceId | undefined;
       setAhead({session, parent});
       clearTimeout(release);
-      release = setTimeout(() => setAhead(undefined), 2500);
+      release = setTimeout(() => setAhead(undefined), timing.ahead);
     }
     function enter(e: PointerEvent | FocusEvent) {
-      if ('pointerType' in e && (e.pointerType !== 'mouse' || e.buttons !== 0)) return;
       const link = row(e.target);
-      if (!link || (e.relatedTarget instanceof Node && link.contains(e.relatedTarget))) return;
+      if (link && e.relatedTarget instanceof Node && link.contains(e.relatedTarget)) return;
       clearTimeout(delay);
+      if (!link || ('pointerType' in e && (e.pointerType !== 'mouse' || e.buttons !== 0))) return;
       const id = candidate(link);
       if (!id || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
       delay = setTimeout(() => {
         if (!document.hidden && candidate(link) === id && link.matches(':hover, :focus-within') && allow(id, performance.now())) warm(id, link);
-      }, 'pointerType' in e ? DWELL : 85);
+      }, 'pointerType' in e ? timing.hover : timing.focus);
+    }
+    function leave(e: PointerEvent | FocusEvent) {
+      const link = row(e.target);
+      if (link && !(e.relatedTarget instanceof Node && link.contains(e.relatedTarget))) clearTimeout(delay);
     }
     function press() { clearTimeout(delay); }
     function click(e: MouseEvent) {
@@ -103,13 +108,17 @@ const Intent = memo(function Intent() {
       if (id) warm(id, link);
     }
     document.addEventListener('pointerover', enter, true);
+    document.addEventListener('pointerout', leave, true);
     document.addEventListener('focusin', enter, true);
+    document.addEventListener('focusout', leave, true);
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('click', click, true);
     return () => {
       clearTimeout(delay); clearTimeout(release);
       document.removeEventListener('pointerover', enter, true);
+      document.removeEventListener('pointerout', leave, true);
       document.removeEventListener('focusin', enter, true);
+      document.removeEventListener('focusout', leave, true);
       document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('click', click, true);
     };
@@ -139,19 +148,35 @@ function History({ active }: { active?: SessionId }) {
   return <>{visits.map(v => <Retain key={v.session} session={v.session} />)}</>;
 }
 
+function activeSession(page: PageShown) {
+  // A standalone session view also holds its feed. A thing's page or Settings can
+  // have exactly the same path, but doesn't show the session's transcript.
+  if (page.kind === 'target' && page.face.kind === 'view' && page.face.view === SessionView && page.target.kind === 'workspace') {
+    return sessionOf(page.target.workspace);
+  }
+  if (page.kind !== 'app' || page.app.id !== CodingApp) return;
+  const leaf = page.path.at(-1);
+  if (leaf?.kind !== SessionWorkspace.name) return;
+  const route = page.app.route?.parse(page.piece)?.value;
+  const kind = route && typeof route === 'object' && 'kind' in route ? route.kind : undefined;
+  if (kind === 'settings' || kind === 'inbox' || kind === 'start') return;
+  // Coding also shows a message at its app root, where there is no focus.
+  if (page.focus?.kind === 'workspace' || (page.focus === null && leaf.workspace === page.root && kind === 'message')) {
+    return sessionOf(leaf.workspace);
+  }
+}
+
 function FastSessions() {
   const me = useMe();
   const page = useDrawnPage(usePageView());
   const owner = me?.kind === 'person' && me.owner;
-  const coding = page.kind === 'app' && page.app.id === 'pi.coding.app';
-  const leaf = coding ? page.path.at(-1) : undefined;
-  const active = leaf?.kind === SessionWorkspace.name ? sessionOf(leaf.workspace) : undefined;
+  const coding = page.kind === 'app' && page.app.id === CodingApp;
   // Stay mounted across navigation, including Settings. Other people's browsers
   // retain the previous lightweight behavior, not an always-on set of workers.
   return <>
     {owner && <KeepAll />}
     {coding && <Intent />}
-    {coding && me && !owner && <History active={active} />}
+    {me?.kind === 'person' && !owner && <History key={me.person} active={activeSession(page)} />}
   </>;
 }
 export default defineFacet((_host, self) => pageHold(self, FastSessions));

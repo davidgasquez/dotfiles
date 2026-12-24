@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recent, hoverBudget, plan, ordered, schedule, finish } from '../policy.ts';
+import { recent, hoverBudget, plan, ordered, schedule, finish, stableSessions } from '../policy.ts';
 
 test('expires on departure, oldest first; current and duplicates excluded', () => {
   let a = recent([], 'a', 'b', 0);
@@ -43,6 +43,25 @@ test('archive, restore, create, revoke and sign out follow the live list', () =>
   assert.equal(next, 'd');
   assert.equal(plan(current, ['c','b','d']).next, 'c');
   assert.deepEqual(plan(current, []), {current: [], next: undefined});
+});
+
+test('a transient list gap pauses starts but only a ready list can prune holds', () => {
+  const state = { kept: ['a','b'], pending: ['b'] };
+  const paused = schedule(state, undefined, 2);
+  assert.equal(paused.retained, state);
+  assert.equal(paused.next, undefined);
+  assert.equal(schedule(state, ['a','b','c'], 2).next, 'c');
+  assert.deepEqual(schedule(state, [], 2).retained, { kept: [], pending: [] });
+});
+
+test('equivalent snapshots preserve identity and an empty rail stays eligible for sampling', () => {
+  const live = stableSessions([], ['b','c','a']);
+  assert.deepEqual(live, ['c','b','a']);
+  assert.equal(stableSessions(live, ['a','b','c']), live);
+  assert.notEqual(stableSessions(live, ['a','b','d']), live);
+  assert.equal(ordered(live, []), live);
+  assert.equal(ordered(live, ['project']), live);
+  assert.deepEqual(ordered(live, ['a']), ['a','c','b']);
 });
 
 test('priority cannot introduce a session; pending starts are bounded, holds are not', () => {

@@ -3,6 +3,7 @@
   "name": "david.fast-sessions",
   "title": "Fast Sessions",
   "description": "Keep all unarchived sessions ready in the owner’s browser.",
+  "icon": "bolt",
   "version": "0.1.0",
   "requires": ["pi.coding", "pi.layout", "pi.sessions", "pi.transcript"]
 }
