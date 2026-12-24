@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { connectPreview, installTheme } from "./theme.ts";
+import { connectPreview, installTheme, measure } from "../theme.ts";
 
 test("previews share theme updates and request a new address on reload", t => {
   const system = new EventTarget();
@@ -8,6 +8,7 @@ test("previews share theme updates and request a new address on reload", t => {
   const observers = new Set();
   let reads = 0;
   const globals = {
+    window: new EventTarget(),
     document: {documentElement: root, head: {}},
     getComputedStyle() { reads++; return {getPropertyValue: () => ''}; },
     matchMedia: () => system,
@@ -20,17 +21,26 @@ test("previews share theme updates and request a new address on reload", t => {
   Object.assign(globalThis, globals);
   t.after(() => { for (const key of Object.keys(globals)) delete globalThis[key]; });
 
+  t.mock.timers.enable({apis:["setTimeout"]});
   let reloads = 0;
+  const errors = [];
   function preview() {
     const frame = new EventTarget();
     const messages = [];
     frame.contentWindow = {postMessage: data => messages.push(data)};
-    const stop = connectPreview(frame, 'measure()', () => reloads++);
+    const stop = connectPreview(frame, 'measure()', {
+      reload: () => reloads++, resize() {}, report: batch => errors.push(...batch),
+    });
+    const send = data => window.dispatchEvent(Object.assign(new Event('message'), {
+      source:frame.contentWindow, data:{channel:"pi.html-widgets",...data},
+    }));
+    send({kind:"ready"});
+    assert.equal(messages.length, 2);
     const load = () => frame.dispatchEvent(new Event('load'));
     load();
     assert.equal(messages[0].code, installTheme + 'measure()');
     assert.equal(messages[1].vars['--pi-scheme'], 'light');
-    return {messages, load, stop};
+    return {messages, load, stop, send};
   }
   const a = preview(), b = preview();
   assert.equal(observers.size, 1);
@@ -45,8 +55,13 @@ test("previews share theme updates and request a new address on reload", t => {
     assert.equal(frame.messages.length, 3);
     assert.equal(frame.messages[2].vars['--pi-scheme'], 'dark');
   }
+  a.send({kind:"error", source:"blocked", text:"Denied"});
+  a.send({kind:"error", source:"blocked", text:"Denied"});
+  a.send({kind:"error", source:"blocked", text:1});
+  t.mock.timers.tick(100);
+  assert.deepEqual(errors, [{kind:"blocked", text:"Denied"}]);
   assert.equal(reloads, 0);
-  a.load();
+  a.load(); a.load();
   assert.equal(reloads, 1);
   assert.equal(a.messages.length, 3, 'no reinjection into an exhausted address');
   a.stop();
@@ -78,4 +93,27 @@ test("the frame only accepts theme data from its parent and refreshes in place",
   assert.equal(values.get("--pi-bg"), "white");
   assert.equal(values.has("--pi-accent"), false);
   assert.deepEqual(events, ["pi-theme","pi-theme"]);
+});
+
+test("height includes scroll offset but never grows from a viewport-height body plus margins", async () => {
+  const reported = [];
+  const parent = {postMessage: ({height}) => reported.push(height)};
+  let report, height = 900;
+  const window = {scrollY: 0};
+  const document = { body: {getBoundingClientRect: () => ({bottom: 8 + height - window.scrollY})} };
+  const getComputedStyle = () => ({height: height + "px", marginBottom: "8px"});
+  class ResizeObserver {
+    constructor(update) { report = update; }
+    observe() {}
+  }
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+  await new AsyncFunction("window", "innerHeight", "document", "parent", "ResizeObserver", "getComputedStyle", measure)(
+    window, 280, document, parent, ResizeObserver, getComputedStyle);
+  window.scrollY = 100;
+  report();
+  height = 880;
+  report();
+  height = 280;
+  report();
+  assert.deepEqual(reported, [916, 896, 280]);
 });

@@ -41,6 +41,11 @@ it('keeps quoted examples as code and replaces a spent widget URL', { skip: BROW
   // Re-navigating the iframe to its current URL consumes the same ticket again.
   await browser.evaluate(`{ const frame = ${frame}; window.oldWidget = frame; frame.src = frame.src; }`);
   await browser.wait(`${frame}?.style.height === '123px' && ${frame}.src !== window.oldWidget.src`);
+  // Repeated navigation must stop before minting another URL. A deliberate retry reconnects.
+  await browser.evaluate(`{ const frame = ${frame}; frame.src = frame.src; }`);
+  await browser.wait(`!${frame} && ${snippets}[1].innerText.includes('Retry')`);
+  await browser.evaluate(`[...${snippets}[1].querySelectorAll('button')].find(el => el.textContent === 'Retry').click()`);
+  await browser.wait(`${frame}?.style.height === '123px'`);
   assert.deepEqual(browser.errors, []);
   assert.deepEqual(server.errors, []);
 });

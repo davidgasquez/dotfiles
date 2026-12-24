@@ -1,3 +1,5 @@
+import { ERROR_MAX, ERRORS_MAX, type ErrorReport } from "@earendil-works/pi-roam/v1/html-widgets";
+
 // Only send resolved design tokens; no page content, stylesheets or URLs.
 const colors = {
   bg: "background-canvas", surface: "background-surface", fill: "background-fill-secondary",
@@ -50,20 +52,66 @@ function observeTheme() {
   }};
 }
 
-// A widget URL is good for one load. A second load of the same iframe needs
-// a new URL, not another injection into the spent address's response.
-export function connectPreview(frame: HTMLIFrameElement, measure: string, reload: () => void) {
-  function loaded() {
-    if (frames.has(frame)) return reload();
+type Preview = {
+  resize(height: number): void;
+  reload(): void;
+  report(errors: ErrorReport[]): void;
+};
+
+// The bridge can listen before subresources load. Attach once, falling back
+// to load, and never inject into a second navigation of the single-use URL.
+export function connectPreview(frame: HTMLIFrameElement, measure: string, preview: Preview) {
+  let loaded = false;
+  let expired = false;
+  const sent = new Set<string>();
+  const errors: ErrorReport[] = [];
+  let flush: ReturnType<typeof setTimeout> | undefined;
+  const timeout = setTimeout(expire, 15000);
+  function expire() {
+    if (expired) return;
+    expired = true;
+    clearTimeout(timeout);
+    preview.reload();
+  }
+  function attach() {
+    if (expired || frames.has(frame)) return;
     frame.contentWindow?.postMessage({
       channel: "pi.html-widgets", kind: "run", id: "inline-preview", code: installTheme + measure,
     }, "*");
     frames.add(frame);
     (themes ??= observeTheme()).send(frame);
   }
-  frame.addEventListener("load", loaded);
+  function load() {
+    if (loaded) return expire();
+    loaded = true;
+    attach();
+  }
+  function receive({source, data}: MessageEvent) {
+    if (expired || !source || source !== frame.contentWindow) return;
+    if (data?.channel === "david.inline-widgets.height" && Number.isFinite(data.height)) {
+      clearTimeout(timeout);
+      preview.resize(data.height);
+    }
+    if (data?.channel !== "pi.html-widgets") return;
+    if (data.kind === "ready") attach();
+    if (data.kind !== "error" || typeof data.text !== "string" || !data.text || sent.size >= ERRORS_MAX) return;
+    const text = data.text.slice(0, ERROR_MAX);
+    if (sent.has(text)) return;
+    sent.add(text);
+    const kind = data.source === "blocked" || data.source === "console" ? data.source : "uncaught";
+    errors.push({kind, text});
+    flush ??= setTimeout(() => {
+      flush = undefined;
+      preview.report(errors.splice(0));
+    }, 100);
+  }
+  window.addEventListener("message", receive);
+  frame.addEventListener("load", load);
   return () => {
-    frame.removeEventListener("load", loaded);
+    clearTimeout(timeout);
+    clearTimeout(flush);
+    window.removeEventListener("message", receive);
+    frame.removeEventListener("load", load);
     if (frames.delete(frame) && !frames.size) {
       themes?.stop();
       themes = undefined;
@@ -94,4 +142,25 @@ export const installTheme = `
     for (const key of keys) style.setProperty(key, vars[key]);
     window.dispatchEvent(new Event('pi-theme'));
   });
+`;
+
+// Measure in document coordinates, never relative to the scrolled viewport.
+export const measure = `
+  if (!document.body) await new Promise(resolve => addEventListener("DOMContentLoaded", resolve, {once:true}));
+  let previousHeight;
+  const report = () => {
+    const body = document.body;
+    const rect = body.getBoundingClientRect();
+    // A viewport-sized body plus browser margins would otherwise grow
+    // the frame by another two margins every time we resize it.
+    const css = getComputedStyle(body);
+    const bottom = rect.bottom + window.scrollY + (parseFloat(css.marginBottom) || 0);
+    const viewportSized = Math.abs(parseFloat(css.height) - innerHeight) < 1;
+    const height = viewportSized ? innerHeight : Math.ceil(bottom);
+    if (height === previousHeight) return;
+    previousHeight = height;
+    parent.postMessage({channel: "david.inline-widgets.height", height}, "*");
+  };
+  new ResizeObserver(report).observe(document.body);
+  report();
 `;

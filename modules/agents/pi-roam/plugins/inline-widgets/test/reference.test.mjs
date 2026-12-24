@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseReference } from "./reference.ts";
+import { parseReference } from "../reference.ts";
 
 const widget = "01234567-89ab-cdef-0123-456789abcdef";
 test("references pin an exact version", () => {

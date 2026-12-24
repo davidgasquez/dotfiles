@@ -1,13 +1,14 @@
-import { defineFacet, idOf, type SessionId } from "@earendil-works/pi-roam/v1";
+import { Button, IconButton } from "@earendil-works/elanor-react";
+import { defineFacet, Translations, idOf, type SessionId } from "@earendil-works/pi-roam/v1";
 import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 import {
-  type Access, componentOf, Components, createPortal, OpenInFullIcon, useAction, useThing, useThings,
+  type Access, componentOf, Components, createPortal, OpenInFullIcon, useAction, useMessages, useThing, useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { AnswerFoot, type AnswerFootProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { widgetFences } from "./fences.ts";
+import { widgetFences, widgetStart } from "./fences.ts";
 import { useLayoutEffect, useEffect, useEffectEvent, useRef, useState } from "react";
-import { parseReference } from "./reference.ts";
-import { connectPreview } from "./theme.ts";
+import { messages } from "./plugin.ts";
+import { connectPreview, measure } from "./theme.ts";
 import styles from "./widget.module.css";
 
 type Read = Access<typeof WidgetKind.contract, "read">;
@@ -17,12 +18,12 @@ type Slot = {target: HTMLElement; session: SessionId; widget: string; version: n
 // code snippets without replacing any Markdown nodes or watching the page.
 function Footer(props: AnswerFootProps) {
   return <>
-    {/^(?:```|~~~)widget\s*$/m.test(props.answer.markdown) && <Slots key={props.answer.key} answerKey={props.answer.key} markdown={props.answer.markdown} />}
+    {widgetStart.test(props.answer.markdown) && <Slots key={props.answer.key} markdown={props.answer.markdown} />}
     <props.BuiltIn {...props} />
   </>;
 }
 
-function Slots({answerKey, markdown}: {answerKey: string; markdown: string}) {
+function Slots({markdown}: {markdown: string}) {
   const marker = useRef<HTMLSpanElement>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   useLayoutEffect(() => {
@@ -32,23 +33,20 @@ function Slots({answerKey, markdown}: {answerKey: string; markdown: string}) {
     if (!answer || !session) return;
     // Index just the small reference-shaped snippets. Keep source order for repeated
     // contents, including non-widget fences that happen to show the same id.
+    const blocks = widgetFences(markdown);
     const snippets = new Map<string, HTMLElement[]>();
+    for (const {code} of blocks) snippets.set(code, []);
     for (const el of answer.querySelectorAll<HTMLElement>('[data-transcript-markdown] [data-code-snippet]')) {
       const code = el.querySelector('pre code')?.textContent;
-      if (!code || !parseReference(code)) continue;
-      const matches = snippets.get(code) ?? [];
-      matches.push(el);
-      snippets.set(code, matches);
+      if (code) snippets.get(code)?.push(el);
     }
     const found: Slot[] = [];
-    if (snippets.size) for (const block of widgetFences(session, answerKey, markdown).fences) {
-      const target = snippets.get(block.code)?.shift();
-      if (!target || !block.pinned) continue;
-      const ref = parseReference(block.code);
-      if (ref) found.push({target, session: session as SessionId, ...ref});
+    for (const {code, pinned, ref} of blocks) {
+      const target = snippets.get(code)?.shift();
+      if (target && pinned) found.push({target, session: session as SessionId, ...ref});
     }
     setSlots(found);
-  }, [answerKey, markdown]);
+  }, [markdown]);
   return <>
     <span ref={marker} hidden />
     {slots.map(({target, ...props}, i) => createPortal(
@@ -80,48 +78,37 @@ function Near(props: Omit<Slot, 'target'>) {
 }
 
 function Placeholder() {
-  return <div style={{height: 'min(280px, 80vh)'}}><small>Loading widget…</small></div>;
+  const { t } = useMessages(messages);
+  return <div style={{height: 'min(280px, 80vh)'}}><small>{t("loading")}</small></div>;
 }
 
 function Widget({session, widget, version}: {session: SessionId; widget: string; version: number}) {
-  const list = useThings(session, {kind: WidgetKind});
+  const { t } = useMessages(messages);
+  const list = useThings(session, {kind: WidgetKind, from: "here"});
   const row = list.kind === "ready" ? list.rows.find(item =>
-    item.from === null && item.thing === widget && !item.hidden && item.letIn
+    item.thing === widget && !item.hidden
   ) : undefined;
   const hold = useThing(WidgetKind, session, row && idOf(WidgetKind, row), ["newest"] as const);
   const side = useSessionSide();
   if (list.kind === "loading" || (row && hold.kind === "loading")) return <Placeholder />;
   if (!row || hold.kind !== "ready" || !hold.held.can.read || version > hold.held.data.newest.version)
-    return <small>Widget unavailable</small>;
+    return <small>{t("unavailable")}</small>;
 
   return <div className={styles.widget}>
     <Preview read={hold.held.can.read} version={version} title={row.name} />
-    {side && <button className={styles.expand} type="button" onClick={() => side.open(row.thing)}
-      aria-label="Open widget in side pane" title="Open widget in side pane">
+    {side && <IconButton className={styles.expand} density="compact" hierarchy="secondary" onClick={() => side.open(row.thing)}
+      aria-label={t("expand")} title={t("expand")}>
       <OpenInFullIcon />
-    </button>}
+    </IconButton>}
   </div>;
 }
-
-// Theme and height only. Never forward pi.send, state, presence or agent run requests.
-const measure = `
-  let previousHeight;
-  const report = () => {
-    const body = document.body;
-    const bottom = body.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(body).marginBottom) || 0);
-    const height = Math.ceil(bottom);
-    if (height === previousHeight) return;
-    previousHeight = height;
-    parent.postMessage({channel: "david.inline-widgets.height", height}, "*");
-  };
-  new ResizeObserver(report).observe(document.body);
-  report();
-`;
 
 function Preview({read, version, title}: {read: Read; version: number; title: string}) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(280);
-  const [reload, setReload] = useState(0);
+  const { t } = useMessages(messages);
+  const retried = useRef(false);
+  const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{read: Read; url?: string}>();
   const request = useEffectEvent(useAction(read).overlap);
   useEffect(() => {
@@ -129,32 +116,40 @@ function Preview({read, version, title}: {read: Read; version: number; title: st
     void request(ctx => read.frame({version}, ctx)).then(answer => {
       if (current) setLoaded(answer.kind === "done" ? {read, url: answer.value.url} : {read});
     });
-    function resize(event: MessageEvent) {
-      if (!iframe.current || event.source !== iframe.current.contentWindow ||
-          event.data?.channel !== "david.inline-widgets.height") return;
-      const h = event.data.height;
-      if (Number.isFinite(h)) setHeight(Math.max(60, Math.min(780, Math.ceil(h))));
-    }
-    window.addEventListener("message", resize);
-    return () => {
-      current = false;
-      window.removeEventListener("message", resize);
-    };
-  }, [read, version, reload]);
+    return () => { current = false; };
+  }, [read, version, attempt]);
 
+  // A spent ticket gets one automatic replacement per user attempt.
+  function retry() {
+    setHeight(280);
+    setLoaded(undefined);
+    setAttempt(n => n + 1);
+  }
   useLayoutEffect(() => {
-    if (iframe.current) return connectPreview(iframe.current, measure, () => {
-      setLoaded(undefined);
-      setReload(n => n + 1);
+    if (!iframe.current) return;
+    return connectPreview(iframe.current, measure, {
+      resize(h) { setHeight(Math.max(60, Math.min(780, Math.ceil(h)))); },
+      reload() {
+        if (retried.current) return setLoaded({read});
+        retried.current = true;
+        retry();
+      },
+      report(errors) { void request(ctx => read.report({version, errors}, ctx)); },
     });
-  }, [loaded, read]);
+  }, [loaded, read, version, attempt]);
 
   if (loaded?.read !== read) return <Placeholder />;
-  if (!loaded.url) return <small>Widget unavailable</small>;
+  if (!loaded.url) return <small>
+    {t("unavailable")}{" "}
+    <Button density="compact" hierarchy="secondary" onClick={() => { retried.current = false; retry(); }}>
+      {t("retry")}
+    </Button>
+  </small>;
   return <iframe ref={iframe} key={loaded.url} title={title} src={loaded.url}
     style={{height}} sandbox="allow-scripts" referrerPolicy="no-referrer" />;
 }
 
 export default defineFacet((_host, self) => {
+  self.contribute(Translations, messages.translations);
   self.contribute(Components, [componentOf(AnswerFoot, Footer, {replaces: true})]);
 });

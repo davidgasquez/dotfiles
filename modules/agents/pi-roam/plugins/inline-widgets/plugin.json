@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "Inline Widgets",
   "description": "Place a pinned, interactive HTML widget between paragraphs in an answer.",
+  "icon": "apps",
   "requires": ["pi.transcript", "pi.html-widgets", "pi.harness"]
 }
