@@ -13,7 +13,7 @@ function Settings({ held, readOnly }: ThingSettingsProps<typeof AntigravityModel
   const refresh = readOnly ? undefined : held.can.manage?.refreshModels;
   const action = useAction(held.can.manage);
   return <>
-    <p>{t(cli)}</p>
+    <p>{t(cli === "ready" ? "notice" : cli)}</p>
     <RowList>
       <ModelsRow models={models.rows} providerName={info.providerName} />
       <ModelsRefreshedRow refreshedAt={modelsRefreshedAt} refresh={refresh && {
@@ -30,6 +30,9 @@ export default defineFacet((_host, self) => {
   thingPage(self, AntigravityModels, {
     title: messages.message("title"), icon: TerminalIcon, views: [], configuration: true,
     settings: { component: Settings, read },
-    status: { read: ["cli"], component: ({ held }) => <span>{useMessages(messages).t(held.data.cli)}</span> },
+    status: { read: ["cli"], component: ({ held }) => {
+      const { cli } = held.data;
+      return <span>{useMessages(messages).t(cli === "blocked" || cli === "unavailable" ? `${cli}Status` : cli)}</span>;
+    } },
   });
 });

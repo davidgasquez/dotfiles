@@ -89,8 +89,9 @@ export function provider(tickets: WeakMap<Message, Dispatch>) {
         events.push({ type: "done", reason: "stop", message: reply });
       } catch (error) {
         endBlock();
-        reply.stopReason = signal.aborted ? "aborted" : "error";
-        reply.errorMessage = signal.aborted ? "Stopped" : error instanceof Error ? error.message : "Antigravity failed";
+        const stopped = signal.aborted || (error instanceof Error && error.name === "AbortError");
+        reply.stopReason = stopped ? "aborted" : "error";
+        reply.errorMessage = stopped ? "Stopped" : error instanceof Error ? error.message : "Antigravity failed";
         events.push({ type: "error", reason: reply.stopReason, error: reply });
       } finally { events.end(reply); }
     })();

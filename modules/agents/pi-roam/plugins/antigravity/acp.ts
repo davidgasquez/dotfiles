@@ -139,12 +139,17 @@ export async function turn(input: Turn): Promise<void> {
   function receive(line: string) {
     let frame;
     try { frame = JSON.parse(line); } catch { throw new Error("Invalid agy ACP JSON"); }
-    if (frame.jsonrpc !== "2.0") throw new Error("Invalid agy ACP frame");
+    if (!frame || typeof frame !== "object" || Array.isArray(frame) || frame.jsonrpc !== "2.0") {
+      throw new Error("Invalid agy ACP frame");
+    }
     if (!frame.method) {
       if (!pending || frame.id !== id) return;
       const { method, resolve } = pending;
       pending = undefined;
       if (frame.error) throw new Error(`agy ${method}: ${failureReason(method, frame.error.code)}`);
+      if (!frame.result || typeof frame.result !== "object" || Array.isArray(frame.result)) {
+        throw new Error("Invalid agy ACP result");
+      }
       resolve(frame.result);
       return;
     }
@@ -161,13 +166,23 @@ export async function turn(input: Turn): Promise<void> {
     }
   }
 
-  let buffer = "";
-  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+  // Count wire bytes before decoding, including the final fragment of each frame.
+  const fragments: Buffer[] = [];
+  let size = 0;
+  child.stdout.on("data", (chunk: Buffer) => {
     try {
-      const lines = (buffer + chunk).split("\n");
-      buffer = lines.pop()!;
-      if (buffer.length > 16 * 1024 * 1024) throw new Error("Oversized agy ACP frame");
-      for (const line of lines) if (line.trim()) receive(line);
+      for (let start = 0; start < chunk.length;) {
+        const newline = chunk.indexOf(10, start);
+        const part = chunk.subarray(start, newline < 0 ? chunk.length : newline);
+        size += part.length;
+        if (size > 16 * 1024 * 1024) throw new Error("Oversized agy ACP frame");
+        fragments.push(part);
+        if (newline < 0) break;
+        const line = (fragments.length === 1 ? part : Buffer.concat(fragments, size)).toString();
+        fragments.length = size = 0;
+        if (line.trim()) receive(line);
+        start = newline + 1;
+      }
     } catch (error) { fail(error); }
   });
 

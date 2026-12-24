@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 import {
-  allow, constant, type Ctx, defineFacet, deny, epochNow, forbidden, type JsonValue, method, type Model,
-  obj, type PersonId, PI_WORKSPACE, type PiRoamPrincipal, PluginError, type Static, unknown,
+  allow, constant, type Ctx, defineFacet, deny, epochNow, forbidden, invalid, type JsonValue, method, type Model,
+  obj, type PersonId, PI_WORKSPACE, type PiRoamPrincipal, PluginError, type Static, unknown, until,
 } from "@earendil-works/pi-roam/v1";
 import {
   ModelId, type ModelProviderInfo, ModelsRefreshedAt, type ProviderTypeId,
@@ -33,7 +33,8 @@ function rates(id: string): AgyModel["cost"] {
 
 // agy models prints effort variants, but ACP and Roam both select effort separately.
 export function parseModels(output: string): AgyModel[] {
-  const models = new Map<string, AgyModel>();
+  type Effort = "low" | "medium" | "high" | "xhigh";
+  const groups = new Map<string, { label: string; slug: string; efforts: Set<Effort> }>();
   for (const line of stripVTControlCharacters(output).split(/\r?\n/)) {
     const [slug, label, extra] = line.split("\t");
     const name = label?.trim();
@@ -41,20 +42,28 @@ export function parseModels(output: string): AgyModel[] {
     const variant = /^(.*)-(low|medium|high|xhigh)$/.exec(slug);
     const id = variant?.[1] ?? slug;
     const modelName = variant ? name.replace(/\s*\((low|medium|high|xhigh)\)$/i, "") : name;
-    const effort = variant?.[2] as "low" | "medium" | "high" | "xhigh" | undefined;
-    if (!models.has(id)) models.set(id, {
-      id, name: modelName, provider, api: "antigravity-acp", baseUrl: "acp://antigravity", input: ["text"], reasoning: !!effort,
-      ...(effort && { thinkingLevelMap: { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null } }),
+    if (!modelName || !id) continue;
+    const group = groups.get(id) ?? { label: modelName, slug, efforts: new Set<Effort>() };
+    // Prefer a base row's label, regardless of which variant was listed first.
+    if (slug < group.slug) Object.assign(group, { label: modelName, slug });
+    if (variant) group.efforts.add(variant[2] as Effort);
+    groups.set(id, group);
+  }
+  return [...groups].map(([id, { label, efforts }]): AgyModel => {
+    const levels: NonNullable<AgyModel["thinkingLevelMap"]> = {
+      off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null,
+    };
+    for (const effort of efforts) levels[effort] = effort;
+    return {
+      id, name: label, provider, api: "antigravity-acp", baseUrl: "acp://antigravity", input: ["text"],
+      reasoning: efforts.size > 0, ...(efforts.size > 0 && { thinkingLevelMap: levels }),
       contextWindow: id.startsWith("gemini-") ? 1_048_576 : 1_000_000, maxTokens: 64_000,
       cost: rates(id),
-    });
-    const levels = models.get(id)?.thinkingLevelMap;
-    if (effort && levels) levels[effort] = effort;
-  }
-  return [...models.values()];
+    };
+  });
 }
 
-function discover(signal?: AbortSignal): Promise<AgyModel[]> {
+function discover(signal: AbortSignal): Promise<AgyModel[]> {
   return new Promise(resolve => {
     // Never pass CLI diagnostics (potentially containing account details) to the page.
     execFile("agy", ["models"], { timeout: 20_000, signal }, (error, stdout) => {
@@ -86,8 +95,8 @@ const Catalog = agyPlugin.local("catalog", {
 
 type Listing = { status: Static<typeof CliStatus>; models: AgyModel[]; refreshed: ModelsRefreshedAt };
 
-function requireReady(status: Listing["status"]) {
-  if (status !== "ready") throw new PluginError("refused", status, { message: messages.message(status) });
+function requireReady(status: Listing["status"] | "superseded") {
+  if (status !== "ready") throw new PluginError(agyPlugin.id(status), status, { message: messages.message(status) });
 }
 
 export default defineFacet((host, self) => {
@@ -97,27 +106,44 @@ export default defineFacet((host, self) => {
   host.serve(Catalog, (_params, self) => {
     const persons = self.get(RolePersons, { workspace: PI_WORKSPACE }).persons;
     const listing = self.writable<Listing>({ status: "checking", models: [], refreshed: { kind: "never" } });
-    let generation = 0;
-    async function refresh(ctx: Ctx<PiRoamPrincipal>) {
-      const run = ++generation;
-      if (persons.value.length !== 1) {
-        listing.set({ status: "blocked", models: [], refreshed: { kind: "none" } });
-        return;
-      }
-      const models = await discover(ctx.abortSignal);
-      if (run !== generation || ctx.abortSignal?.aborted) return;
-      listing.set(models.length
-        ? { status: "ready", models, refreshed: { kind: "refreshed", at: epochNow() } }
-        : { status: "unavailable", models: [], refreshed: { kind: "never" } });
+    let active: AbortController | undefined;
+    function block() {
+      active?.abort();
+      active = undefined;
+      listing.set({ status: "blocked", models: [], refreshed: { kind: "none" } });
+      return "blocked" as const;
     }
-    self.on(persons, (_, ctx) => refresh(ctx));
+    async function refresh(ctx: Ctx<PiRoamPrincipal>): Promise<Listing["status"] | "superseded"> {
+      ctx.abortSignal?.throwIfAborted();
+      if (persons.value.length !== 1) return block();
+      active?.abort();
+      const run = new AbortController();
+      active = run;
+      const signal = ctx.abortSignal ? AbortSignal.any([ctx.abortSignal, run.signal]) : run.signal;
+      if (listing.value.status === "blocked") listing.set({ status: "checking", models: [], refreshed: { kind: "never" } });
+      const models = await discover(signal);
+      if (run.signal.aborted) return "superseded";
+      active = undefined;
+      if (persons.value.length !== 1) return block();
+      if (signal.aborted || !models.length) {
+        // Preserve the last successful list and timestamp, but fail this particular refresh.
+        if (!listing.value.models.length) listing.set({ status: "unavailable", models: [], refreshed: { kind: "never" } });
+        return "unavailable";
+      }
+      listing.set({ status: "ready", models, refreshed: { kind: "refreshed", at: epochNow() } });
+      return "ready";
+    }
+    // Chord serializes calls within one routine. Revoke independently of an in-flight startup scan.
+    self.on(persons, () => { if (persons.value.length !== 1) block(); });
+    self.on(persons, async (_, ctx) => { if (persons.value.length === 1) await refresh(ctx); });
     return {
       status: self.derive([listing], ([value]) => value.status),
       rows: modelRows(self, self.derive([listing], ([value]) => value.models.map(modelInfo))),
       refreshed: self.derive([listing], ([value]) => value.refreshed),
       refresh: async (_, ctx) => {
-        await refresh(ctx);
-        requireReady(listing.value.status);
+        const status = await refresh(ctx);
+        ctx.abortSignal?.throwIfAborted();
+        requireReady(status);
         return null;
       },
       definition: async ({ model }) => {
@@ -151,17 +177,18 @@ export default defineFacet((host, self) => {
           return catalog.refresh({}, ctx);
         },
         authorize: async (_, ctx) => {
+          if (catalog.status.value === "checking") await until(catalog.status, status => status !== "checking", ctx);
           await requireOwner(ctx);
           requireReady(catalog.status.value);
           return { auth: { baseUrl: "acp://antigravity" }, source: "Antigravity CLI" };
         },
         signInAgain: async () => {
-          throw new PluginError("refused", "Run agy", { message: messages.message("unavailable") });
+          throw invalid("args", "Run agy", { message: messages.message("unavailable") });
         },
         // Never replay a turn for cache warming.
         promptCache: constant({ retention: "short" as const, warm: false }),
         setPromptCache: async () => {
-          throw new PluginError("refused", "CLI managed", { message: messages.message("cache") });
+          throw invalid("args", "CLI managed", { message: messages.message("cache") });
         },
       };
     },

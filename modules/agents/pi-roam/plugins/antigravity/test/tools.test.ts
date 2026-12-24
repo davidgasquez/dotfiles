@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { render } from "../tools.ts";
+import { ids } from "@earendil-works/pi-roam/v1/testing";
+import { delegatedSession, render } from "../tools.ts";
 
 const base = { taskId: 1, isError: false, diagnostics: [], details: { private: "UI only" } };
 
@@ -32,4 +33,16 @@ test("only failed subagent outcomes become MCP errors, not successful replies co
   for (const state of ["failed", "stopped"]) assert.equal(output("answer", { state }), true);
   for (const state of ["idle", "working"]) assert.equal(output("answer", { state }), false);
   assert.equal(render({ ...base, structured: true, structuredOutput: { error: "data" } }, "other").isError, false);
+});
+
+test("only a successful outgoing agent-to-agent message grants a reply permission", () => {
+  const session = ids.session("peer");
+  const send = "pi__agent_to_agent__messages__send";
+  const ok = { isError: false, structured: true as const, structuredOutput: { as: "message" } };
+  assert.equal(delegatedSession(send, { session, message: "hi" }, ok), session);
+  assert.equal(delegatedSession(send, { session, message: "hi" }, { ...ok, structuredOutput: { as: "reply" } }), undefined);
+  assert.equal(delegatedSession(send, { session, message: "hi" }, { ...ok, isError: true }), undefined);
+  assert.equal(delegatedSession(send, { session, message: "hi" }, { isError: false, structuredOutput: { as: "message" } }), undefined);
+  assert.equal(delegatedSession(send, { session: "", message: "hi" }, ok), undefined);
+  assert.equal(delegatedSession("pi__agent_to_agent__messages__answer", { session }, ok), undefined);
 });

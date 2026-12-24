@@ -12,7 +12,7 @@ import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/ses
 import { ids, owner, testServer, BROWSER_SKIP, openPage, DESKTOP } from "@earendil-works/pi-roam/v1/testing";
 import { AntigravityModels } from "../plugin.ts";
 
-test("stock Roam worker sends only personal inputs, auto-approves tools and resumes", async t => {
+test("stock Roam worker sends personal inputs, auto-approves tools and resumes past blocking CompactionTask", async t => {
   const dir = await mkdtemp(join(tmpdir(), "roam-agy-"));
   const env = process.env.PATH;
   t.after(async () => { process.env.PATH = env; await rm(dir, { recursive: true, force: true }); });
@@ -20,6 +20,7 @@ test("stock Roam worker sends only personal inputs, auto-approves tools and resu
   await writeFile(join(dir, "agy"), `#!${process.execPath}\n${cli}`, { mode: 0o700 });
   await writeFile(join(dir, "saved"), "ready");
   await writeFile(join(dir, "concurrent"), "");
+  await writeFile(join(dir, "high-context"), "");
   process.env.PATH = `${dir}:${env}`;
   const ctx = withAbortSignal(AbortSignal.timeout(45000), BACKGROUND_CONTEXT);
   const options = { plugins: [join(import.meta.dirname, "..")], idleMs: 30000 };
@@ -138,4 +139,9 @@ test("the provider refuses background tasks and replay of a redeemed turn", asyn
   tickets.set(message, async () => {});
   assert.equal((await ask()).stopReason, "stop");
   assert.equal((await ask()).stopReason, "error");
+  // A worker reload can cancel the dispatch while the caller's signal is still live.
+  tickets.set(message, async () => AbortSignal.abort().throwIfAborted());
+  const stopped = await ask();
+  assert.equal(stopped.stopReason, "aborted");
+  assert.equal(stopped.errorMessage, "Stopped");
 });

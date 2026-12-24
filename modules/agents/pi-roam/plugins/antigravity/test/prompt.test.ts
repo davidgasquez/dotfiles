@@ -28,12 +28,19 @@ test("replay only current Roam sections, never chat, raw system content or decla
 test("use MCP guidance instead of the native code runner and honor removed tools", () => {
   const messages: Message[] = [{ role: "system", content: "", timestamp: 1, sections: {
     senders: "unexpected sender", a2a: "unexpected peer", codemode: "unexpected runner",
-    history: "In Code Mode, use api()", "inline-widgets": "widget instructions",
+    history: "In Code Mode, use api()", "html-widgets": "widget errors", "inline-widgets": "widget instructions",
   } }];
   const prompt = roamPrompt(messages, overview);
-  assert.doesNotMatch(prompt, /unexpected|Code Mode|api\(\)/);
+  assert.doesNotMatch(prompt, /unexpected|Code Mode|api\(\)|Reply from Pi session/);
   assert.match(prompt, /tool_search for pi__context__tools/);
+  assert.match(prompt, /widget errors/);
   assert.match(prompt, /widget instructions/);
-  messages.push({ role: "system", timestamp: 2, content: "", sections: { history: null } });
-  assert.doesNotMatch(roamPrompt(messages, { namespaces: {}, other: [] }), /widget instructions|pi__context__tools/);
+  const withA2a = { ...overview, namespaces: { ...overview.namespaces, pi__agent_to_agent__messages: "A2A" } };
+  const mainA2a = roamPrompt(messages, withA2a);
+  assert.match(mainA2a, /Reply from Pi session.*pi__agent_to_agent__messages__send.*never send acknowledgements/i);
+  assert.doesNotMatch(mainA2a, /unexpected peer|<sender/);
+  assert.doesNotMatch(roamPrompt(messages, withA2a, "worker"), /Reply from Pi session/);
+  messages.push({ role: "system", timestamp: 2, content: "", sections: { history: null, a2a: null } });
+  assert.doesNotMatch(roamPrompt(messages, { namespaces: { pi__agent_to_agent__messages: "A2A" }, other: [] }),
+    /widget errors|widget instructions|pi__context__tools|Reply from Pi session/);
 });

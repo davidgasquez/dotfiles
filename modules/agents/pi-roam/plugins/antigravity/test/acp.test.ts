@@ -141,6 +141,28 @@ test("allow tool operations once, not interactive questions or ambiguous choices
   assert.equal(permission({ ...request, options: [...options, { kind: "reject_once", optionId: "once" }] }).outcome.outcome, "cancelled");
 });
 
+test("reject malformed ACP envelopes and non-object results before using them", async t => {
+  const { input } = fixture(t);
+  for (const [frame, reason] of [
+    ["null", /Invalid agy ACP frame/],
+    ['{"jsonrpc":"2.0","id":1,"result":null}', /Invalid agy ACP result/],
+    ['{"jsonrpc":"2.0","id":1,"result":[]}', /Invalid agy ACP result/],
+    ['{"jsonrpc":"2.0","id":1,"result":true}', /Invalid agy ACP result/],
+  ] as const) {
+    writeFileSync(join(input.cwd, "agy"), `#!${process.execPath}\nprocess.stdin.once("data", () => console.log('${frame}'))`);
+    await assert.rejects(turn(input), reason);
+  }
+});
+
+test("bound both complete and unfinished ACP lines by UTF-8 bytes", async t => {
+  const { input } = fixture(t);
+  for (const suffix of ["\\n", ""]) {
+    writeFileSync(join(input.cwd, "agy"), `#!${process.execPath}
+      process.stdin.once("data", () => process.stdout.write("🌍".repeat(4 * 1024 * 1024) + "!${suffix}"))`);
+    await assert.rejects(turn(input), /Oversized agy ACP frame/);
+  }
+});
+
 test("missing CLI rejects cleanly", async t => {
   const { input } = fixture(t);
   rmSync(join(input.cwd, "agy"));

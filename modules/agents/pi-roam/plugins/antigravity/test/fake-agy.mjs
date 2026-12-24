@@ -9,7 +9,8 @@ if (process.argv[2] === "models") {
 if (process.argv.slice(2).join(" ") !== "acp --dangerously-skip-permissions") process.exit(1);
 const send = frame => console.log(JSON.stringify({ jsonrpc: "2.0", ...frame }));
 const delegation = existsSync(new URL("./delegation", import.meta.url));
-let sessionId = delegation ? crypto.randomUUID() : "native";
+const a2a = existsSync(new URL("./a2a", import.meta.url));
+let sessionId = delegation || a2a ? crypto.randomUUID() : "native";
 const update = (sessionUpdate, data, session = sessionId) => send({
   method: "session/update", params: { sessionId: session, update: { sessionUpdate, ...data } },
 });
@@ -20,6 +21,8 @@ const config = () => ({ configOptions: [
   { id: "thought_level", currentValue: effort, options: (model === "old" ? ["low"] : ["medium", "high"]).map(value => ({ value })) },
 ] });
 const concurrent = existsSync(new URL("./concurrent", import.meta.url));
+// Exceed Durable's 20k-token keepRecentTokens and context threshold on the next send.
+const highContext = existsSync(new URL("./high-context", import.meta.url));
 const permissions = new Set();
 let prompt, mcp, rpc = 0;
 async function invoke(name, args) {
@@ -34,6 +37,11 @@ const workspaces = "pi__things__workspace__workspaces";
 async function probe() {
   const catalog = await invoke("tool_search", { query: workspaces });
   const listed = JSON.stringify(catalog.result).includes(workspaces);
+  if (listed) {
+    const namespace = await invoke("tool_search", { query: "pi__subagents__tools" });
+    const { instructions } = JSON.parse(namespace.result.content[0].text);
+    if (!instructions) throw Error("Missing namespace instructions");
+  }
   const call = (name, args = {}) => invoke("tool_call", { name, arguments: args });
   const rows = await call(workspaces);
   const invalid = await call(workspaces, { under: false });
@@ -57,6 +65,19 @@ async function delegate() {
   appendFileSync(new URL("./reports", import.meta.url), JSON.stringify({ a, b, follow, failure, status }));
   await call("spawn", { name: "async", task: "fail" });
 }
+// Real Roam agent-to-agent sends over the injected MCP endpoint.
+async function delegatePeers() {
+  const { targets, blocked } = JSON.parse(readFileSync(new URL("./a2a", import.meta.url), "utf8"));
+  const send = async (session, message) => {
+    const { result } = await invoke("tool_call", {
+      name: "pi__agent_to_agent__messages__send", arguments: { session, message },
+    });
+    return { failed: result.isError, text: result.content[0].text };
+  };
+  const sent = await Promise.all(targets.map((session, i) => send(session, `work ${i + 1}`)));
+  const refused = blocked ? await send(blocked, "should fail") : null;
+  appendFileSync(new URL("./a2a-sent", import.meta.url), `${JSON.stringify({ sent, refused })}\n`);
+}
 for await (const line of createInterface({ input: process.stdin })) {
   appendFileSync(frames, `${line}\n`);
   const { method, params, id } = JSON.parse(line);
@@ -72,7 +93,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       } });
       break;
     case "session/resume":
-      if (delegation) sessionId = params.sessionId;
+      if (delegation || a2a) sessionId = params.sessionId;
       if (params.sessionId === "lost") send({ id, error: { code: -32002, message: "Session not found" } });
       else {
         model = "gemini-4-neon";
@@ -99,6 +120,20 @@ for await (const line of createInterface({ input: process.stdin })) {
         else reply({ stopReason: stopReason ?? "end_turn" });
         break;
       }
+      if (a2a) {
+        const text = params.prompt[0].text;
+        if (text === "delegate to peers") await delegatePeers();
+        else if (text.includes("trigger-ack:")) {
+          const target = text.split("trigger-ack:")[1].trim();
+          const { result } = await invoke("tool_call", {
+            name: "pi__agent_to_agent__messages__send", arguments: { session: target, message: "thanks" },
+          });
+          appendFileSync(new URL("./a2a-ack", import.meta.url), `${JSON.stringify({ failed: result.isError, text: result.content[0].text })}\n`);
+        }
+        update("agent_message_chunk", content(`A2A handled ${sessionId}`));
+        reply({ stopReason: "end_turn" });
+        break;
+      }
       if (delegation) {
         const text = params.prompt[0].text;
         if (text.startsWith("inspect @")) await delegate();
@@ -113,7 +148,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         }
       } else if (mcp) await probe();
       update("agent_message_chunk", content("elsewhere"), "unrelated");
-      update("agent_thought_chunk", content("thinking"));
+      update("agent_thought_chunk", content(highContext ? "thinking ".repeat(12000) : "thinking"));
       update("tool_call", { title: "Run command" });
       send({ id: "fs", method: "fs/read_text_file", params: { sessionId, path: "/etc/passwd" } });
       const kinds = ["allow_always", "reject_always"];
@@ -148,7 +183,7 @@ for await (const line of createInterface({ input: process.stdin })) {
           thoughtTokens: 58, totalTokens: 23733 };
         const snapshot = (used, turnUsage) => update("usage_update", { used, size: 1048576, _meta: { antigravity: { turnUsage } } });
         snapshot(11843, { inputTokens: 2164, outputTokens: 80, cachedReadTokens: 9599, thoughtTokens: 44, totalTokens: 11843 });
-        snapshot(11890, usage);
+        snapshot(highContext ? 1048576 : 11890, usage);
         send({ id: prompt, result: { stopReason: "end_turn", usage } });
       }
       break;

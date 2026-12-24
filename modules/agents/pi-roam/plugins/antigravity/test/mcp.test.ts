@@ -15,6 +15,7 @@ async function fixture(t: TestContext, call: Parameters<typeof listenMcp>[1] = a
   async function rpc(method: string, params = {}) {
     const response = await send({ id: 0, method, params });
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "application/json");
     const body = await response.json();
     assert.equal(body.jsonrpc, "2.0");
     assert.equal(body.id, 0);
@@ -38,6 +39,7 @@ test("stateless JSON discovery and exactly two Pi Roam tools", async t => {
   assert.equal(result.serverInfo.name, "pi-roam");
   const ack = await send({ method: "notifications/initialized" });
   assert.equal(ack.status, 202);
+  assert.equal(ack.headers.get("content-type"), null);
   assert.equal(await ack.text(), "");
   const tools = (await rpc("tools/list")).result.tools;
   assert.deepEqual(tools.map((tool: { name: string }) => tool.name), ["tool_search", "tool_call"]);
@@ -121,7 +123,9 @@ test("cancel pending tools by request ID, disconnect or turn shutdown", async t 
       await cancel("other");
       assert(!signal.aborted);
       assert.equal((await cancel(search.id)).status, 202);
-      assert.equal((await response).status, 202);
+      const stopped = await response;
+      assert.equal(stopped.status, 202);
+      assert.equal(stopped.headers.get("content-type"), null);
       await rpc("ping");
     } else {
       if (source === "turn") turn.abort();

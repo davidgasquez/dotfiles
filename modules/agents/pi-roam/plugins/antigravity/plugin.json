@@ -5,5 +5,5 @@
   "title": "Antigravity",
   "description": "Use the local Antigravity CLI with native history and access to this conversation’s Pi Roam tools on a single-person Pi.",
   "icon": "terminal",
-  "requires": ["pi.providers", "pi.harness", "pi.environments", "pi.sessions", "pi.transcript"]
+  "requires": ["pi.providers", "pi.harness", "pi.environments", "pi.sessions"]
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BACKGROUND_CONTEXT, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import {
   type Agent, CODEMODE_TOOL_NAME, type Harness, hook, type HookApi, type JsonObject, namespacesOf,
   NestedCallDoc, type NestedCallState, ToolTask,
@@ -75,7 +75,9 @@ function search(agent: Agent, query: string): McpResult {
     if (rank === 3) return text(JSON.stringify({ tools: results, instructions: spaces.get(name)?.instructions }));
   }
   const more = matches.slice(results.length);
-  return text(JSON.stringify({ tools: results, ...(more.length ? {
+  // A namespace (optionally followed by keywords) ranks ahead of substring hits.
+  const instructions = matches[0].rank === 2 ? spaces.get(matches[0].tool.name)?.instructions : undefined;
+  return text(JSON.stringify({ tools: results, instructions, ...(more.length ? {
     otherMatches: more.slice(0, 60).map(m => m.tool.name),
     hint: "Search by exact name for its schema, or narrow the query.",
   } : {}) }));
@@ -117,11 +119,29 @@ export function render(result: Returned, name?: string): McpResult {
   return { content, isError };
 }
 
+// Only an outgoing agent-to-agent message ("message", never "reply") grants the target
+// session one reply back in this conversation.
+export function delegatedSession(
+  name: string,
+  input: JsonObject,
+  result: Pick<Returned, "isError" | "structured" | "structuredOutput">,
+): SessionId | undefined {
+  if (name !== "pi__agent_to_agent__messages__send" || result.isError || !result.structured) return undefined;
+  const value = result.structuredOutput;
+  if (!value || typeof value !== "object" || Array.isArray(value) || value.as !== "message") return undefined;
+  return typeof input.session === "string" && input.session ? input.session as SessionId : undefined;
+}
+
 // A generation has no executeTool() convenience method. Use Durable's public
 // nested task and result document directly, owned by this generation. The tool
 // resolves again and runs validation, gates and hooks in the real conversation.
 // No synthetic assistant entry or second model request; ACP owns presentation.
-export function roamTools(durable: Harness, api: HookApi, activity: (name: string) => void): Parameters<typeof listenMcp>[1] {
+export function roamTools(
+  durable: Harness,
+  api: HookApi,
+  activity: (name: string) => void,
+  onDelegated?: (session: SessionId) => Promise<void>,
+): Parameters<typeof listenMcp>[1] {
   return async (method, args, signal) => {
     const ctx = withAbortSignal(signal, BACKGROUND_CONTEXT);
     const conversation = await durable.conversation(api.conversationId, ctx);
@@ -154,15 +174,25 @@ export function roamTools(durable: Harness, api: HookApi, activity: (name: strin
       index.taskId = id;
       return id;
     }, BACKGROUND_CONTEXT);
+    const record = async () => {
+      const result = (await durable.snapshot(NestedCallDoc, parent, key, BACKGROUND_CONTEXT))?.result;
+      if (result && onDelegated) {
+        const target = delegatedSession(name, input as JsonObject, result);
+        if (target) await onDelegated(target);
+      }
+      return result;
+    };
     try {
       await durable.waitForTask(child, ctx);
     } catch (error) {
       // Cancelling a wait alone does not stop a running or parked tool.
       await durable.abortTask(child, BACKGROUND_CONTEXT);
       await durable.waitForTask(child, BACKGROUND_CONTEXT);
+      // A send may already have succeeded before the cancellation reached the task.
+      if (onDelegated) await record();
       throw error;
     }
-    const result = (await durable.snapshot(NestedCallDoc, parent, key, ctx))?.result;
+    const result = await record();
     return result ? render(result, name) : text("Tool interrupted or unavailable", true);
   };
 }

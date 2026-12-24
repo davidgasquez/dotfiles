@@ -53,10 +53,11 @@ export async function listenMcp(
   signal.throwIfAborted();
   const auth = Buffer.from(`Bearer ${randomBytes(32).toString("base64url")}`);
   const pending = new Map<string | number, AbortController>();
+  let host: string | undefined;
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const { headers } = req;
-    if (headers.origin !== undefined || headers.host !== host) return res.writeHead(403).end();
+    if (!host || headers.origin !== undefined || headers.host !== host) return res.writeHead(403).end();
     const supplied = Buffer.from(headers.authorization ?? "");
     if (supplied.length !== auth.length || !timingSafeEqual(supplied, auth)) {
       return res.writeHead(401, { "WWW-Authenticate": "Bearer" }).end();
@@ -76,8 +77,8 @@ export async function listenMcp(
     }
     if (signal.aborted || req.signal.aborted) return;
 
-    const json = (body: object) => res.end(JSON.stringify({ jsonrpc: "2.0", ...body }));
-    res.setHeader("Content-Type", "application/json");
+    const json = (body: object) => res.writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify({ jsonrpc: "2.0", ...body }));
     let frame: unknown;
     try { frame = JSON.parse(Buffer.concat(chunks).toString()); } catch {
       return json({ id: null, error: { code: -32700, message: "Parse error" } });
@@ -142,6 +143,6 @@ export async function listenMcp(
   signal.addEventListener("abort", close, { once: true });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing MCP listener address");
-  const host = `${address.address}:${address.port}`;
+  host = `${address.address}:${address.port}`;
   return { type: "http", name: "pi-roam", url: `http://${host}/mcp`, headers: [{ name: "Authorization", value: auth.toString() }] };
 }
