@@ -1,4 +1,4 @@
-import { allow, constant, defineFacet, deny, keyed, method, obj, PersonId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { allow, constant, defineFacet, deny, invalid, keyed, method, obj, PersonId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { callerOfPrincipal, givesTo } from "@earendil-works/pi-roam/v1/server";
 import { parseChoice } from "./icons.ts";
 import { Choice, Icons, projectIcons, Update } from "./plugin.ts";
@@ -22,7 +22,7 @@ export default defineFacet(host => {
       choices,
       put: ({ person, workspace, update }, ctx) => self.tx(async tx => {
         const icon = parseChoice(update.icon);
-        if (icon === undefined) throw Error("Invalid project icon");
+        if (icon === undefined) throw invalid("args", "Invalid project icon");
         const draft = await tx.draft(choices, `${person}:${workspace}`);
         // A late browser import must never undo a pick, even a reset to Automatic.
         if (!update.importing || !draft.chosen) {

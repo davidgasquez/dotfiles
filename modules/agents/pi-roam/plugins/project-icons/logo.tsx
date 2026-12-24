@@ -1,13 +1,12 @@
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { plugin, slotOf, useAction, useHeld, useHost, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { slotOf, useAction, useHeld, useHost, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { useEffect } from "react";
-import { Discover } from "./automatic.tsx";
+import { Discover } from "./automatic.ts";
 import { monogram, parseChoice, PNG } from "./icons.ts";
 import { Icons } from "./plugin.ts";
+import { iconsWeb as web, type Target } from "./contract.web.ts";
 import styles from "./icons.module.css";
 
-export type Target = { workspace: WorkspaceId; name: string };
-const web = plugin("david.project-icons");
 const legacy = web.pageSlot<string | null>("icon", {
   initial: null, stored: { version: 1, parse: parseChoice },
 });
@@ -47,6 +46,6 @@ export function Logo({target, preview, className = ""}: {
     {override === null && asset === undefined && <Discover workspace={target.workspace} done={setAsset} />}
     {icon?.startsWith(PNG) ?
       <img alt="" draggable={false} src={icon} /> : icon ??
-      <span className={styles.initials} style={{color:`light-dark(hsl(${hue} 65% 34%), hsl(${hue} 72% 75%))`}}>{text}</span>}
+      <span className={styles.initials} style={{color:`light-dark(oklch(36% .11 ${hue}), oklch(86% .09 ${hue}))`}}>{text}</span>}
   </span>;
 }

@@ -8,4 +8,4 @@ In Coding, click the project name to open it, or the chevron on the right to fol
 - With no logo, every project gets colored initials derived from the project name.
 - The sidebar, row sheet, Work on button, project picker, phone project title and Catppuccin session breadcrumb use the same renderer. The picker only exposes labels, so it matches unambiguous project names present in the rail. Integrations use Pi’s data attributes; recheck them on Coding or theme upgrades.
 
-Inspired by [T3 Code’s project headers](https://github.com/pingdotgg/t3code/blob/d1e5dbfbf2/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx). Run `npm test` (Node 24+) and `pi-roam plugin check .` here. Set `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN` to run the desktop-to-phone test. Requires Pi Roam 1.10 with Coding enabled.
+Inspired by [T3 Code’s project headers](https://github.com/pingdotgg/t3code/blob/d1e5dbfbf2/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx). Run `modules/agents/pi-roam/check-plugins.sh` from the repository root against Pi Roam 1.11. Set `PI_ROAM_BROWSER_TESTS=1` to include the desktop-to-phone test. Requires Coding.

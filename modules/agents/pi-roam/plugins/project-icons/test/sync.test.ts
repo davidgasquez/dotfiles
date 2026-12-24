@@ -16,7 +16,7 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
     // Empty-prefix Files completion ranks directories first and returns only 20 entries.
     for (let i = 0; i < 20; i++) await mkdir(join(folder, `dir-${i}`));
     const favicon = join(folder, "favicon.svg");
-    await writeFile(favicon, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="8" height="8"/></svg>');
+    await writeFile(favicon, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="8" height="8"/></svg>');
     const page = await openPage({ plugins: [join(import.meta.dirname, "..")], as: owner, viewport: DESKTOP }, context);
     const { server, browser, as: by } = page;
     t.after(() => page.close(BACKGROUND_CONTEXT));
@@ -56,7 +56,15 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
     await browser.evaluate(`(() => {
       const input = document.querySelector('input[type=file][accept*=".svg"]');
       const transfer = new DataTransfer();
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle r="8"/></svg>';
+      transfer.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="1000000" height="1000000"/>'], 'huge.svg', {type: 'image/svg+xml'}));
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    })()`);
+    await browser.wait(`document.querySelector('[role=alert]')?.textContent.includes('valid SVG')`);
+    await browser.evaluate(`(() => {
+      const input = document.querySelector('input[type=file][accept*=".svg"]');
+      const transfer = new DataTransfer();
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle r="8"/></svg>';
       transfer.items.add(new File([svg], 'icon.svg', {type: 'image/svg+xml'}));
       input.files = transfer.files;
       input.dispatchEvent(new Event('change', {bubbles: true}));

@@ -20,7 +20,7 @@
 .initials {
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
   font: 700 0.54em/1 ui-monospace, monospace;
 }
 
@@ -42,30 +42,12 @@
   gap: .625rem;
 }
 [data-coding-rail] a[data-coding-row]:has(> .leading) > :first-child { min-inline-size: 0; }
-.leading, .checked, .title { order: -1; }
-[data-ctp-path]:has(> .leading) > svg,
+.leading, .checked { order: -1; }
 [data-coding-where]:has(> .leading) > :first-child:is(svg, [aria-hidden="true"]),
 [data-command-row]:has(> .leading) > [aria-hidden="true"]:first-child { display: none; }
 [data-coding-where] > .leading { font-size: 1.15em; }
 [data-command-row]:has(> .checked) > [aria-hidden="true"]:first-child { order: 2; }
-.title { grid-area: 2 / 1; align-self: center; margin-inline-end: .5rem; }
-[data-title-bar-title]:has([data-coding-title="session"]) > .title { display: none; }
-[data-standalone-phone-bar] [data-title-bar-title]:has([data-coding-title="session"]) > .title { display: inline-flex; }
-
-/* On phones the title is a flex row with its own gap. When the project name
-   would crowd out the session, keep the logo as the project cue instead. */
-[data-standalone-phone-bar] .title { margin-inline-end: 0; }
-/* Pi infers a subtitle from a sibling after the heading. The appended logo
-   isn't a subtitle and shouldn't introduce a leading slash on a project. */
-[data-standalone-phone-bar] [data-title-bar-title]:has(> .title):not(:has(> [data-title-bar-subtitle]))
-  > :has([data-coding-title])::before { display: none; }
-/* The title can also contain a 48px action before the session name. */
-@container (width < 20.5rem) {
-  [data-standalone-phone-bar] [data-title-bar-title]:has(> .title) {
-    & > [data-title-bar-subtitle] { display: none; }
-    & > :has([data-coding-title="session"])::before { display: none; }
-  }
-}
+.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .options {
   display: flex;
@@ -90,13 +72,6 @@
   gap: 0.5rem;
 }
 
-.option {
-  font-size: 1.5rem;
-  line-height: 1;
-  text-align: center;
-}
-
-
 .grid {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -108,6 +83,9 @@
 }
 
 .option {
+  font-size: 1.5rem;
+  line-height: 1;
+  text-align: center;
   appearance: none;
   cursor: pointer;
   color: inherit;
