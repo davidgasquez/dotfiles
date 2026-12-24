@@ -1,19 +1,19 @@
 ::highlight(david-annotation) {
   background-color: color-mix(in srgb, var(--semantic-color-focus-ring) 28%, transparent);
 }
-[data-annotation] {
+.note {
   padding: 0;
   inline-size: min(20rem, 90vw);
-  border-radius: .65rem;
+  border-radius: var(--semantic-dimension-radius-medium);
 }
-[data-annotation] textarea {
+.note textarea {
   display: block;
   box-sizing: border-box;
   inline-size: 100%;
   field-sizing: content;
   max-block-size: 8rem;
   resize: none;
-  padding: .6rem .8rem;
+  padding: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
   border: none;
   border-radius: inherit;
   caret-color: var(--semantic-color-focus-ring);
@@ -22,8 +22,11 @@
   font: inherit;
   line-height: 1.45;
 }
-[data-annotation] textarea:focus {
+.note textarea:focus {
   outline: 1px solid var(--semantic-color-focus-ring);
   outline-offset: -1px;
 }
-[data-annotation] textarea::placeholder { color: var(--semantic-color-text-secondary); }
+.note textarea::placeholder { color: var(--semantic-color-text-secondary); }
+
+/* Below wraps, never overflows. Keep Roam's empty-row behavior for inert markers. */
+[data-composer-below]:has(> * > .marker):not(:has(> * > :not([hidden]))) { display: none; }

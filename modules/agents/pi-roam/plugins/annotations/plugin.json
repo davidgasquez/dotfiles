@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "Annotations",
   "description": "Select text in a reply and type a note. Enter adds both to your draft, Shift+Enter adds a line, and Escape cancels.",
+  "icon": "draw",
   "requires": ["pi.transcript"]
 }
