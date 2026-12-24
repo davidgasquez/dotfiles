@@ -3,6 +3,7 @@
   inputs,
   lib,
   llmAgents,
+  osConfig,
   pkgs,
   ...
 }:
@@ -13,6 +14,8 @@ let
   grokBot = llmAgents.grok-bot;
   t3code = config.programs.t3code.package;
   chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
+  chromeVaapi =
+    if osConfig.networking.hostName == "helix" then pkgs.callPackage ./chrome-vaapi { } else null;
 
   roamUrl = "http://127.0.0.1:8799/";
 
@@ -302,12 +305,23 @@ in
   programs.google-chrome = {
     enable = true;
     package = pkgs.google-chrome.overrideAttrs (previous: {
-      postInstall = (previous.postInstall or "") + ''
-        install -Dm644 ${chromeWarm} \
-          $out/share/google/chrome/extensions/hldjjbpflihgcbcpfdnegkclidfmndfj.json
-      '';
+      postInstall =
+        (previous.postInstall or "")
+        + ''
+          install -Dm644 ${chromeWarm} \
+            $out/share/google/chrome/extensions/hldjjbpflihgcbcpfdnegkclidfmndfj.json
+        ''
+        + lib.optionalString (chromeVaapi != null) ''
+          wrapProgram "$out/bin/google-chrome-stable" --set LIBVA_DRIVERS_PATH ${chromeVaapi}/lib/dri
+        '';
     });
-    commandLineArgs = [ "--disable-features=WebUIOmniboxDynamicAiModeButton" ];
+    commandLineArgs = [
+      "--disable-features=WebUIOmniboxDynamicAiModeButton"
+    ]
+    # Keep the Wayland feature from nixpkgs: Chrome uses the last --enable-features.
+    ++ lib.optional (
+      chromeVaapi != null
+    ) "--enable-features=WaylandWindowDecorations,AcceleratedVideoEncoder";
   };
   xdg.desktopEntries.grok-bot = {
     name = "Grok Bot";

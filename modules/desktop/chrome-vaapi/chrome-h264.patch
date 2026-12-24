@@ -1,0 +1,14 @@
+--- a/src/gallium/drivers/radeonsi/mm/radeon_vcn_enc.c
++++ b/src/gallium/drivers/radeonsi/mm/radeon_vcn_enc.c
+@@ -1843,4 +1843,11 @@
+    assert(slice_segment);
+    slice_segment->offset = enc->bs_offset;
++   /* Chrome submits the IDR slice before its SPS and PPS. Return parameter
++    * sets before the slice so the receiver can decode the keyframe. */
++   if (is_h264 && slice_segment == data->segments && data->num_segments > 1) {
++      struct rvcn_enc_output_unit_segment slice = *slice_segment;
++      memmove(data->segments, data->segments + 1, (data->num_segments - 1) * sizeof(slice));
++      data->segments[data->num_segments - 1] = slice;
++   }
+
+    enc->ws->buffer_unmap(enc->ws, enc->bs_handle);
