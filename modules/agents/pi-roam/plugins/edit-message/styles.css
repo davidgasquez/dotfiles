@@ -1,3 +1,4 @@
 @media (hover: hover) {
   [data-row-key]:not(:hover, :focus-within) [data-edit-message] { opacity: 0; }
 }
+[data-composer-below]:has(> * > [data-edit-marker]):not(:has(> * > :not([hidden]))) { display: none; }

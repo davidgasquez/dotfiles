@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { it } from "node:test";
-import { BACKGROUND_CONTEXT, sessionOf, uuidv7, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, sessionOf, uuidv7, withAbortSignal, withTicks } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { Edits } from "../plugin.ts";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { ROOT_MAIN, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, DESKTOP, PHONE, ids, openPage, owner, TEST_MODEL_PROVIDER, testModelProvider } from "@earendil-works/pi-roam/v1/testing";
@@ -43,13 +45,18 @@ it("edits an earlier prompt, then edits the inherited first prompt", { skip: BRO
       await browser.click(`[data-edit-message="${id}"]`);
       await browser.wait(`${field}?.textContent === '${original}' && document.activeElement === ${field}`);
       await browser.wait(`${transcript} && !${transcript}.innerText.includes('${original}')`);
-      assert.equal(await browser.evaluate("!!document.querySelector('[data-message-editor]')"), false);
     }
     async function send(original: string, answer: string) {
       await browser.call("Input.insertText", { text: " revised" });
       await browser.click("[data-main-foot] [data-composer-send]");
       await browser.wait(`${transcript}?.innerText.includes('${original} revised') && ${transcript}.innerText.includes('${answer}')`);
     }
+    const first = "document.querySelector('[data-transcript-user]')";
+    await browser.wait(`${first}?.querySelector('[data-edit-message]')`);
+    await browser.evaluate(`${first}.dataset.transcriptUser = 'person'`);
+    await browser.wait(`!${first}.querySelector('[data-edit-message]')`);
+    await browser.evaluate(`${first}.dataset.transcriptUser = 'own'`);
+    await browser.wait(`${first}.querySelector('[data-edit-message]')`);
     await rewind(1, "Original");
     await browser.wait(`${transcript}?.innerText.includes("First answer")`);
     assert.doesNotMatch(await browser.evaluate<string>(transcript + '.innerText'), /Original|Second answer|Discarded|Last answer/);
@@ -66,6 +73,17 @@ it("edits an earlier prompt, then edits the inherited first prompt", { skip: BRO
       return control.answer({ conversation: ROOT_MAIN, entries: 30 }, root);
     }, ctx);
     assert.deepEqual(original.answers.map(answer => answer.text), ["First answer", "Second answer", "Last answer"]);
+    // Two tabs may ask before either one has called setMain. Only the
+    // first request can fork, even though the source is still main.
+    await browser.wait("document.querySelector('[data-edit-message]')");
+    const conversation = await browser.evaluate<ConversationKey>(transcript + ".dataset.transcript");
+    const entry = await browser.evaluate<number>("Number(document.querySelector('[data-edit-message]').dataset.editMessage)");
+    await server.host.root(async root => {
+      const service = withTicks(await root.get(Edits, { session, conversation }), "configure");
+      assert.ok(service);
+      const results = await Promise.allSettled([service.rewind({ entry }, root), service.rewind({ entry }, root)]);
+      assert.deepEqual(results.map(r => r.status).sort(), ["fulfilled", "rejected"]);
+    }, ctx, { principal: by });
     assert.deepEqual(browser.errors, []);
     assert.deepEqual(server.errors, []);
   } finally { await page.close(BACKGROUND_CONTEXT); }

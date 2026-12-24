@@ -11,6 +11,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
 | [Chrome](browser/README.md) | Controls a group of signed-in Chrome tabs through the Playwright Extension. | `david.browser` |
 | [Duplicate Session](duplicate-session/README.md) | Lets owners copy an idle session’s main conversation into a private session. | `david.duplicate` |
+| [Edit Message](edit-message/README.md) | Rewinds the shared chat to just before a prompt and opens it in the composer. Files and tool effects stay unchanged. | `david.edit-message` |
 | [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |
 | [Git Status](git-status/README.md) | Shows uncommitted +/− counts on local project rows via Project Icons. | `david.git-status` |
 | [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `local.inline-media` |

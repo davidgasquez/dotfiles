@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "Edit Message",
   "description": "Rewind the chat to an earlier prompt and open it in the composer.",
+  "icon": "edit",
   "requires": ["pi.harness", "pi.sessions", "pi.transcript"]
 }
