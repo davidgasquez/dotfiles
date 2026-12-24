@@ -1,8 +1,12 @@
-import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
-import { defineFacet, Pi } from '@earendil-works/pi-roam/v1';
-import { CodingApp } from '@earendil-works/pi-roam/v1/coding';
+import { ButtonLink } from "@earendil-works/elanor-react";
+import { MeModalRoute, messages, PersonInitial, TitleBarView, type TitleBarViewProps } from "@earendil-works/pi-roam/v1/web/chrome";
+import type { Target } from "../project-icons/contract.web.ts";
+import { useDrawnPage, useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
+import { defineFacet, Pi, Translations } from '@earendil-works/pi-roam/v1';
+import { themeMessages } from "./plugin.ts";
+import { CodingApp, Project, messages as coding } from '@earendil-works/pi-roam/v1/coding';
 import { SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
-import { createPortal, FolderOpenIcon, pageHold, PersonAddIcon, useNames, useNarrowViewport, usePageView } from '@earendil-works/pi-roam/v1/web';
+import { Components, componentOf, useComponent, useMe, useMessages, createPortal, FolderOpenIcon, pageHold, PersonAddIcon, useNames, useNarrowViewport, usePageView } from '@earendil-works/pi-roam/v1/web';
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { watchRegion } from './watch.ts';
 import { Rail } from './rail.tsx';
@@ -26,10 +30,31 @@ function subscribe(update: () => void) {
   };
 }
 
+// Leave the frame, its item folding and connection indicator to Chrome.
+function Bar(props: TitleBarViewProps) {
+  const dark = useSyncExternalStore(subscribe, isDark);
+  const me = useMe();
+  const href = useModalRouteHref();
+  const { t } = useMessages(messages);
+  if (!dark || props.form !== "row" || me?.kind !== "person") return <props.BuiltIn {...props} />;
+  return <props.BuiltIn {...props} account={
+    <ButtonLink data-account="" hierarchy="tertiary" density="compact"
+      aria-label={t("account", me.name)} href={href(MeModalRoute)}>
+      <PersonInitial name={me.name} size="small" />
+    </ButtonLink>
+  } />;
+}
+
+// PaneTab and SessionHere have no BuiltIn fallback. Keep the host's real
+// controls instead of reimplementing tab menus, drag, presence and Share.
 // Annotate a single Chat tab. The real tab still owns focus, drag, context menu,
 // and keyboard handling. Never replace the tab bar or move any of Roam's nodes.
 type Slots = { band: HTMLElement; tab: HTMLElement; invite: HTMLButtonElement | null; label?: string | null };
-function Header({ id, name, project }: { id: string; name: string; project?: string }) {
+function Header({ id, name, project, target }: { id: string; name: string; project?: string; target?: Target }) {
+  // Optional by name: Roam cannot bundle a relative import of another
+  // plugin when it isn't installed. Git Status has a hard dependency.
+  const Logo = useComponent<{ target: Target }>({ name: "david.project-icons.project-logo" });
+  const { t } = useMessages(coding);
   const [slots, setSlots] = useState<Slots | null>(null);
   useLayoutEffect(() => {
     const selector = `[data-coding-session="${CSS.escape(id)}"]`;
@@ -49,7 +74,7 @@ function Header({ id, name, project }: { id: string; name: string; project?: str
       const tab = band?.querySelector<HTMLElement>('[data-pane-tab] [role="tab"]');
       const body = band?.nextElementSibling;
       const dock = body?.querySelector<HTMLElement>('[data-main-foot]');
-      const invite = dock?.querySelector<HTMLButtonElement>('button[data-coding-here-share]') ?? null;
+      const invite = dock?.querySelector<HTMLButtonElement>('button[data-coding-here-share]:not(:has([data-coding-here-glyph="lock"]))') ?? null;
       if (frame && band && tab && dock) {
         path(tab);
         // Observe band attributes too (observe on the same node replaces the earlier options).
@@ -58,7 +83,7 @@ function Header({ id, name, project }: { id: string; name: string; project?: str
         observer.observe(dock, { childList: true });
         const line = dock.firstElementChild;
         if (line && !line.matches('[data-composer], [data-composer-below]')) {
-          observer.observe(line, { childList: true, subtree: true, attributeFilter: ['data-coding-here-share', 'aria-label'] });
+          observer.observe(line, { childList: true, subtree: true, attributeFilter: ['data-coding-here-share', 'data-coding-here-glyph', 'aria-label'] });
         }
       } else if (frame) {
         // Follow split/merge and the return to solo Chat without observing
@@ -80,7 +105,7 @@ function Header({ id, name, project }: { id: string; name: string; project?: str
     const stop = watchRegion(selector, node => {
       frame = node;
       find();
-    });
+    }, "data-coding-session");
     return () => { observer.disconnect(); stop(); };
   }, [id]);
   // Keep the duplicate-title rule local to the title slot. Matching :has()
@@ -107,7 +132,8 @@ function Header({ id, name, project }: { id: string; name: string; project?: str
   const { tab, band, invite, label } = slots;
   return <>
     {createPortal(<span data-ctp-path="" title={project ? `${project} / ${name}` : name}>
-      <FolderOpenIcon /><span>{project ?? 'No project'}</span><span aria-hidden="true">/</span><bdi>{name}</bdi>
+      {Logo && target ? <Logo target={target} /> : <FolderOpenIcon />}
+      <span data-ctp-project="">{project ?? t("noProject")}</span><span aria-hidden="true">/</span><bdi>{name}</bdi>
     </span>, tab)}
     {invite && label && createPortal(<button type="button" data-ctp-invite="" aria-label={label} title={label}
       onClick={() => invite.isConnected && invite.hasAttribute('data-coding-here-share') && invite.click()}><PersonAddIcon /></button>, band)}
@@ -122,7 +148,7 @@ function SessionHeader({ page }: { page: Extract<ReturnType<typeof usePageView>,
   if (!session || session.kind !== SessionWorkspace.name) return null;
   const parent = page.path.at(-2);
   const project = parent && parent.kind !== Pi.name ? names.place(parent.kind, parent.name) : undefined;
-  return <Header key={session.workspace} id={session.workspace} project={project} name={names.place(session.kind, session.name)} />;
+  return <Header key={session.workspace} id={session.workspace} project={project} target={parent?.kind === Project.name ? parent : undefined} name={names.place(session.kind, session.name)} />;
 }
 
 // Match the page Pi keeps drawn while the next session is loading.
@@ -136,4 +162,8 @@ function Coding() {
 function Theme() {
   return useSyncExternalStore(subscribe, isDark) ? <Coding /> : null;
 }
-export default defineFacet((_host, self) => pageHold(self, Theme));
+export default defineFacet((_host, self) => {
+  self.contribute(Translations, themeMessages.translations);
+  self.contribute(Components, [componentOf(TitleBarView, Bar, { replaces: true })]);
+  pageHold(self, Theme);
+});

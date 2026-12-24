@@ -1,7 +1,8 @@
 import { Workspace, type WorkspaceId } from '@earendil-works/pi-roam/v1';
 import { ReadAt, SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
-import { ArchiveIcon, createPortal, ErrorLine, type Held, useAction, useHeldEach, useLinks, useNarrowViewport, usePageView, useWorkspace } from '@earendil-works/pi-roam/v1/web';
+import { ArchiveIcon, createPortal, ErrorLine, type Held, useAction, useHeldEach, useLinks, useMessages, useNarrowViewport, usePageView, useWorkspace } from '@earendil-works/pi-roam/v1/web';
 import { markOf, type RowStatus } from '@earendil-works/pi-roam/v1/web/sessions';
+import { themeMessages } from "./plugin.ts";
 import { watchRegion } from './watch.ts';
 import { Fragment, memo, useLayoutEffect, useState } from 'react';
 
@@ -68,6 +69,7 @@ const QuickAction = memo(function QuickAction(props: ArchiveProps) {
 
 function Archive({ move, parent, id, name, target, action }: ArchiveProps & { action: ReturnType<typeof useAction> }) {
   const links = useLinks();
+  const { t } = useMessages(themeMessages);
   const page = usePageView();
   const item = target.closest<HTMLElement>('[data-coding-item], [data-coding-pinned-item]');
   const group = target.parentElement?.querySelector('[data-coding-more]')?.parentElement;
@@ -78,15 +80,17 @@ function Archive({ move, parent, id, name, target, action }: ArchiveProps & { ac
     const link = item.querySelector<HTMLElement>('[data-coding-row]');
     if (!item.isConnected || link?.dataset.codingRow !== id || link.hidden) return;
     void action.run(ctx => {
-      if (page.path.at(-1)?.workspace === id) {
+      // Mirror RailSelection (rail-data.ts): the focus may be a thing
+      // in the session, while a start screen can retain a stale path.
+      if (page.focus?.workspace === id) {
         links.replace({ kind: 'workspace', workspace: parent });
       }
       return move.archiveWorkspace({ workspace: id, archived: true }, ctx);
     });
   };
   return <>
-    {createPortal(<button type="button" data-ctp-archive="" title="Archive"
-      aria-label={`Archive ${name}`} aria-disabled={action.pending} onClick={archive}>
+    {createPortal(<button type="button" data-ctp-archive="" title={t("archive")}
+      aria-label={t("archiveSession", name)} aria-disabled={action.pending} onClick={archive}>
       <ArchiveIcon />
     </button>, group)}
     {action.error && createPortal(<ErrorLine text={action.error} />, item)}
@@ -98,13 +102,14 @@ function Archive({ move, parent, id, name, target, action }: ArchiveProps & { ac
 type Slots = Map<WorkspaceId, { target: HTMLElement; parent?: WorkspaceId }>;
 function Level({ parent, slots }: { parent: WorkspaceId; slots: Slots }) {
   const narrow = useNarrowViewport();
+  const { t } = useMessages(themeMessages);
   const level = useWorkspace(parent, ['children'] as const);
   if (level.kind !== 'ready') return null;
   return level.held.data.children.rows.map(row => {
     const target = slots.get(row.workspace)?.target;
     if (!target || row.kind !== SessionWorkspace.name || row.presence.kind !== 'present') return null;
     return <Fragment key={row.workspace}>
-      {firstUnseen(row.presence) && createPortal(<span data-ctp-first-done="" role="img" aria-label="Done, unread">
+      {firstUnseen(row.presence) && createPortal(<span data-ctp-first-done="" role="img" aria-label={t("unread")}>
         <span />
       </span>, target)}
       {!narrow && level.held.can.move &&

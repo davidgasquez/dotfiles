@@ -1,6 +1,6 @@
 // Watch one live region. Observe only direct child changes on its ancestor
 // chain so replacing the region rebinds us without watching sibling subtrees.
-export function watchRegion(selector: string, bind: (node: HTMLElement | null) => void) {
+export function watchRegion(selector: string, bind: (node: HTMLElement | null) => void, attribute?: string) {
   let current: HTMLElement | null | undefined;
   const observer = new MutationObserver(locate);
   function locate() {
@@ -13,9 +13,9 @@ export function watchRegion(selector: string, bind: (node: HTMLElement | null) =
       for (let p = node.parentElement; p; p = p.parentElement) {
         observer.observe(p, { childList: true });
       }
-      observer.observe(node, { attributeFilter: ['data-coding-session'] });
+      if (attribute) observer.observe(node, { attributeFilter: [attribute] });
     } else {
-      observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['data-coding-session'] });
+      observer.observe(document.body, { childList: true, subtree: true, ...(attribute && {attributeFilter: [attribute]}) });
     }
     bind(node);
   }

@@ -95,12 +95,12 @@
     min-block-size: 1.5rem;
     --bars: 0;
     --bar-color: currentColor;
-    &:has(+ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
-    &:has(+ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
-    &:has(+ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
-    &:has(+ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
-    &:has(+ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
-    &:has(+ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
+    &:has(~ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
+    &:has(~ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
+    &:has(~ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
+    &:has(~ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
+    &:has(~ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
+    &:has(~ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
     &::before {
       content: '';
       inline-size: 1.5rem;

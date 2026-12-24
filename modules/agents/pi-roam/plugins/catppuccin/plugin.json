@@ -3,5 +3,6 @@
   "name": "david.catppuccin",
   "version": "1.0.0",
   "title": "Catppuccin Frappé",
-  "description": "Frappé with mauve accents for Pi Roam’s dark appearance. Light mode stays unchanged."
+  "description": "Frappé with mauve accents for Pi Roam’s dark appearance. Light mode stays unchanged.",
+  "icon": "shapes"
 }

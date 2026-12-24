@@ -1,21 +1,6 @@
-/* Desktop only. Position the real home link and sidebar toggle, leaving their
-   handlers, tooltips and focus intact. Respect the host's reserved title row. */
-[data-coding-sidebar]:not([data-collapsed]) {
-  position: relative;
-  --rail-brand-top: calc(var(--title-row-block-size, 0px) + .75rem);
-}
-[data-coding-sidebar]:not([data-collapsed]) > :has([data-coding-rail-scroll]) {
-  margin-block-start: 2.875rem;
-}
-[data-coding-sidebar]:not([data-collapsed]) :is([data-coding-pi-mark], [data-coding-rail-collapse]) {
-  position: absolute;
-  inset-block-start: var(--rail-brand-top);
-  margin: 0;
-  z-index: 1;
-  --app-region: no-drag;
-}
+/* Keep Home and Collapse in the native footer: visual and keyboard
+   order agree, including after switching between open and compact. */
 [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark] {
-  inset-inline-start: calc(var(--rail-inset) + var(--rail-row-start));
   display: inline-flex;
   align-items: center;
   gap: .625rem;
@@ -31,18 +16,18 @@
   color: var(--ctp-text);
 }
 [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-collapse] {
-  inset-inline-end: 1rem;
   color: var(--ctp-subtext0);
 }
 [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-foot] {
-  justify-content: flex-start;
-  gap: .875rem;
+  justify-content: space-between;
+  gap: .25rem;
 }
 
 /* Search, New and its native overflow menu share a row. Any extra plugin
    actions get their own line rather than shrinking the search target. */
 [data-coding-sidebar] [data-coding-rail-actions] {
   display: grid;
+  reading-flow: grid-rows;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
 }
@@ -100,6 +85,9 @@
     font: var(--semantic-typography-ui-tertiary);
     color: var(--ctp-overlay2);
   }
+}
+@container ctp-rail (max-width: 16.99rem) {
+  [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark]::after { content: none; }
 }
 @container ctp-rail (max-width: 15.99rem) {
   [data-coding-sidebar] [data-coding-new-label] {
@@ -166,7 +154,7 @@
       background: var(--semantic-color-background-fill-ghost-neutral-hover);
     }
     &:focus-visible { outline: 2px solid var(--ctp-mauve); }
-    &:disabled { cursor: wait; opacity: .6; }
+    &[aria-disabled="true"] { cursor: wait; opacity: .6; }
     & > svg { inline-size: 1rem; block-size: 1rem; }
   }
   [data-coding-row][hidden] ~ * [data-ctp-archive] { display: none; }

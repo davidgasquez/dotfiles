@@ -60,8 +60,10 @@ for (const [kind, hue] of Object.entries(meanings)) {
   color(`background-fill-primary-${kind}`, hue);
   color(`text-on-secondary-fill-${kind}`, hue);
   for (const [suffix, percent] of [['', 10], ['-hover', 16], ['-active', 22]]) {
-    const mix = (base) => `color-mix(in srgb, ${palette[hue]} ${percent}%, ${palette[base]})`;
-    tokens.set(secondary + suffix, mix('crust'));
+    // Red and blue text need a darker hover/pressed surface to keep 4.5:1.
+    const tint = kind === 'negative' ? { '': 7, '-hover': 10, '-active': 13 }[suffix]
+      : kind === 'information' && suffix === '-active' ? 18 : percent;
+    tokens.set(secondary + suffix, `color-mix(in srgb, ${palette[hue]} ${tint}%, ${palette.crust})`);
     if (suffix) tokens.set(primary + suffix, `color-mix(in srgb, ${palette.text} ${percent}%, ${palette[hue]})`);
   }
 }
@@ -80,7 +82,6 @@ tokens.set('font-family-code', '"JetBrains Mono", var(--primitive-font-family-mo
 const chat = ['chat', 'rail', 'activity', 'composer', 'polish'].map(name => readFileSync(new URL(name + '.css', import.meta.url), 'utf8')).join('\n');
 const keys = new Set([...chat.matchAll(/var\(--ctp-(\w+)\)/g)].map(m => m[1]));
 keys.delete('rule');
-keys.delete('frame');
 function rule(selector) {
   const lines = [...tokens].map(([key, value]) => `  --semantic-${key}: ${value};`);
   for (const key of keys) {

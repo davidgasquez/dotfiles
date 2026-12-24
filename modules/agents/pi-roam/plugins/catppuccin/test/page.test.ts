@@ -22,6 +22,28 @@ it('keeps focus when archiving a pin and restores the solo header after grouping
       return { first: await make('First'), second: await make('Second'), other: await make('Other') };
     }, context);
     await page.open('/?app=pi.coding.app');
+    await browser.wait(`document.querySelector('[data-account] [data-person-initial]')`);
+    assert.ok(await browser.evaluate(`(() => {
+      const account = document.querySelector('[data-account]');
+      const connection = document.querySelector('[data-title-bar] output');
+      connection.setAttribute('data-connection', 'offline');
+      const box = account.getBoundingClientRect();
+      connection.removeAttribute('data-connection');
+      return box.width === box.height && box.width > 0;
+    })()`), 'the offline indicator cannot stretch the avatar');
+    const home = await browser.box('[data-coding-pi-mark]');
+    const search = await browser.box('[data-command-menu-button]');
+    assert.ok(home.y > search.y, 'footer links remain below the rail in tab order');
+    // Simulate the focus guard that the open menu adds between trigger and input.
+    assert.equal(await browser.evaluate(`(() => {
+      const footer = document.createElement('div');
+      footer.setAttribute('data-composer-footer', '');
+      footer.innerHTML = '<button data-providers-thinking></button><span></span><input value="high">';
+      document.body.append(footer);
+      const bars = getComputedStyle(footer.firstChild).getPropertyValue('--bars');
+      footer.remove();
+      return bars.trim();
+    })()`), '4');
     const row = (id: string) => `[data-coding-row="${id}"]`;
     const pin = (id: string) => `[data-coding-pinned-item="${id}"]`;
     for (const id of [first, second]) {
@@ -40,6 +62,12 @@ it('keeps focus when archiving a pin and restores the solo header after grouping
 
     await browser.click(row(other));
     const solo = `document.querySelector('[data-pane-solo="transcript"] [data-ctp-invite]')`;
+    await browser.wait(solo);
+    const chip = `document.querySelector('[data-coding-here-share]')`;
+    // A Private lock arriving on the same button must move Share back into the dock.
+    await browser.evaluate(`${chip}.insertAdjacentHTML("afterbegin", '<span data-coding-here-glyph="lock"></span>')`);
+    await browser.wait(`!${solo} && ${chip}?.checkVisibility()`);
+    await browser.evaluate(`${chip}.querySelector('[data-coding-here-glyph="lock"]').remove()`);
     await browser.wait(solo);
     await browser.click('[data-coding-add]');
     await browser.click('[data-coding-add-item="pi.files.pane"]');

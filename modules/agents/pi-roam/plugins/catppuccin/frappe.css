@@ -56,7 +56,7 @@ html:root[data-color-scheme="dark"] {
   --semantic-color-background-fill-secondary-information: color-mix(in srgb, #8caaee 10%, #232634);
   --semantic-color-background-fill-secondary-information-hover: color-mix(in srgb, #8caaee 16%, #232634);
   --semantic-color-background-fill-primary-information-hover: color-mix(in srgb, #c6d0f5 16%, #8caaee);
-  --semantic-color-background-fill-secondary-information-active: color-mix(in srgb, #8caaee 22%, #232634);
+  --semantic-color-background-fill-secondary-information-active: color-mix(in srgb, #8caaee 18%, #232634);
   --semantic-color-background-fill-primary-information-active: color-mix(in srgb, #c6d0f5 22%, #8caaee);
   --semantic-color-text-positive: #a6d189;
   --semantic-color-border-positive: #a6d189;
@@ -73,10 +73,10 @@ html:root[data-color-scheme="dark"] {
   --semantic-color-focus-ring-negative: #e78284;
   --semantic-color-background-fill-primary-negative: #e78284;
   --semantic-color-text-on-secondary-fill-negative: #e78284;
-  --semantic-color-background-fill-secondary-negative: color-mix(in srgb, #e78284 10%, #232634);
-  --semantic-color-background-fill-secondary-negative-hover: color-mix(in srgb, #e78284 16%, #232634);
+  --semantic-color-background-fill-secondary-negative: color-mix(in srgb, #e78284 7%, #232634);
+  --semantic-color-background-fill-secondary-negative-hover: color-mix(in srgb, #e78284 10%, #232634);
   --semantic-color-background-fill-primary-negative-hover: color-mix(in srgb, #c6d0f5 16%, #e78284);
-  --semantic-color-background-fill-secondary-negative-active: color-mix(in srgb, #e78284 22%, #232634);
+  --semantic-color-background-fill-secondary-negative-active: color-mix(in srgb, #e78284 13%, #232634);
   --semantic-color-background-fill-primary-negative-active: color-mix(in srgb, #c6d0f5 22%, #e78284);
   --semantic-color-text-warning: #e5c890;
   --semantic-color-border-warning: #e5c890;
@@ -126,8 +126,8 @@ html:root[data-color-scheme="dark"] {
   --ctp-overlay2: #949cbb;
   --ctp-subtext1: #b5bfe2;
   --ctp-teal: #81c8be;
-  --ctp-surface0: #414559;
   --ctp-pink: #f4b8e4;
+  --ctp-surface0: #414559;
   --ctp-lavender: #babbf1;
   --ctp-blue: #8caaee;
   --ctp-sky: #99d1db;
@@ -139,14 +139,20 @@ html:root[data-color-scheme="dark"] {
   accent-color: #ca9ee6;
   @media (forced-colors: none) {
     /* Nested under the dark root by generate.mjs. Use Pi's data attributes, not build-specific classes. */
-    [data-coding-sidebar] {
+    :is([data-coding-sidebar], [data-coding-drawer-kept]) {
       --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
       --semantic-color-background-fill-ghost-neutral-hover: color-mix(in srgb, var(--ctp-text) 8%, transparent);
       --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
       --semantic-dimension-radius-small: .375rem;
+      background-color: var(--semantic-color-background-canvas);
+    }
+    [data-coding-sidebar] {
       --rail-inset: .5rem;
       border-inline-end-color: transparent;
-      background-color: var(--semantic-color-background-canvas);
+    }
+    [data-coding-drawer-kept] {
+      --semantic-dimension-radius-small: .5rem;
+      & [data-coding-rail] { min-block-size: 100%; }
     }
     [data-coding-sidebar]:not([data-collapsed]) {
       inline-size: var(--rail-width, clamp(17rem, 27vw, 20rem));
@@ -156,7 +162,7 @@ html:root[data-color-scheme="dark"] {
       border-block-start-color: transparent;
       --semantic-color-icon-primary: var(--ctp-subtext0);
     }
-    [data-coding-sidebar] [data-coding-rail] {
+    :is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-rail] {
       padding-block-start: .5rem;
       gap: 1rem;
     }
@@ -244,7 +250,7 @@ html:root[data-color-scheme="dark"] {
       --semantic-color-text-primary: var(--ctp-subtext1);
       --semantic-color-border-secondary: var(--ctp-rule);
     }
-    [data-transcript-markdown] :is(strong, th, h1, h2, h3, h4) { color: var(--ctp-text); }
+    [data-transcript-markdown] :is(strong, th, h1, h2, h3, h4, h5, h6) { color: var(--ctp-text); }
     [data-transcript-markdown] :is(td, th) { padding-block: .4375rem; }
     [data-transcript-markdown] table { border-block-end: 1px solid var(--ctp-rule); }
     [data-transcript-markdown] code:not(pre *) {
@@ -254,26 +260,16 @@ html:root[data-color-scheme="dark"] {
     }
 
     /* Keep keyboard focus, drag/drop, wrapping, and the footer's native small-screen layout. */
-    [data-composer-field] {
-      --composer-radius: 1rem;
-      background: var(--ctp-surface0);
-      border: 1px solid color-mix(in srgb, var(--ctp-text) 5%, transparent);
-      border-radius: var(--composer-radius);
-      box-shadow: 0 3px 12px color-mix(in srgb, var(--ctp-crust) 14%, transparent);
-      padding-block: .5rem;
-      padding-inline: .5rem;
-    }
-    [data-composer-field]:hover { border-color: color-mix(in srgb, var(--ctp-text) 17%, transparent); }
-    [data-composer-field]:focus-within { border-color: color-mix(in srgb, var(--ctp-mauve) 45%, transparent); }
+    [data-composer-field] { padding: .5rem; }
     [data-composer-field][data-drag-over] { outline: 2px solid var(--ctp-mauve); }
     [data-composer-field] [data-message]:not([data-chip-armed]) { caret-color: var(--ctp-mauve); }
-    [data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext0); }
+    [data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext1); }
     [data-composer-field] :is([data-composer-send], [data-composer-stop]) { border-radius: 50%; }
     [data-composer-send] { color: var(--ctp-crust); }
     [data-composer-send]::before { background: var(--ctp-mauve); }
     [data-composer-send]:enabled:hover::before { background: var(--ctp-pink); }
     [data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"]) {
-      color: var(--ctp-subtext0);
+      color: var(--ctp-subtext1);
       opacity: 1;
     }
     [data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"])::before {
@@ -281,8 +277,8 @@ html:root[data-color-scheme="dark"] {
     }
     [data-composer-footer] {
       margin-inline: .5rem;
-      --semantic-color-text-primary: var(--ctp-subtext0);
-      --semantic-color-icon-primary: var(--ctp-subtext0);
+      --semantic-color-text-primary: var(--ctp-subtext1);
+      --semantic-color-icon-primary: var(--ctp-subtext1);
     }
 
     @media (min-width: 48rem) and (not (pointer: coarse)) {
@@ -298,28 +294,10 @@ html:root[data-color-scheme="dark"] {
       }
       [data-composer-field] [data-message] { min-block-size: 3.375rem; }
     }
-    @media (prefers-reduced-motion: no-preference) {
-      [data-composer-field] { transition: border-color 140ms ease; }
-    }
 
-    /* Desktop only. Position the real home link and sidebar toggle, leaving their
-       handlers, tooltips and focus intact. Respect the host's reserved title row. */
-    [data-coding-sidebar]:not([data-collapsed]) {
-      position: relative;
-      --rail-brand-top: calc(var(--title-row-block-size, 0px) + .75rem);
-    }
-    [data-coding-sidebar]:not([data-collapsed]) > :has([data-coding-rail-scroll]) {
-      margin-block-start: 2.875rem;
-    }
-    [data-coding-sidebar]:not([data-collapsed]) :is([data-coding-pi-mark], [data-coding-rail-collapse]) {
-      position: absolute;
-      inset-block-start: var(--rail-brand-top);
-      margin: 0;
-      z-index: 1;
-      --app-region: no-drag;
-    }
+    /* Keep Home and Collapse in the native footer: visual and keyboard
+       order agree, including after switching between open and compact. */
     [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark] {
-      inset-inline-start: calc(var(--rail-inset) + var(--rail-row-start));
       display: inline-flex;
       align-items: center;
       gap: .625rem;
@@ -335,18 +313,18 @@ html:root[data-color-scheme="dark"] {
       color: var(--ctp-text);
     }
     [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-collapse] {
-      inset-inline-end: 1rem;
       color: var(--ctp-subtext0);
     }
     [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-foot] {
-      justify-content: flex-start;
-      gap: .875rem;
+      justify-content: space-between;
+      gap: .25rem;
     }
 
     /* Search, New and its native overflow menu share a row. Any extra plugin
        actions get their own line rather than shrinking the search target. */
     [data-coding-sidebar] [data-coding-rail-actions] {
       display: grid;
+      reading-flow: grid-rows;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
     }
@@ -404,6 +382,9 @@ html:root[data-color-scheme="dark"] {
         font: var(--semantic-typography-ui-tertiary);
         color: var(--ctp-overlay2);
       }
+    }
+    @container ctp-rail (max-width: 16.99rem) {
+      [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark]::after { content: none; }
     }
     @container ctp-rail (max-width: 15.99rem) {
       [data-coding-sidebar] [data-coding-new-label] {
@@ -470,7 +451,7 @@ html:root[data-color-scheme="dark"] {
           background: var(--semantic-color-background-fill-ghost-neutral-hover);
         }
         &:focus-visible { outline: 2px solid var(--ctp-mauve); }
-        &:disabled { cursor: wait; opacity: .6; }
+        &[aria-disabled="true"] { cursor: wait; opacity: .6; }
         & > svg { inline-size: 1rem; block-size: 1rem; }
       }
       [data-coding-row][hidden] ~ * [data-ctp-archive] { display: none; }
@@ -629,12 +610,12 @@ html:root[data-color-scheme="dark"] {
         min-block-size: 1.5rem;
         --bars: 0;
         --bar-color: currentColor;
-        &:has(+ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
-        &:has(+ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
-        &:has(+ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
-        &:has(+ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
-        &:has(+ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
-        &:has(+ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
+        &:has(~ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
+        &:has(~ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
+        &:has(~ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
+        &:has(~ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
+        &:has(~ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
+        &:has(~ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
         &::before {
           content: '';
           inline-size: 1.5rem;
@@ -716,16 +697,18 @@ html:root[data-color-scheme="dark"] {
     /* Slim chrome; respect native window chrome and Pi's reserved drag regions. */
     [data-bar="row"]:has([data-coding-app="desktop"]) { --row-height: var(--titlebar-area-height, 3rem); }
     [data-title-bar][data-top-bar="row"] [data-account] {
+      flex: none;
       inline-size: 1.875rem;
       min-inline-size: 1.875rem;
+      max-inline-size: 1.875rem;
       block-size: 1.875rem;
       padding: 0;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-mantle));
-      color: var(--ctp-mauve);
-      &:hover { background: var(--ctp-surface1); }
-      & > span { display: block; font-size: 0; line-height: 1; text-overflow: clip; }
-      & > span::first-letter { font: 600 .8125rem/1 var(--semantic-font-family-ui); text-transform: uppercase; }
+      & [data-person-initial] {
+        background: color-mix(in srgb, var(--ctp-mauve) 12%, var(--ctp-crust));
+        color: var(--ctp-mauve);
+      }
+      &:hover [data-person-initial] { background: var(--ctp-mauve); color: var(--ctp-crust); }
     }
     [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] {
       --tab-height: var(--title-row-block-size, 2.75rem);
@@ -747,8 +730,8 @@ html:root[data-color-scheme="dark"] {
       font: var(--semantic-typography-ui-secondary);
       & > svg { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ctp-blue); }
       & > span, & > bdi { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-      & > span:first-of-type { max-inline-size: 15vw; }
-      & > span[aria-hidden] { flex: none; color: var(--ctp-overlay1); }
+      & > [data-ctp-project] { max-inline-size: 15vw; }
+      & > span[aria-hidden]:not([data-project-icon]) { flex: none; color: var(--ctp-overlay1); }
       & > bdi { color: var(--ctp-text); font-weight: 500; }
     }
     [data-ctp-invite] {
@@ -773,7 +756,7 @@ html:root[data-color-scheme="dark"] {
     [data-main-foot] > :has(> [data-coding-here-share][data-ctp-proxied]):not(:has([data-coding-elevated], [data-subagents-bar])) { display: none; }
     /* Reserve the final spacing before the Share response. Avoid changing inherited
        properties across all message rows twice per switch. Keep Pi's room for real dock controls. */
-    [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar])) {
+    [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar], [data-coding-here-glyph="lock"])) {
       --transcript-dock-overlap: 1rem;
     }
 
@@ -833,13 +816,6 @@ html:root[data-color-scheme="dark"] {
     /* When the rail collapses Roam normally repeats the session name at right. */
     [data-title-bar-slot="title"][data-ctp-crumb]:has([data-coding-title="session"]) {
       display: none;
-    }
-    [data-coding-drawer-kept] {
-      --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
-      --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
-      --semantic-dimension-radius-small: .5rem;
-      background-color: var(--semantic-color-background-canvas);
-      & [data-coding-rail] { min-block-size: 100%; gap: 1rem; padding-block-start: .5rem; }
     }
     [data-coding-strip] {
       background: var(--ctp-mantle);
@@ -912,7 +888,7 @@ html:root:not([data-color-scheme]) {
   --semantic-color-background-fill-secondary-information: color-mix(in srgb, #8caaee 10%, #232634);
   --semantic-color-background-fill-secondary-information-hover: color-mix(in srgb, #8caaee 16%, #232634);
   --semantic-color-background-fill-primary-information-hover: color-mix(in srgb, #c6d0f5 16%, #8caaee);
-  --semantic-color-background-fill-secondary-information-active: color-mix(in srgb, #8caaee 22%, #232634);
+  --semantic-color-background-fill-secondary-information-active: color-mix(in srgb, #8caaee 18%, #232634);
   --semantic-color-background-fill-primary-information-active: color-mix(in srgb, #c6d0f5 22%, #8caaee);
   --semantic-color-text-positive: #a6d189;
   --semantic-color-border-positive: #a6d189;
@@ -929,10 +905,10 @@ html:root:not([data-color-scheme]) {
   --semantic-color-focus-ring-negative: #e78284;
   --semantic-color-background-fill-primary-negative: #e78284;
   --semantic-color-text-on-secondary-fill-negative: #e78284;
-  --semantic-color-background-fill-secondary-negative: color-mix(in srgb, #e78284 10%, #232634);
-  --semantic-color-background-fill-secondary-negative-hover: color-mix(in srgb, #e78284 16%, #232634);
+  --semantic-color-background-fill-secondary-negative: color-mix(in srgb, #e78284 7%, #232634);
+  --semantic-color-background-fill-secondary-negative-hover: color-mix(in srgb, #e78284 10%, #232634);
   --semantic-color-background-fill-primary-negative-hover: color-mix(in srgb, #c6d0f5 16%, #e78284);
-  --semantic-color-background-fill-secondary-negative-active: color-mix(in srgb, #e78284 22%, #232634);
+  --semantic-color-background-fill-secondary-negative-active: color-mix(in srgb, #e78284 13%, #232634);
   --semantic-color-background-fill-primary-negative-active: color-mix(in srgb, #c6d0f5 22%, #e78284);
   --semantic-color-text-warning: #e5c890;
   --semantic-color-border-warning: #e5c890;
@@ -982,8 +958,8 @@ html:root:not([data-color-scheme]) {
   --ctp-overlay2: #949cbb;
   --ctp-subtext1: #b5bfe2;
   --ctp-teal: #81c8be;
-  --ctp-surface0: #414559;
   --ctp-pink: #f4b8e4;
+  --ctp-surface0: #414559;
   --ctp-lavender: #babbf1;
   --ctp-blue: #8caaee;
   --ctp-sky: #99d1db;
@@ -995,14 +971,20 @@ html:root:not([data-color-scheme]) {
   accent-color: #ca9ee6;
   @media (forced-colors: none) {
     /* Nested under the dark root by generate.mjs. Use Pi's data attributes, not build-specific classes. */
-    [data-coding-sidebar] {
+    :is([data-coding-sidebar], [data-coding-drawer-kept]) {
       --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
       --semantic-color-background-fill-ghost-neutral-hover: color-mix(in srgb, var(--ctp-text) 8%, transparent);
       --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
       --semantic-dimension-radius-small: .375rem;
+      background-color: var(--semantic-color-background-canvas);
+    }
+    [data-coding-sidebar] {
       --rail-inset: .5rem;
       border-inline-end-color: transparent;
-      background-color: var(--semantic-color-background-canvas);
+    }
+    [data-coding-drawer-kept] {
+      --semantic-dimension-radius-small: .5rem;
+      & [data-coding-rail] { min-block-size: 100%; }
     }
     [data-coding-sidebar]:not([data-collapsed]) {
       inline-size: var(--rail-width, clamp(17rem, 27vw, 20rem));
@@ -1012,7 +994,7 @@ html:root:not([data-color-scheme]) {
       border-block-start-color: transparent;
       --semantic-color-icon-primary: var(--ctp-subtext0);
     }
-    [data-coding-sidebar] [data-coding-rail] {
+    :is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-rail] {
       padding-block-start: .5rem;
       gap: 1rem;
     }
@@ -1100,7 +1082,7 @@ html:root:not([data-color-scheme]) {
       --semantic-color-text-primary: var(--ctp-subtext1);
       --semantic-color-border-secondary: var(--ctp-rule);
     }
-    [data-transcript-markdown] :is(strong, th, h1, h2, h3, h4) { color: var(--ctp-text); }
+    [data-transcript-markdown] :is(strong, th, h1, h2, h3, h4, h5, h6) { color: var(--ctp-text); }
     [data-transcript-markdown] :is(td, th) { padding-block: .4375rem; }
     [data-transcript-markdown] table { border-block-end: 1px solid var(--ctp-rule); }
     [data-transcript-markdown] code:not(pre *) {
@@ -1110,26 +1092,16 @@ html:root:not([data-color-scheme]) {
     }
 
     /* Keep keyboard focus, drag/drop, wrapping, and the footer's native small-screen layout. */
-    [data-composer-field] {
-      --composer-radius: 1rem;
-      background: var(--ctp-surface0);
-      border: 1px solid color-mix(in srgb, var(--ctp-text) 5%, transparent);
-      border-radius: var(--composer-radius);
-      box-shadow: 0 3px 12px color-mix(in srgb, var(--ctp-crust) 14%, transparent);
-      padding-block: .5rem;
-      padding-inline: .5rem;
-    }
-    [data-composer-field]:hover { border-color: color-mix(in srgb, var(--ctp-text) 17%, transparent); }
-    [data-composer-field]:focus-within { border-color: color-mix(in srgb, var(--ctp-mauve) 45%, transparent); }
+    [data-composer-field] { padding: .5rem; }
     [data-composer-field][data-drag-over] { outline: 2px solid var(--ctp-mauve); }
     [data-composer-field] [data-message]:not([data-chip-armed]) { caret-color: var(--ctp-mauve); }
-    [data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext0); }
+    [data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext1); }
     [data-composer-field] :is([data-composer-send], [data-composer-stop]) { border-radius: 50%; }
     [data-composer-send] { color: var(--ctp-crust); }
     [data-composer-send]::before { background: var(--ctp-mauve); }
     [data-composer-send]:enabled:hover::before { background: var(--ctp-pink); }
     [data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"]) {
-      color: var(--ctp-subtext0);
+      color: var(--ctp-subtext1);
       opacity: 1;
     }
     [data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"])::before {
@@ -1137,8 +1109,8 @@ html:root:not([data-color-scheme]) {
     }
     [data-composer-footer] {
       margin-inline: .5rem;
-      --semantic-color-text-primary: var(--ctp-subtext0);
-      --semantic-color-icon-primary: var(--ctp-subtext0);
+      --semantic-color-text-primary: var(--ctp-subtext1);
+      --semantic-color-icon-primary: var(--ctp-subtext1);
     }
 
     @media (min-width: 48rem) and (not (pointer: coarse)) {
@@ -1154,28 +1126,10 @@ html:root:not([data-color-scheme]) {
       }
       [data-composer-field] [data-message] { min-block-size: 3.375rem; }
     }
-    @media (prefers-reduced-motion: no-preference) {
-      [data-composer-field] { transition: border-color 140ms ease; }
-    }
 
-    /* Desktop only. Position the real home link and sidebar toggle, leaving their
-       handlers, tooltips and focus intact. Respect the host's reserved title row. */
-    [data-coding-sidebar]:not([data-collapsed]) {
-      position: relative;
-      --rail-brand-top: calc(var(--title-row-block-size, 0px) + .75rem);
-    }
-    [data-coding-sidebar]:not([data-collapsed]) > :has([data-coding-rail-scroll]) {
-      margin-block-start: 2.875rem;
-    }
-    [data-coding-sidebar]:not([data-collapsed]) :is([data-coding-pi-mark], [data-coding-rail-collapse]) {
-      position: absolute;
-      inset-block-start: var(--rail-brand-top);
-      margin: 0;
-      z-index: 1;
-      --app-region: no-drag;
-    }
+    /* Keep Home and Collapse in the native footer: visual and keyboard
+       order agree, including after switching between open and compact. */
     [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark] {
-      inset-inline-start: calc(var(--rail-inset) + var(--rail-row-start));
       display: inline-flex;
       align-items: center;
       gap: .625rem;
@@ -1191,18 +1145,18 @@ html:root:not([data-color-scheme]) {
       color: var(--ctp-text);
     }
     [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-collapse] {
-      inset-inline-end: 1rem;
       color: var(--ctp-subtext0);
     }
     [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-foot] {
-      justify-content: flex-start;
-      gap: .875rem;
+      justify-content: space-between;
+      gap: .25rem;
     }
 
     /* Search, New and its native overflow menu share a row. Any extra plugin
        actions get their own line rather than shrinking the search target. */
     [data-coding-sidebar] [data-coding-rail-actions] {
       display: grid;
+      reading-flow: grid-rows;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
     }
@@ -1260,6 +1214,9 @@ html:root:not([data-color-scheme]) {
         font: var(--semantic-typography-ui-tertiary);
         color: var(--ctp-overlay2);
       }
+    }
+    @container ctp-rail (max-width: 16.99rem) {
+      [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark]::after { content: none; }
     }
     @container ctp-rail (max-width: 15.99rem) {
       [data-coding-sidebar] [data-coding-new-label] {
@@ -1326,7 +1283,7 @@ html:root:not([data-color-scheme]) {
           background: var(--semantic-color-background-fill-ghost-neutral-hover);
         }
         &:focus-visible { outline: 2px solid var(--ctp-mauve); }
-        &:disabled { cursor: wait; opacity: .6; }
+        &[aria-disabled="true"] { cursor: wait; opacity: .6; }
         & > svg { inline-size: 1rem; block-size: 1rem; }
       }
       [data-coding-row][hidden] ~ * [data-ctp-archive] { display: none; }
@@ -1485,12 +1442,12 @@ html:root:not([data-color-scheme]) {
         min-block-size: 1.5rem;
         --bars: 0;
         --bar-color: currentColor;
-        &:has(+ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
-        &:has(+ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
-        &:has(+ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
-        &:has(+ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
-        &:has(+ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
-        &:has(+ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
+        &:has(~ input[value="minimal"]) { --bars: 1; --bar-color: var(--ctp-blue); }
+        &:has(~ input[value="low"]) { --bars: 2; --bar-color: var(--ctp-sky); }
+        &:has(~ input[value="medium"]) { --bars: 3; --bar-color: var(--ctp-teal); }
+        &:has(~ input[value="high"]) { --bars: 4; --bar-color: var(--ctp-mauve); }
+        &:has(~ input[value="xhigh"]) { --bars: 5; --bar-color: var(--ctp-pink); }
+        &:has(~ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
         &::before {
           content: '';
           inline-size: 1.5rem;
@@ -1572,16 +1529,18 @@ html:root:not([data-color-scheme]) {
     /* Slim chrome; respect native window chrome and Pi's reserved drag regions. */
     [data-bar="row"]:has([data-coding-app="desktop"]) { --row-height: var(--titlebar-area-height, 3rem); }
     [data-title-bar][data-top-bar="row"] [data-account] {
+      flex: none;
       inline-size: 1.875rem;
       min-inline-size: 1.875rem;
+      max-inline-size: 1.875rem;
       block-size: 1.875rem;
       padding: 0;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-mantle));
-      color: var(--ctp-mauve);
-      &:hover { background: var(--ctp-surface1); }
-      & > span { display: block; font-size: 0; line-height: 1; text-overflow: clip; }
-      & > span::first-letter { font: 600 .8125rem/1 var(--semantic-font-family-ui); text-transform: uppercase; }
+      & [data-person-initial] {
+        background: color-mix(in srgb, var(--ctp-mauve) 12%, var(--ctp-crust));
+        color: var(--ctp-mauve);
+      }
+      &:hover [data-person-initial] { background: var(--ctp-mauve); color: var(--ctp-crust); }
     }
     [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] {
       --tab-height: var(--title-row-block-size, 2.75rem);
@@ -1603,8 +1562,8 @@ html:root:not([data-color-scheme]) {
       font: var(--semantic-typography-ui-secondary);
       & > svg { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ctp-blue); }
       & > span, & > bdi { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-      & > span:first-of-type { max-inline-size: 15vw; }
-      & > span[aria-hidden] { flex: none; color: var(--ctp-overlay1); }
+      & > [data-ctp-project] { max-inline-size: 15vw; }
+      & > span[aria-hidden]:not([data-project-icon]) { flex: none; color: var(--ctp-overlay1); }
       & > bdi { color: var(--ctp-text); font-weight: 500; }
     }
     [data-ctp-invite] {
@@ -1629,7 +1588,7 @@ html:root:not([data-color-scheme]) {
     [data-main-foot] > :has(> [data-coding-here-share][data-ctp-proxied]):not(:has([data-coding-elevated], [data-subagents-bar])) { display: none; }
     /* Reserve the final spacing before the Share response. Avoid changing inherited
        properties across all message rows twice per switch. Keep Pi's room for real dock controls. */
-    [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar])) {
+    [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar], [data-coding-here-glyph="lock"])) {
       --transcript-dock-overlap: 1rem;
     }
 
@@ -1689,13 +1648,6 @@ html:root:not([data-color-scheme]) {
     /* When the rail collapses Roam normally repeats the session name at right. */
     [data-title-bar-slot="title"][data-ctp-crumb]:has([data-coding-title="session"]) {
       display: none;
-    }
-    [data-coding-drawer-kept] {
-      --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
-      --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
-      --semantic-dimension-radius-small: .5rem;
-      background-color: var(--semantic-color-background-canvas);
-      & [data-coding-rail] { min-block-size: 100%; gap: 1rem; padding-block-start: .5rem; }
     }
     [data-coding-strip] {
       background: var(--ctp-mantle);

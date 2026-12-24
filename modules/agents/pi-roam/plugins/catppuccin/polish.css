@@ -1,16 +1,18 @@
 /* Slim chrome; respect native window chrome and Pi's reserved drag regions. */
 [data-bar="row"]:has([data-coding-app="desktop"]) { --row-height: var(--titlebar-area-height, 3rem); }
 [data-title-bar][data-top-bar="row"] [data-account] {
+  flex: none;
   inline-size: 1.875rem;
   min-inline-size: 1.875rem;
+  max-inline-size: 1.875rem;
   block-size: 1.875rem;
   padding: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ctp-mauve) 18%, var(--ctp-mantle));
-  color: var(--ctp-mauve);
-  &:hover { background: var(--ctp-surface1); }
-  & > span { display: block; font-size: 0; line-height: 1; text-overflow: clip; }
-  & > span::first-letter { font: 600 .8125rem/1 var(--semantic-font-family-ui); text-transform: uppercase; }
+  & [data-person-initial] {
+    background: color-mix(in srgb, var(--ctp-mauve) 12%, var(--ctp-crust));
+    color: var(--ctp-mauve);
+  }
+  &:hover [data-person-initial] { background: var(--ctp-mauve); color: var(--ctp-crust); }
 }
 [data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] {
   --tab-height: var(--title-row-block-size, 2.75rem);
@@ -32,8 +34,8 @@
   font: var(--semantic-typography-ui-secondary);
   & > svg { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ctp-blue); }
   & > span, & > bdi { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-  & > span:first-of-type { max-inline-size: 15vw; }
-  & > span[aria-hidden] { flex: none; color: var(--ctp-overlay1); }
+  & > [data-ctp-project] { max-inline-size: 15vw; }
+  & > span[aria-hidden]:not([data-project-icon]) { flex: none; color: var(--ctp-overlay1); }
   & > bdi { color: var(--ctp-text); font-weight: 500; }
 }
 [data-ctp-invite] {
@@ -58,7 +60,7 @@
 [data-main-foot] > :has(> [data-coding-here-share][data-ctp-proxied]):not(:has([data-coding-elevated], [data-subagents-bar])) { display: none; }
 /* Reserve the final spacing before the Share response. Avoid changing inherited
    properties across all message rows twice per switch. Keep Pi's room for real dock controls. */
-[data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar])) {
+[data-coding-app="desktop"] [data-pane-tabs][data-pane-solo="transcript"] + [data-pane-body] [data-attach-drop] > div:has(> [data-transcript]):not(:has([data-coding-here]:not([data-coding-here-share]), [data-coding-elevated], [data-subagents-bar], [data-coding-here-glyph="lock"])) {
   --transcript-dock-overlap: 1rem;
 }
 
@@ -118,13 +120,6 @@
 /* When the rail collapses Roam normally repeats the session name at right. */
 [data-title-bar-slot="title"][data-ctp-crumb]:has([data-coding-title="session"]) {
   display: none;
-}
-[data-coding-drawer-kept] {
-  --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
-  --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
-  --semantic-dimension-radius-small: .5rem;
-  background-color: var(--semantic-color-background-canvas);
-  & [data-coding-rail] { min-block-size: 100%; gap: 1rem; padding-block-start: .5rem; }
 }
 [data-coding-strip] {
   background: var(--ctp-mantle);

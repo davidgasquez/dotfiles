@@ -1,12 +1,18 @@
 /* Nested under the dark root by generate.mjs. Use Pi's data attributes, not build-specific classes. */
-[data-coding-sidebar] {
+:is([data-coding-sidebar], [data-coding-drawer-kept]) {
   --semantic-color-background-canvas: color-mix(in srgb, var(--ctp-crust) 60%, var(--ctp-mantle));
   --semantic-color-background-fill-ghost-neutral-hover: color-mix(in srgb, var(--ctp-text) 8%, transparent);
   --semantic-color-background-fill-ghost-neutral-active: var(--ctp-surface1);
   --semantic-dimension-radius-small: .375rem;
+  background-color: var(--semantic-color-background-canvas);
+}
+[data-coding-sidebar] {
   --rail-inset: .5rem;
   border-inline-end-color: transparent;
-  background-color: var(--semantic-color-background-canvas);
+}
+[data-coding-drawer-kept] {
+  --semantic-dimension-radius-small: .5rem;
+  & [data-coding-rail] { min-block-size: 100%; }
 }
 [data-coding-sidebar]:not([data-collapsed]) {
   inline-size: var(--rail-width, clamp(17rem, 27vw, 20rem));
@@ -16,7 +22,7 @@
   border-block-start-color: transparent;
   --semantic-color-icon-primary: var(--ctp-subtext0);
 }
-[data-coding-sidebar] [data-coding-rail] {
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-rail] {
   padding-block-start: .5rem;
   gap: 1rem;
 }
@@ -104,7 +110,7 @@
   --semantic-color-text-primary: var(--ctp-subtext1);
   --semantic-color-border-secondary: var(--ctp-rule);
 }
-[data-transcript-markdown] :is(strong, th, h1, h2, h3, h4) { color: var(--ctp-text); }
+[data-transcript-markdown] :is(strong, th, h1, h2, h3, h4, h5, h6) { color: var(--ctp-text); }
 [data-transcript-markdown] :is(td, th) { padding-block: .4375rem; }
 [data-transcript-markdown] table { border-block-end: 1px solid var(--ctp-rule); }
 [data-transcript-markdown] code:not(pre *) {
@@ -114,26 +120,16 @@
 }
 
 /* Keep keyboard focus, drag/drop, wrapping, and the footer's native small-screen layout. */
-[data-composer-field] {
-  --composer-radius: 1rem;
-  background: var(--ctp-surface0);
-  border: 1px solid color-mix(in srgb, var(--ctp-text) 5%, transparent);
-  border-radius: var(--composer-radius);
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--ctp-crust) 14%, transparent);
-  padding-block: .5rem;
-  padding-inline: .5rem;
-}
-[data-composer-field]:hover { border-color: color-mix(in srgb, var(--ctp-text) 17%, transparent); }
-[data-composer-field]:focus-within { border-color: color-mix(in srgb, var(--ctp-mauve) 45%, transparent); }
+[data-composer-field] { padding: .5rem; }
 [data-composer-field][data-drag-over] { outline: 2px solid var(--ctp-mauve); }
 [data-composer-field] [data-message]:not([data-chip-armed]) { caret-color: var(--ctp-mauve); }
-[data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext0); }
+[data-composer-field] [data-message][data-empty]::before { color: var(--ctp-subtext1); }
 [data-composer-field] :is([data-composer-send], [data-composer-stop]) { border-radius: 50%; }
 [data-composer-send] { color: var(--ctp-crust); }
 [data-composer-send]::before { background: var(--ctp-mauve); }
 [data-composer-send]:enabled:hover::before { background: var(--ctp-pink); }
 [data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"]) {
-  color: var(--ctp-subtext0);
+  color: var(--ctp-subtext1);
   opacity: 1;
 }
 [data-composer-send]:is(:disabled, [data-disabled], [aria-disabled="true"])::before {
@@ -141,8 +137,8 @@
 }
 [data-composer-footer] {
   margin-inline: .5rem;
-  --semantic-color-text-primary: var(--ctp-subtext0);
-  --semantic-color-icon-primary: var(--ctp-subtext0);
+  --semantic-color-text-primary: var(--ctp-subtext1);
+  --semantic-color-icon-primary: var(--ctp-subtext1);
 }
 
 @media (min-width: 48rem) and (not (pointer: coarse)) {
@@ -157,7 +153,4 @@
     line-height: 1.625;
   }
   [data-composer-field] [data-message] { min-block-size: 3.375rem; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-composer-field] { transition: border-color 140ms ease; }
 }
