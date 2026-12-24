@@ -3,6 +3,7 @@
   "name": "local.memory",
   "version": "0.1.0",
   "title": "Thread Memory",
-  "description": "Find and read indexed messages from other live and archived threads on a single-user Pi.",
-  "requires": ["pi.harness", "pi.agent-to-agent", "pi.search"]
+  "description": "All agents can search every indexed thread, including private and archived threads. Trusted personal Pi only.",
+  "icon": "memory",
+  "requires": ["pi.harness", "pi.search", "pi.coding", "pi.sessions"]
 }
