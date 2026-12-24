@@ -6,7 +6,7 @@ export function pollDelay(path: readonly PathRow[], workspace: WorkspaceId) {
   return current?.workspace === workspace ? 8000 : 60000;
 }
 
-export function pollStatus(delay: number, read: (signal: AbortSignal) => Promise<void>) {
+export function pollStatus(delay: number, read: (signal: AbortSignal) => Promise<void>, immediate = true) {
   const controller = new AbortController();
   const { signal } = controller;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -18,12 +18,16 @@ export function pollStatus(delay: number, read: (signal: AbortSignal) => Promise
     clearTimeout(timer);
     reading = true;
     queued = false;
-    await read(signal);
-    reading = false;
-    // Focus and visibility events during one read need only one fresh scan.
-    if (!signal.aborted) timer = setTimeout(refresh, queued ? 0 : delay);
+    try {
+      await read(signal);
+    } finally {
+      reading = false;
+      // Focus and visibility events during one read need only one fresh scan.
+      if (!signal.aborted && !document.hidden) timer = setTimeout(refresh, queued ? 0 : delay);
+    }
   }
-  void refresh();
+  if (immediate) void refresh();
+  else if (!document.hidden) timer = setTimeout(refresh, delay);
   window.addEventListener("focus", refresh, { signal });
   document.addEventListener("visibilitychange", refresh, { signal });
   return () => { controller.abort(); clearTimeout(timer); };

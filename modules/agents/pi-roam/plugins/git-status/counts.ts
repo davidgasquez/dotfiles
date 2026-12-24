@@ -1,5 +1,5 @@
 import type { ChangedFiles } from "@earendil-works/pi-roam/v1/vcs";
-import type { Counts } from "./plugin.ts";
+import { type Counts, messages } from "./plugin.ts";
 
 export const empty: Counts = { files: 0, added: 0, removed: 0, coverage: "complete" };
 
@@ -33,13 +33,13 @@ const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 const minimum = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1, roundingMode: "floor" });
 export const lines = (n: number) => compact.format(n);
 
-export function badge({ added, removed, files, coverage }: Counts) {
+export function badge({ added, removed, files, coverage }: Counts, t = messages.in(undefined)) {
   const truncated = coverage === "truncated";
   const partial = coverage !== "complete";
-  const unit = files === 1 ? "file" : "files";
-  const label = `${truncated ? "At least " : ""}${files} changed ${unit}, ${added} lines added, ${removed} removed${partial ? " (partial counts)" : ""}`;
+  const changed = t("changed", files);
+  const label = truncated ? t("truncated", changed) : partial ? changed : t("totals", changed, added, removed);
   const fileText = partial || added + removed === 0
-    ? `${truncated ? minimum.format(files) + "+" : lines(files)} ${unit}`
+    ? t("files", truncated ? minimum.format(files) + "+" : lines(files), files)
     : undefined;
   return { label, fileText };
 }

@@ -34,6 +34,7 @@ it("reports the file count without walking large generated trees", async () => {
   });
   assert.deepEqual(result, { ...empty, files: 8000, coverage: "filesOnly" });
   assert.equal(badge(result).fileText, "8K files");
+  assert.equal(badge(result).label, "8000 changed files");
 });
 
 it("marks a truncated root as a lower bound without rounding up", async () => {

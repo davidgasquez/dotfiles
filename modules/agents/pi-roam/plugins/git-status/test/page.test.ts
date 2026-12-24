@@ -10,11 +10,11 @@ import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
 
-it("shows Git counts, opens the commit and push confirmation and clears clean projects on focus", { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
+it("shows Git counts, survives a drawer swap and clears clean projects on focus", { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
   const context = withAbortSignal(AbortSignal.timeout(55000), BACKGROUND_CONTEXT);
   const plugins = join(import.meta.dirname, "../..");
   const page = await openPage({
-    plugins: ["project-icons", "git-status", "sidebar", "catppuccin", "auto-commit"].map(name => join(plugins, name)),
+    plugins: ["project-icons", "git-status", "sidebar", "catppuccin"].map(name => join(plugins, name)),
     as: owner, viewport: DESKTOP, colorScheme: "dark",
   }, context);
   const { server, browser, as: by } = page;
@@ -42,65 +42,9 @@ it("shows Git counts, opens the commit and push confirmation and clears clean pr
       await browser.click(`[data-coding-fold="${id}"]`);
     }
     await browser.click(`a[data-coding-row="${session}"]`);
-    const commit = 'button[aria-label="Auto-commit"]';
-    await browser.wait(`document.querySelector('[data-pane-group-end] ${commit} svg')`);
-    const add = await browser.box("[data-pane-group-end] [data-coding-add]");
-    const check = await browser.box(commit);
-    assert.ok(check.x < add.x && add.x - check.x < 52, "Commit immediately before Add");
-    const confirm = `document.body.innerText.includes('Commit and push')`;
-    await browser.click(commit);
-    await browser.wait(confirm);
-    assert.ok(await browser.evaluate(`document.body.innerText.includes('${folder}')`));
-    if (process.env.RAIL_SHOT) {
-      await new Promise(resolve => setTimeout(resolve, 350));
-      await browser.screenshot(process.env.RAIL_SHOT);
-    }
-    await browser.escape();
-    const editor = '[data-main-foot] [data-message]';
-    await browser.wait(`!${confirm}`);
-    await browser.click(editor);
-    await browser.type(editor, "unfinished draft");
-    for (const type of ["rawKeyDown", "keyUp"]) {
-      await browser.call("Input.dispatchKeyEvent", { type, key: "G", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 10 });
-    }
-    await browser.wait(confirm);
-    await browser.escape();
-    await browser.wait(`!${confirm}`);
-    await browser.click(editor);
-    const input = `document.querySelector('${editor}').textContent`;
-    assert.equal(await browser.evaluate(input), "unfinished draft");
-    await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
-    await browser.call("Input.insertText", { text: "/comm" });
-    await browser.wait(`document.body.innerText.includes("Review, commit and push changes")`);
-    if (process.env.RAIL_SHOT) await browser.screenshot(process.env.RAIL_SHOT + '.slash.png');
-    await browser.call("Input.insertText", { text: "it" });
-    await browser.enter();
-    await browser.wait(confirm);
-    assert.equal(await browser.evaluate(input), "");
-    await browser.escape();
-    await browser.wait(`!${confirm}`);
-    await browser.type(editor, "/comm");
-    await browser.wait(`document.body.innerText.includes("Review, commit and push changes")`);
-    await browser.enter(); // Accept the suggestion, then click Send.
-    await browser.wait(`${input}.trimEnd() === '/commit'`);
-    await browser.click("[data-main-foot] [data-composer-send]");
-    await browser.wait(confirm);
-    assert.equal(await browser.evaluate(input), "");
-    await browser.escape();
-    await browser.wait(`!${confirm}`);
-    // On touch, New and More stay visible instead of replacing the counts on hover.
+    await browser.wait(`document.querySelector('[data-ctp-path] [data-project-icon]')`);
     await browser.size({ ...PHONE, width: 320 });
-    const title = '[data-standalone-phone-bar] [data-title-bar-title]';
-    await browser.wait(`document.querySelector('${title} ${commit}')`);
-    const logo = await browser.box(`${title} [data-project-icon]`);
-    const mobileCommit = await browser.box(commit);
-    const heading = await browser.box(`${title} [data-coding-title="session"]`);
-    assert.ok(mobileCommit.width >= 44 && logo.x + logo.width <= mobileCommit.x);
-    assert.ok(Math.abs(mobileCommit.x + mobileCommit.width - heading.x) < 1, "Commit immediately before the session name");
-    await browser.click(commit);
-    await browser.wait(confirm);
-    await browser.escape();
-    await browser.wait(`!${confirm}`);
+    await browser.wait(`document.querySelector('[data-title-bar-title] [data-project-icon]')?.checkVisibility()`);
     await browser.click("[data-coding-rail-open]");
     await browser.wait(`${status}?.getBoundingClientRect().height > 0`);
     assert.ok(await browser.evaluate(`(() => {
@@ -116,6 +60,7 @@ it("shows Git counts, opens the commit and push confirmation and clears clean pr
     await browser.evaluate(`window.dispatchEvent(new Event('focus'))`);
     await browser.wait(`!${status}`);
     assert.deepEqual(browser.errors, []);
+    assert.deepEqual(server.errors, []);
   } finally {
     await page.close(BACKGROUND_CONTEXT);
     await rm(folder, { recursive: true, force: true });

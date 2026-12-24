@@ -1,6 +1,6 @@
 import { allow, constant, defineFacet, deny } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { callerOfPrincipal, givesTo, OneThing } from "@earendil-works/pi-roam/v1/server";
+import { callerOfPrincipal, givesTo, OneThing, placedFolder } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { VcsBackends } from "@earendil-works/pi-roam/v1/server/vcs";
@@ -23,11 +23,15 @@ export default defineFacet(host => {
         const choice = (await nearestDefaults(workspace, ctx)).location;
         if (choice?.kind !== "folder" || choice.location.machine !== device.value) return empty;
         const machine = await connections.value.reach(choice.location.machine, ThisDevice.name, ctx);
-        const git = backends.value.get("git")?.value;
-        if (!machine || !git) return empty;
-        const root = await git.root(machine.env, choice.location.folder, ctx);
-        if (!root) return empty;
-        return summary(folder => git.files(machine.env, root, working, folder, ctx));
+        if (!machine) return empty;
+        const placed = await placedFolder(machine.env, choice.location.folder, ctx);
+        if (!placed.ok) return empty;
+        const ordered = [...backends.value.values()].map(item => item.value).sort((a, b) => b.priority - a.priority);
+        for (const backend of ordered) {
+          const root = await backend.root(machine.env, placed.value, ctx);
+          if (root) return summary(folder => backend.files(machine.env, root, working, folder, ctx));
+        }
+        return empty;
       },
     };
   }, {

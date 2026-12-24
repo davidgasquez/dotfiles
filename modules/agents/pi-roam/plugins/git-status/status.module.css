@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: .5em;
-  font-size: .75rem;
+  font: var(--semantic-typography-ui-tertiary);
   line-height: 1;
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
@@ -16,7 +16,7 @@
    the name's grid column below the link instead of competing with those buttons
    in Pi's 40% end cell. The row itself is the positioned grid container. */
 @media (width < 48rem), (hover: none) {
-  [data-coding-rail] [data-coding-item-of="place"] > :has(> a[data-coding-row] > [data-project-icon]):has(.counts) {
+  [data-coding-rail] [data-coding-item-of="place"] > :has(> a[data-coding-row]:not([hidden]) > [data-project-icon]):has(.counts) {
     & > a[data-coding-row] { margin-block-end: 1rem; }
     & .counts {
       position: absolute;
@@ -29,3 +29,4 @@
     }
   }
 }
+[data-coding-row][hidden] ~ * .counts { display: none; }

@@ -51,4 +51,11 @@ it("coalesces focus during a scan, pauses while hidden and cancels queued work o
   window.dispatchEvent(new Event("focus"));
   t.mock.timers.tick(60000);
   assert.equal(reads, 3);
+
+  const slow = pollStatus(60000, async () => { reads++; }, false);
+  t.mock.timers.tick(59999);
+  assert.equal(reads, 3, "deprioritizing does not trigger a scan");
+  t.mock.timers.tick(1);
+  assert.equal(reads, 4);
+  slow();
 });

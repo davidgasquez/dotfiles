@@ -14,3 +14,12 @@ export const Status = gitStatusPlugin.remote("status", {
   admission: obj({}),
   methods: { read: method(obj({}), Counts) },
 });
+
+export const messages = gitStatusPlugin.messages({
+  en: {
+    files: (files: string, count: number) => files + (count === 1 ? " file" : " files"),
+    changed: (files: number) => files + (files === 1 ? " changed file" : " changed files"),
+    truncated: (changed: string) => "At least " + changed,
+    totals: (changed: string, added: number, removed: number) => changed + ", " + added + " lines added, " + removed + " removed",
+  },
+});
