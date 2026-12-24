@@ -1,13 +1,9 @@
 {
   "name": "pi-roam-project-icons",
   "private": true,
-  "type": "module",
   "version": "0.1.0",
+  "type": "module",
   "exports": { "./contract.web": "./contract.web.ts" },
   "peerDependencies": { "@earendil-works/pi-roam": "^1.11.0" },
-  "devDependencies": { "@earendil-works/pi-roam": "1.11.0", "@types/node": "26.6.12", "typescript": "6.0.3" },
-  "scripts": {
-    "test": "node --import @earendil-works/pi-roam/v1/testing/register --test test/*.test.ts",
-    "check": "tsc -p . && pi-roam plugin check ."
-  }
+  "devDependencies": { "@earendil-works/pi-roam": "1.11.0" }
 }

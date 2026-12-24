@@ -3,12 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
+import { Icons } from "../plugin.ts";
 import { BACKGROUND_CONTEXT, SIGN_IN_STORAGE, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { BROWSER_SKIP, Browser, DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
 
-it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale browser data",
+it("loads a saved icon, syncs changes to a phone and restores Automatic",
   { skip: BROWSER_SKIP, timeout: 35000 }, async t => {
     const context = withAbortSignal(t.signal, BACKGROUND_CONTEXT);
     const folder = await mkdtemp(join(tmpdir(), "project-icons-"));
@@ -28,13 +29,15 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
       }, ctx);
       return project.workspace;
     }, context);
-    const legacy = `pi.page-slot:${by.person}:david.project-icons.icon:${id}`;
-    const seed = `localStorage.setItem('${legacy}', JSON.stringify({version: 1, lastUse: Date.now(), value: '🌙'}))`;
-    await browser.evaluate(seed);
+    const client = await server.client(by, context);
+    await client.root(async ctx => {
+      const icons = await ctx.get(Icons, { workspace: id });
+      await icons.save({ icon: "🌙" }, ctx);
+    }, context);
     await page.open("/?app=pi.coding.app");
     const row = `a[data-coding-row="${id}"]`;
     const icon = `document.querySelector('${row} [data-project-icon]')`;
-    await browser.wait(`${icon}?.textContent === '🌙' && !localStorage.getItem('${legacy}')`);
+    await browser.wait(`${icon}?.textContent === '🌙'`);
 
     // Separate browser storage, same test account.
     const phone = await Browser.start();
@@ -89,9 +92,8 @@ it("imports a desktop icon, syncs live to a phone and keeps Automatic over stale
     assert.equal(await browser.evaluate(downloads), 1);
 
     await rm(favicon);
-    await browser.evaluate(seed);
     await page.open("/?app=pi.coding.app");
-    await browser.wait(`${icon}?.textContent === 'EP' && !localStorage.getItem('${legacy}')`);
+    await browser.wait(`${icon}?.textContent === 'EP'`);
     await browser.click(`[data-coding-item]:has(${row}) [data-coding-more]`);
     await browser.click('[data-coding-action="pi.coding.rename"]');
     await browser.wait(`document.querySelector('[data-coding-rename]')?.checkVisibility()`);

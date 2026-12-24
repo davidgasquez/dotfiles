@@ -9,7 +9,7 @@ import {
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
-import { autoCommit, messages } from "./plugin.ts";
+import { messages } from "./plugin.ts";
 import { commit, commitSlot, registerSlash } from "./slash.tsx";
 import "./toolbar.css";
 

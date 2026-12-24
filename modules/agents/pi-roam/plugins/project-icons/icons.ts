@@ -21,7 +21,7 @@ export function parseIcon(value: unknown): string | undefined {
 export const PNG = "data:image/png;base64,";
 export const MAX_BYTES = 2 * 1024 * 1024;
 
-// v1 records are emoji strings. Keep those, and never accept a URL from storage.
+// Accept a single symbol or a PNG thumbnail, never a remote URL.
 export function parseChoice(value: unknown): string | null | undefined {
   if (value === null) return value;
   if (typeof value === "string" && value.length < 65536 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(value)) return value;

@@ -1,15 +1,11 @@
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { slotOf, useAction, useHeld, useHost, usePageSlot } from "@earendil-works/pi-roam/v1/web";
-import { useEffect } from "react";
+import { useHeld, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { Discover } from "./automatic.ts";
-import { monogram, parseChoice, PNG } from "./icons.ts";
+import { monogram, PNG } from "./icons.ts";
 import { Icons } from "./plugin.ts";
 import { iconsWeb as web, type Target } from "./contract.web.ts";
 import styles from "./icons.module.css";
 
-const legacy = web.pageSlot<string | null>("icon", {
-  initial: null, stored: { version: 1, parse: parseChoice },
-});
 // Automatic assets live only until the next page load, never in browser storage.
 export const detected = web.pageSlot<string | null | undefined>("detected-asset", { initial: undefined });
 
@@ -17,27 +13,12 @@ export function useChoice(workspace: WorkspaceId) {
   return useHeld(Icons, { workspace }, ["choice"]);
 }
 
-function useOverride(workspace: WorkspaceId) {
-  const host = useHost();
-  const [previous] = usePageSlot(legacy, workspace);
-  const hold = useChoice(workspace);
-  const held = hold.kind === "ready" ? hold.held : undefined;
-  const choice = held?.data.choice;
-  const api = held?.plain;
-  const { overlap } = useAction(api);
-  useEffect(() => {
-    if (!api || !previous) return;
-    if (choice?.chosen) slotOf(host, legacy, workspace).remove();
-    else void overlap(ctx => api.save({ icon: previous, importing: true }, ctx));
-  }, [api, choice, host, overlap, previous, workspace]);
-  // Only null means Automatic. Don't start scanning while a synced override is loading.
-  return choice?.chosen ? choice.icon : previous ?? (hold.kind === "loading" ? undefined : null);
-}
-
 export function Logo({target, preview, className = ""}: {
   target: Target; preview?: string | null; className?: string;
 }) {
-  const saved = useOverride(target.workspace);
+  const hold = useChoice(target.workspace);
+  // Only null means Automatic. Don't scan while a synced override is loading.
+  const saved = hold.kind === "ready" ? hold.held.data.choice.icon : hold.kind === "loading" ? undefined : null;
   const [asset, setAsset] = usePageSlot(detected, target.workspace);
   const override = preview === undefined ? saved : preview;
   const icon = override ?? asset;

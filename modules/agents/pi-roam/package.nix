@@ -3,6 +3,7 @@
   stdenv,
   stdenvNoCC,
   fetchurl,
+  fetchzip,
   importNpmLock,
   makeWrapper,
   patchelf,
@@ -39,6 +40,14 @@ stdenvNoCC.mkDerivation {
     inherit (node) sha256;
   };
   npmDeps = importNpmLock { inherit package packageLock; };
+
+  # The Chrome helper runs outside Roam's bundler. Share the same core-only
+  # download between Home Manager and the isolated plugin tests.
+  passthru.playwright-core = fetchzip {
+    url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz";
+    hash = "sha256-lGGZyW72mVo6KgnT37XYJBe7vlQUfzzShb3OIKrlRpQ=";
+  };
+
   nativeBuildInputs = [
     makeWrapper
     patchelf

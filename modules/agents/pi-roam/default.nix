@@ -5,15 +5,12 @@
   ...
 }:
 
+let
+  inherit (inputs.self.packages.${pkgs.stdenv.hostPlatform.system}) pi-roam;
+in
 {
-  home.packages = [ inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.pi-roam ];
-
-  # The Chrome helper runs outside Roam's facet bundler. Use the existing Chrome,
-  # not Playwright's browser downloads or a mutable npm install in the checkout.
-  xdg.dataFile."pi-roam/playwright-core".source = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz";
-    hash = "sha256-lGGZyW72mVo6KgnT37XYJBe7vlQUfzzShb3OIKrlRpQ=";
-  };
+  home.packages = [ pi-roam ];
+  xdg.dataFile."pi-roam/playwright-core".source = pi-roam.playwright-core;
 
   # Markdown extraction runs locally, outside the worker's plugin bundle.
   xdg.dataFile."pi-roam/defuddle".source = "${pkgs.defuddle}/lib/node_modules/defuddle";

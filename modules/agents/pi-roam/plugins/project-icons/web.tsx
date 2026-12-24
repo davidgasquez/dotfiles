@@ -29,7 +29,7 @@ function Picker({target, onClose}: {target: Target; onClose: () => void}) {
   async function choose(icon: string | null) {
     if (!input.current?.isConnected || !held) return;
     setError("");
-    const result = await action.run(ctx => held.plain.save({ icon, importing: false }, ctx));
+    const result = await action.run(ctx => held.plain.save({ icon }, ctx));
     if (result.kind === "failed") setError(t("notSaved"));
     if (result.kind !== "done") return;
     if (icon === null) slotOf(host, detected, target.workspace).remove();

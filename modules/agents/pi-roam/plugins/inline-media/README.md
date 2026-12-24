@@ -1,6 +1,6 @@
 # Inline Media
 
-After saving an image, video or audio file, call `await tools.local__inline_media__show({path: "demo.mp4", alt: "A tour of the new controls"})`. This adds a standalone preview and a path chip. Use `alt` for an accessible description. Click an image or the file chip to open the original in Files. Earlier Inline Images and Inline Media calls still render; only the new tool is offered to agents.
+After saving an image, video or audio file, call `await tools.local__inline_media__show({path: "demo.mp4", alt: "A tour of the new controls"})`. This adds a standalone preview and a path chip. Use `alt` for an accessible description. Click an image or the file chip to open the original in Files.
 
 - Images: PNG, JPEG, WebP, GIF and AVIF up to 24 MiB.
 - Video: MP4, M4V, MOV, WebM and OGV. Audio: MP3, M4A, AAC, WAV, FLAC, OGG, OGA and Opus. Playback depends on browser codec support. No autoplay or transcoding.

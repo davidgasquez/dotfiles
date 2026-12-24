@@ -56,8 +56,7 @@ export default defineFacet((_host, self) => {
   pageHold(self, PreviewHold);
   pageHold(self, SentMedia);
   composerPart(self, { slot: "below", part: inlineMedia.id("thumbnails"), component: ComposerMedia });
-  // Render old calls without registering a second agent tool.
-  for (const tool of [show, "david__inline_media__show", "david__inline_images__show"]) toolCard(self, tool, {
+  toolCard(self, show, {
     standalone: true, item: MediaCard,
     file,
     describe: call => ({ kind: "file", verb: messages.message("shown"), object: file(call) }),

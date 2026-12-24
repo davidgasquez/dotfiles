@@ -8,7 +8,7 @@ const Saved = projectIcons.document("saved", {
   initial: () => ({ chosen: false, icon: null }), checkpointWhen: () => true,
 });
 const Store = projectIcons.local("store", {
-  version: 1, params: {},
+  version: 2, params: {},
   members: {
     choices: keyed(Choice),
     put: method(obj({ person: PersonId, workspace: WorkspaceId, update: Update })),
@@ -24,11 +24,8 @@ export default defineFacet(host => {
         const icon = parseChoice(update.icon);
         if (icon === undefined) throw invalid("args", "Invalid project icon");
         const draft = await tx.draft(choices, `${person}:${workspace}`);
-        // A late browser import must never undo a pick, even a reset to Automatic.
-        if (!update.importing || !draft.chosen) {
-          draft.chosen = true;
-          draft.icon = icon;
-        }
+        draft.chosen = true;
+        draft.icon = icon;
         return null;
       }, ctx),
     };

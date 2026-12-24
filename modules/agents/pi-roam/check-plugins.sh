@@ -12,8 +12,7 @@ tar -C modules/agents/pi-roam --exclude=node_modules -cf - plugins | tar -C "$wo
 ln -s "$roam/lib/pi-roam/node_modules" "$work/node_modules"
 # Use the same helpers as Home Manager, even before activation.
 defuddle=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#defuddle)
-playwright=$(nix build --no-link --print-out-paths \
-  '.#nixosConfigurations.helix.config.home-manager.users.david.xdg.dataFile."pi-roam/playwright-core".source')
+playwright=$(nix build --no-link --print-out-paths .#pi-roam.playwright-core)
 export XDG_DATA_HOME="$work/data"
 mkdir -p "$XDG_DATA_HOME/pi-roam"
 ln -s "$defuddle/lib/node_modules/defuddle" "$XDG_DATA_HOME/pi-roam/defuddle"

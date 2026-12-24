@@ -3,9 +3,9 @@ import { bool, method, nullable, obj, PersonId, plugin, Server, str, WorkspaceId
 export const projectIcons = plugin("david.project-icons");
 const Icon = nullable(str({ max: 65535 }));
 export const Choice = obj({ chosen: bool(), icon: Icon });
-export const Update = obj({ icon: Icon, importing: bool() });
+export const Update = obj({ icon: Icon });
 export const Icons = projectIcons.remote("icons", {
-  version: 1, params: { workspace: WorkspaceId }, hostAddress: () => Server(),
+  version: 2, params: { workspace: WorkspaceId }, hostAddress: () => Server(),
   admission: obj({ person: PersonId }), state: { choice: Choice },
   methods: { save: method(Update) },
 });
