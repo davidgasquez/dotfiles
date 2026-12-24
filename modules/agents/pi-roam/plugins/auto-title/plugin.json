@@ -1,8 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "david.auto-title",
-  "version": "0.1.0",
-  "title": "Auto Title",
-  "description": "Give new sessions a short title in the background from the first message.",
-  "requires": ["pi.harness", "pi.sessions", "pi.providers"]
-}

@@ -2,7 +2,8 @@
   "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
   "name": "david.next-prompt",
   "version": "0.1.0",
-  "title": "Next Prompt",
-  "description": "Suggest an editable follow-up after a reply. Choose a prediction model and thinking level independently of chat.",
-  "requires": ["pi.harness", "pi.sessions", "pi.providers", "pi.transcript"]
+  "title": "Background Tasks",
+  "description": "Auto Title names new sessions. Next Prompt suggests editable follow-ups. Both use the same background model.",
+  "icon": "reply",
+  "requires": ["pi.harness", "pi.sessions", "pi.preferences", "pi.providers", "pi.transcript"]
 }

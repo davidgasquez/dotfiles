@@ -4,7 +4,7 @@ import { it } from "node:test";
 import { BACKGROUND_CONTEXT, sessionOf, uuidv7, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { BROWSER_SKIP, DESKTOP, PHONE, ids, openPage, owner, TEST_MODEL_PROVIDER, testModelProvider } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP, DESKTOP, PHONE, ids, openPage, owner, person, TEST_MODEL_PROVIDER, testModelProvider } from "@earendil-works/pi-roam/v1/testing";
 
 it("predicts in a real composer without changing chat or an existing draft", { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
   const context = withAbortSignal(AbortSignal.timeout(55000), BACKGROUND_CONTEXT);
@@ -35,6 +35,7 @@ it("predicts in a real composer without changing chat or an existing draft", { s
         workspace, name: "Example", by: { kind: "person", person: by.person },
         input: { model: { provider, model: ids.model("faux-thinking"), thinking: "high" } },
       }, ctx);
+      await person(server, { name: "Teammate", in: [made.workspace] }, context);
       const control = await ctx.get(SessionControl, { session: sessionOf(made.workspace) });
       async function reply(text: string, count: number) {
         await control.send({ text, requestId: uuidv7(), author: { kind: "person", person: by.person, name: by.name } }, ctx);
@@ -52,8 +53,17 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       await browser.wait(field);
       await visible();
       await browser.click(editor);
-      await browser.escape();
+      // Toggle Chat Mode with its keyboard command, not the switch.
+      const toggleChat = () => browser.call("Input.dispatchKeyEvent", {
+        type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 10,
+      });
+      await browser.wait("document.querySelector('[data-composer-chat-mode=off]')");
+      await toggleChat();
+      await browser.wait("document.querySelector('[data-composer-chat-mode=on]')");
+      await browser.wait("!" + field + ".dataset.nextPrompt");
       assert.equal(await ghost(), undefined);
+      await toggleChat();
+      await browser.wait("document.querySelector('[data-composer-chat-mode=off]')");
       await reply("fix it", 2);
       async function visible() {
         for (let n = 0; n < 50 && !(await ghost()); n++) await delay(50);
@@ -79,6 +89,7 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       await browser.call("Input.insertText", { text: "my own idea" });
       assert.equal(await ghost(), undefined);
       assert.equal(await browser.evaluate("document.querySelector('[data-next-accept]') === null"), true);
+      await browser.escape(); // Hidden while typing: leave the suggestion alone.
       await eraseDraft();
       await visible();
       await browser.escape();

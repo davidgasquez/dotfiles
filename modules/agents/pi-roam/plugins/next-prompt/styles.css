@@ -6,12 +6,17 @@
   min-inline-size: 0;
 }
 
+/* A hidden marker must not open the otherwise empty row below the composer. */
+[data-composer-below]:has([data-next-state]):not(:has(> * > :not([hidden]))) {
+  display: none;
+}
+
 /* Borrow Elanor's actual placeholder alignment and ellipsis, not a second editor. */
 [data-composer-field] [data-message][data-empty][data-next-prompt]:not([data-composing])::before {
   content: attr(data-next-prompt);
   content: attr(data-next-prompt) / "";
   padding-inline-end: 2rem;
-  color: var(--ctp-overlay2, var(--semantic-color-text-secondary));
+  color: var(--semantic-color-text-secondary);
 }
 /* An IME may keep the underlying draft empty until composition ends. */
 [data-composer-field] [data-message][data-composing] + [data-next-accept] {
@@ -26,7 +31,7 @@
   inline-size: 1.8rem;
   font: inherit;
   font-size: .75rem;
-  color: var(--ctp-subtext0, var(--semantic-color-text-secondary));
+  color: var(--semantic-color-text-secondary);
   background: transparent;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: .4rem;
@@ -38,4 +43,13 @@
 }
 @media (pointer: coarse) {
   [data-composer-field] [data-next-accept] { block-size: 2rem; inline-size: 2rem; font-size: 1rem; }
+}
+
+[data-next-accept]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  [data-composer-field] [data-next-accept] { color: ButtonText; border-color: ButtonText; }
+  [data-next-accept]:focus-visible { outline-color: Highlight; }
 }

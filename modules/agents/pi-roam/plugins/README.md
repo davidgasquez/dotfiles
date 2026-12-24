@@ -7,7 +7,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Annotations](annotations/README.md) | Select text in a reply and add it to the draft with a note. | `david.annotations` |
 | [Antigravity](antigravity/README.md) | Use the official `agy acp` agent from the stock model picker, with native history, Pi tools via MCP and automatic tool approvals. | `david.antigravity` |
 | [Auto-commit](auto-commit/README.md) | Ask a subagent to review, commit and push changes via the toolbar, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
-| [Auto Title](auto-title/README.md) | Names new sessions from the first message. | `david.auto-title` |
+| [Background Tasks](next-prompt/README.md) | Auto Title and Next Prompt share a model and thinking level independent of chat. | `david.next-prompt` |
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
 | [Chrome](browser/README.md) | Controls a group of signed-in Chrome tabs through the Playwright Extension. | `david.browser` |
 | [Duplicate Session](duplicate-session/README.md) | Lets owners copy an idle session’s main conversation into a private session. | `david.duplicate` |
@@ -17,7 +17,6 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `local.inline-media` |
 | [Inline Widgets](inline-widgets/README.md) | Embeds interactive, themed HTML widgets in replies. | `david.inline-widgets` |
 | [Thread Memory](memory/README.md) | Searches indexed text from eligible threads on a single-user Pi. | `local.memory` |
-| [Next Prompt](next-prompt/README.md) | Suggests editable follow-ups. Configure the prediction model in Plugins. | `david.next-prompt` |
 | [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |

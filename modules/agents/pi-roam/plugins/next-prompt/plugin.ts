@@ -1,8 +1,9 @@
 import { int, method, obj, oneOf, plugin, Session, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 
+// Keep the original plugin ID so existing model preferences and links survive.
 export const next = plugin("david.next-prompt");
 
-const Offer = obj({
+export const Offer = obj({
   turn: int(),
   state: oneOf("idle", "pending", "ready", "none", "timeout", "error"),
   text: str({ max: 100 }),

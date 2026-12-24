@@ -1,7 +1,6 @@
 import {
   allow, constant, defineFacet, deny, keyed, method, obj, PersonId, type PiRoamPrincipal, type SessionId,
 } from "@earendil-works/pi-roam/v1";
-import { admitOwner } from "@earendil-works/pi-roam/v1/server";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { Latest, type Ready } from "./cache.ts";
 import { Config, defaults, Selection, Settings } from "./config.ts";
@@ -56,7 +55,9 @@ export default defineFacet((host, facet) => {
     const store = self.get(Store, {});
     const config = store.configs.at(person);
     return { config, save: (value, ctx) => store.put({ person, config: value }, ctx) };
-  }, { admit: admitOwner });
+  }, {
+    admit: (_params, principal) => constant(principal.kind === "person" ? allow({}) : deny("Sign in first")),
+  });
 
   host.serve(Selection, ({ person }, _principal, _admitted, self) => {
     const config = self.get(Store, {}).configs.at(person);

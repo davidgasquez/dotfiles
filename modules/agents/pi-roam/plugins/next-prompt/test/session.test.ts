@@ -75,7 +75,21 @@ it("replaces the first-message name on a real worker without an extra chat entry
       );
       assert.deepEqual(await answers(2), [title, "Second answer"]);
       assert.equal(place.info.value.name, "My own name");
+      // A deliberately named session has no stand-in for Pi to replace.
+      const fixed = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, {
+        workspace, name: "Keep me", by: { kind: "person", person: by.person }, input: { model, nameFromFirstMessage: false },
+      }, ctx);
+      const fixedPlace = await ctx.get(Workspace, { workspace: fixed.workspace });
+      const fixedControl = await ctx.get(SessionControl, { session: sessionOf(fixed.workspace) });
+      await fixedControl.send({
+        text: "Fix login", requestId: uuidv7(), author: { kind: "person", person: by.person, name: by.name },
+      }, ctx);
+      while (!(await fixedControl.answer({ entries: 5 }, ctx)).answers.length)
+        await delay(25, undefined, { signal: context.abortSignal });
+      await delay(3200);
+      assert.equal(fixedPlace.info.value.name, "Keep me");
     }, context);
+    assert.deepEqual(server.errors, []);
   } finally {
     if (server.errors.length) console.log(server.errors.slice(-3));
     await server.close(BACKGROUND_CONTEXT);

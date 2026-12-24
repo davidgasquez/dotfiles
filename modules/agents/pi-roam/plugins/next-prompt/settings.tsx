@@ -1,19 +1,18 @@
 import { PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { THINKING_LEVELS } from "@earendil-works/pi-roam/v1/harness";
 import {
-  createPortal, ErrorLine, PickRow, RowHeading, RowList, RowNote, SwitchRow,
-  useAction, useHeld, usePageView, useWorkspace,
+  ErrorLine, PickRow, RowList, RowNote, SwitchRow,
+  useAction, useHeld, useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
-import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import { ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { type Config, Settings } from "./config.ts";
 
 const levels = THINKING_LEVELS.map(value => ({
   value, label: value === "xhigh" ? "Extra high" : value[0]!.toUpperCase() + value.slice(1),
 }));
 
-function Controls() {
+export function PluginSettings() {
   const settings = useHeld(Settings, {}, ["config"] as const);
   const held = settings.kind === "ready" ? settings.held : undefined;
   const action = useAction(held);
@@ -24,14 +23,15 @@ function Controls() {
   const catalog = useSessionModels(root.kind === "ready" ? root.held.data.info.workspace : undefined, "new");
   if (settings.kind === "failed") return <ErrorLine text={settings.error} />;
   if (!held || !config) return null;
+  const rows = catalog.kind === "ready" ? catalog.rows.filter(row => row.providerName !== "Antigravity") : undefined;
   const { target, thinking } = config;
   const save = (next: Config) => {
-    void action.overlap(ctx => held.plain.save(next, ctx)).then(result => {
-      if (result.kind === "done") setChoosing(false);
+    void action.run(ctx => held.plain.save(next, ctx)).then(result => {
+      if (result.kind === "done" && next.target) setChoosing(false);
     });
   };
-  return <>
-    <RowHeading>Prediction settings</RowHeading>
+  return <section data-next-settings="">
+    <RowNote>Auto Title names new sessions from your first message. Next Prompt suggests a follow-up after each reply.</RowNote>
     <RowList data={{ "data-next-options": "" }}>
       <SwitchRow label="Use conversation model" checked={!custom} disabled={action.pending}
         data={{ "data-next-follow": "" }}
@@ -41,52 +41,20 @@ function Controls() {
           else setChoosing(false);
         }} />
       {custom ? <ModelPicker variant="rows"
-        models={catalog.kind === "ready" ? catalog.rows : undefined}
+        models={rows}
         value={target ? { ...target, thinking } : null}
-        onChange={choice => save({
-          target: { provider: choice.provider, model: choice.model },
-          thinking: target ? choice.thinking : thinking,
-        })} /> :
+        {...(!action.pending && { onChange: ({ provider, model, thinking }) => save({ target: { provider, model }, thinking }) })} /> :
         <PickRow label="Thinking" presentation="dropdown" pending={action.pending}
           data={{ "data-next-thinking": "" }} options={levels} value={thinking}
           onPick={level => save({ target: null, thinking: level })} />}
     </RowList>
     <RowNote>{custom
-      ? (target ? "Recent excerpts go to this provider for your suggestions. If the model is unavailable in a session, predictions are skipped."
-        : "Choose a model to send recent excerpts to its provider. Until then, suggestions use the conversation model.")
-      : "Applies only to your suggestions. Your chat model and thinking level stay unchanged."}</RowNote>
-    {(thinking === "off" || thinking === "minimal") &&
-      <RowNote>Models that require more thinking than this will skip suggestions.</RowNote>}
-    <ErrorLine text={action.error ?? (!custom ? undefined : catalog.kind === "failed" ? catalog.error :
-      catalog.kind === "unavailable" ? catalog.why : undefined)} />
-  </>;
-}
-
-// Pi 1.10 has no plugin-detail contribution slot. Gate the portal on the exact
-// native route; only wait for the facts list on that page, never in the editor.
-function PluginDetail() {
-  const [node, setNode] = useState<HTMLElement>();
-  useLayoutEffect(() => {
-    const section = document.createElement("section");
-    section.dataset.nextSettings = "";
-    const observer = new MutationObserver(place);
-    function place() {
-      const facts = document.querySelector("[data-chrome-plugin-view] > [data-chrome-plugin-facts]");
-      if (!facts) return;
-      observer.disconnect();
-      facts.before(section);
-      setNode(section);
-    }
-    observer.observe(document.body, { childList: true, subtree: true });
-    place();
-    return () => { observer.disconnect(); section.remove(); };
-  }, []);
-  return node ? createPortal(<Controls />, node) : null;
-}
-
-export function PluginSettings() {
-  const page = useDrawnPage(usePageView());
-  return page.kind === "app" && page.app.id === "pi.chrome.plugins" &&
-    page.piece.length === 2 && page.piece[0] === "plugin" && page.piece[1] === "david.next-prompt"
-    ? <PluginDetail /> : null;
+      ? (target ? "This provider receives your opening message for titles and recent excerpts for suggestions. Both are skipped if unavailable."
+        : "Choose a model for titles and suggestions. Until then, both use the conversation model.")
+      : "Thinking applies to both tasks, not to the chat itself."}</RowNote>
+    <RowNote>If the model requires thinking, Pi uses at least its minimum, even for Off. Antigravity needs a live chat turn and can't be used here.</RowNote>
+    <ErrorLine text={action.error ?? (!custom ? undefined :
+      root.kind === "failed" ? root.error : root.kind === "unavailable" ? root.why :
+      catalog.kind === "failed" ? catalog.error : catalog.kind === "unavailable" ? catalog.why : undefined)} />
+  </section>;
 }

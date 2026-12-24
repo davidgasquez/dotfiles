@@ -10,7 +10,7 @@ export const Config = obj({
 export type Config = Static<typeof Config>;
 export const defaults: Config = { target: null, thinking: "low" };
 
-// Owner's own settings. The browser never supplies a person id.
+// The signed-in person's settings. The browser never supplies a person id.
 export const Settings = next.remote("settings", {
   version: 1, params: {}, hostAddress: () => Server(), admission: obj({}),
   state: { config: Config },

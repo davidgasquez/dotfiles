@@ -1,4 +1,4 @@
-import { type Context, ResetEntry } from "@earendil-works/pi-roam/v1";
+import { type Context, ResetEntry, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import type { EntryId, EntryRecord, RunEndApi } from "@earendil-works/pi-roam/v1/worker";
 
@@ -6,11 +6,13 @@ import type { EntryId, EntryRecord, RunEndApi } from "@earendil-works/pi-roam/v1
 // rounds. Retain the answer and at most one page of context, not tool payloads.
 export async function history(api: Pick<RunEndApi, "entries">, first: EntryId, answer: EntryId,
     signal: AbortSignal, ctx: Context): Promise<EntryRecord[]> {
+  if (signal.aborted) return [];
   const query = { maxEntryId: answer, order: "descending" } as const;
+  const bounded = withAbortSignal(signal, ctx);
   let final: EntryRecord | undefined;
   let cursor;
   do {
-    const page = await api.entries(query, 16, cursor, ctx);
+    const page = await api.entries(query, 16, cursor, bounded);
     if (signal.aborted) return [];
     final ??= page.items[0];
     if (final?.id !== answer) return [];
