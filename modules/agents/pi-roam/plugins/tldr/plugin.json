@@ -1,8 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "david.tldr",
-  "version": "0.1.0",
-  "title": "Thread TL;DR",
-  "description": "Catch up from the info button in the session title bar. Choose a model and when Pi updates your recap.",
-  "requires": ["pi.chrome", "pi.coding", "pi.sessions", "pi.harness", "pi.providers"]
-}
