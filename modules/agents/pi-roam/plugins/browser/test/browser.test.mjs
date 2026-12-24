@@ -24,13 +24,14 @@ function fixture(url = 'https://example.test/a?token=hidden#private') {
     return page;
   }
   const tab = add(url);
-  const driver = createDriver({ pages: () => pages, newPage: async () => add('about:blank') });
-  return { ...driver, tab, pages, add, calls };
+  const context = { pages: () => pages, newPage: async () => add('about:blank') };
+  const driver = createDriver(context, { port: 7812, hosts: ['pi.example', 'relay.example'] });
+  return { ...driver, tab, pages, context, add, calls };
 }
 
 test('only shared, regular tabs have stable opaque IDs and bounded, sanitized metadata', async () => {
   const f = fixture();
-  f.add('http://localhost:8799/');
+  f.add('http://localhost:7812/');
   f.add('chrome://settings');
   f.add('https://user:password@example.test');
   const blank = f.add('about:blank');
@@ -114,10 +115,10 @@ test('snapshot is bound to the shared page, latest inspection and document; neve
 
 test('rejects unsafe actions before opening or navigating, including Pi links and shortcut keys', async () => {
   const f = fixture();
-  f.tab.tree = [{ role: 'link', ref: 'e1', name: 'Pi', url: 'http://127.0.0.1:8799/' }];
+  f.tab.tree = [{ role: 'link', ref: 'e1', name: 'Pi', url: 'http://127.0.0.1:7812/' }];
   const [tab] = await f.tabs();
   const run = async action => f.act({ ...tab, ...await f.inspect(tab), action });
-  for (const url of ['file:///etc/passwd', 'javascript:alert(0)', 'data:text/plain,x', 'http://[::1]:8799/', 'http://127.1:8799', 'https://a:b@example.test']) {
+  for (const url of ['file:///etc/passwd', 'javascript:alert(0)', 'data:text/plain,x', 'http://[::1]:7812/', 'http://127.1:7812', 'https://a:b@example.test']) {
     for (const kind of ['new', 'navigate']) await assert.rejects(run({ kind, url }), DriverError);
   }
   await assert.rejects(run({ kind: 'click', ref: 'e1' }), DriverError);
@@ -171,4 +172,87 @@ test('cleanup only closes Pi tabs and their popups still in the group', async ()
   f.pages.pop(); // moved out before disconnect
   assert.equal(await f.cleanup(), true);
   assert.deepEqual(closed, [f.tab, popup]);
+});
+
+test('Pi addresses cover the live port and public names in tabs, links and embedded frames', async () => {
+  const f = fixture();
+  const [tab] = await f.tabs();
+  for (const url of ['https://PI.example./path', 'https://relay.example:8181', 'http://localhost:7812']) {
+    f.add(url);
+    f.tab.tree = [{ role: 'link', url, ref: 'e1', name: 'Link' }];
+    for (const action of [{ kind: 'new', url }, { kind: 'navigate', url }, { kind: 'click', ref: 'e1' }]) {
+      await assert.rejects(f.act({ ...tab, ...await f.inspect(tab), action }), /Pi page/);
+    }
+    f.tab.children = [{ url: () => url }];
+    assert.deepEqual(await f.tabs(), []);
+    await assert.rejects(f.inspect(tab), /Pi frame/);
+    await assert.rejects(f.screenshot(tab), /Pi frame/);
+    f.tab.children = [];
+  }
+  f.add('http://localhost:8799');
+  assert.equal((await f.tabs()).length, 2);
+});
+
+test('detached editors do not hide unrelated controls; visible editors must be masked', async () => {
+  const f = fixture();
+  const [tab] = await f.tabs();
+  let visible = false, budget;
+  const gone = {
+    ariaSnapshotJSON: async ({ timeout }) => { budget = timeout; throw new Error('detached'); },
+    isVisible: async () => visible,
+  };
+  const editor = { ariaSnapshotJSON: async () => [{ role: 'generic', ref: 'e3', text: 'Save' }] };
+  f.tab.locator = () => ({ all: async () => [gone, editor] });
+  f.tab.tree.unshift({ role: 'generic', ref: 'e3', text: 'Save' });
+  f.tab.tree.push({ role: 'generic', cursor: 'pointer', ref: 'e4', text: 'Save' });
+  const result = await f.inspect(tab);
+  assert.ok(budget > 0 && budget <= 500);
+  assert.equal(result.text, '[ref=e3] textbox\n[ref=e2] button Save\n[ref=e4] Save\n');
+  await f.act({ ...tab, ...result, action: { kind: 'click', ref: 'e2' } });
+  visible = true;
+  await assert.rejects(f.inspect(tab), /mask/);
+});
+
+test('new tab failure does not leak tabs or block later creation and cleanup', async () => {
+  const f = fixture();
+  const [tab] = await f.tabs();
+  const open = async () => f.act({ ...tab, ...await f.inspect(tab), action: { kind: 'new', url: 'https://example.test' } });
+  f.context.newPage = async () => { throw new Error('creation failed'); };
+  await assert.rejects(open(), /creation failed/);
+  assert.equal(await f.cleanup(), true);
+  f.context.newPage = async () => {
+    const next = f.add('about:blank');
+    next.goto = async () => { next.url = () => 'https://pi.example/'; };
+    next.close = async () => { f.pages.splice(f.pages.indexOf(next), 1); };
+    return next;
+  };
+  await assert.rejects(open(), /Pi page/);
+  assert.deepEqual(f.pages, [f.tab]);
+});
+
+test('screenshots refuse sensitive URL variants including inside frames', async () => {
+  const f = fixture();
+  const [tab] = await f.tabs();
+  for (const path of ['user_login', 'sign_in', 'SignInV2', 'checkout2', 'reset%5Fpassword', 'enter_otp', 'verifyOTP', 'payment_step', 'account-mfa']) {
+    f.tab.children = [fixture('https://example.test/' + path).tab];
+    await assert.rejects(f.screenshot(tab), /Screenshots are disabled/);
+  }
+  assert.deepEqual(f.calls, []);
+});
+
+test('hung titles and untargeted key and wheel events have local deadlines', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  const hang = () => new Promise(() => {});
+  f.tab.title = hang;
+  const tabs = f.tabs();
+  t.mock.timers.tick(1000);
+  const [tab] = await tabs;
+  assert.equal(tab.title, '');
+  f.tab.keyboard.press = f.tab.mouse.wheel = hang;
+  for (const action of [{ kind: 'press', key: 'Tab' }, { kind: 'scroll', dy: 100 }]) {
+    const pending = f.act({ ...tab, ...await f.inspect(tab), action });
+    t.mock.timers.tick(8000);
+    await assert.rejects(pending, /timed out/);
+  }
 });

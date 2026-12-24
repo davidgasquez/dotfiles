@@ -9,7 +9,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Auto-commit](auto-commit/README.md) | Ask a subagent to review, commit and push changes via the toolbar, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
 | [Background Tasks](next-prompt/README.md) | Auto Title and Next Prompt share a model and thinking level independent of chat. | `david.next-prompt` |
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
-| [Chrome](browser/README.md) | Controls a group of signed-in Chrome tabs through the Playwright Extension. | `david.browser` |
+| [Chrome](browser/README.md) | Lets the main agent control signed-in Chrome tabs through the Playwright Extension. Off by default. | `david.browser` |
 | [Duplicate Session](duplicate-session/README.md) | Lets owners copy an idle session’s main conversation into a private session. | `david.duplicate` |
 | [Edit Message](edit-message/README.md) | Rewinds the shared chat to just before a prompt and opens it in the composer. Files and tool effects stay unchanged. | `david.edit-message` |
 | [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |
@@ -23,7 +23,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI account and reads public pages directly as Markdown. | `local.web` |
 
-Agent actions use `local__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Pi Roam reserves `pi.*` for shipped plugins. Chrome keeps its original settings ID (`david.browser.tools`) for the saved pairing and per-place switches.
+Agent actions use `david__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Pi Roam reserves `pi.*` for shipped plugins. Chrome keeps its original settings ID (`david.browser.tools`) for the saved pairing and per-place switches.
 
 ## Maintaining the plugins
 

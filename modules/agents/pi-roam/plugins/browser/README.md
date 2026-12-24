@@ -10,7 +10,7 @@ Drag tabs into or out of the Pi group to share or revoke. Disconnect in the exte
 
 Automatic pairing applies wherever Chrome tools are enabled. Playwright passes the token in an extension URL to a short-lived Chrome launcher; local process monitors can see it. Use only on a trusted device.
 
-Only the main agent gets `local__browser__tools`: `connect` lists shared pages; `inspect` reads a bounded snapshot; `act` consumes one snapshot and returns tabs; `screenshot` captures the masked viewport; `disconnect` closes Pi’s tabs and releases control. After any action inspect again. Complete sign-in, MFA, CAPTCHAs and payment steps yourself.
+Only the main agent gets `david__browser__tools`: `connect` lists shared pages; `inspect` reads a bounded snapshot; `act` consumes one snapshot and returns tabs; `screenshot` captures the masked viewport; `disconnect` closes Pi’s tabs and releases control. After any action inspect again. Complete sign-in, MFA, CAPTCHAs and payment steps yourself.
 
 Treat this as access to your accounts. Groups limit tab targeting, not browser-wide authority. The extension and local helper are trusted. Web content and images can include private information and may reach the model and transcript. Input masking is best effort. No profile copying, cookie export or remote debugging flag is needed.
 

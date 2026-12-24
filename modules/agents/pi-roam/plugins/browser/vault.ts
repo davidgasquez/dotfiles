@@ -1,5 +1,5 @@
 import {
-  type Ctx, type FacetHost, invalid, method, nul, obj, type PiRoamPrincipal, str, ThingId, union,
+  type Ctx, type FacetHost, PluginError, method, nul, obj, type PiRoamPrincipal, str, ThingId, union,
 } from "@earendil-works/pi-roam/v1";
 import { admitOwner, OneThing } from "@earendil-works/pi-roam/v1/server";
 import { Secrets } from "@earendil-works/pi-roam/v1/server/secrets";
@@ -26,15 +26,15 @@ export function servePairing(host: FacetHost<PiRoamPrincipal>) {
     const current = self.derive([stored, seed], ([{ current }, thing]) => current?.thing === thing ? current : null);
     let writing = false;
     async function change(input: Uint8Array | null, ctx: Ctx<PiRoamPrincipal>) {
-      if (writing) throw invalid("args", "A Chrome pairing change is already in progress.");
+      if (writing) throw new PluginError(browser.id("busy"), "A Chrome pairing change is already in progress.");
       const thing = seed.value;
-      if (!thing) throw invalid("args", "Chrome settings aren't ready yet.");
+      if (!thing) throw new PluginError(browser.id("not-ready"), "Chrome settings aren't ready yet.");
       writing = true;
       try {
         let token: string | undefined;
         if (input) {
           const parsed = tokenFrom(new TextDecoder().decode(input));
-          if (!parsed) throw invalid("args", "Paste the token from the Playwright Extension.");
+          if (!parsed) throw new PluginError(browser.id("invalid-token"), "Paste the token from the Playwright Extension.");
           const value = new TextEncoder().encode(parsed);
           try { token = await secrets.put({ thing, value }, ctx); }
           finally { value.fill(0); }

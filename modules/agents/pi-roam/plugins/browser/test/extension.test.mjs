@@ -51,7 +51,7 @@ test('pairing needs no approval; disconnect closes Pi tabs but keeps a shared dr
   await manage.goto(`chrome-extension://${id}/manage.html`);
   const pairing = (await manage.locator('.auth-token-code').innerText()).split('=')[1];
   await manage.close();
-  const args = { chrome, userDataDir, group: groupName('00000000-0000-7000-8000-000000000038'), profile: 'Default' };
+  const args = { home: homedir(), chrome, userDataDir, group: groupName('00000000-0000-7000-8000-000000000038'), profile: 'Default' };
   await assert.rejects(first.call('connect', args, ctx), /not paired/);
   assert.equal(host.pages().length, 1);
   const [{ page }] = await first.call('connect', { ...args, pairing }, ctx);
@@ -64,7 +64,14 @@ test('pairing needs no approval; disconnect closes Pi tabs but keeps a shared dr
   await first.call('act', { page, snapshot: view.snapshot, action: { kind: 'click', ref } }, ctx);
   assert.match((await inspect()).text, /Saved/);
   await first.call('act', { page, snapshot: (await inspect()).snapshot, action: { kind: 'new', url: `${url}/extra` } }, ctx);
-  const [{ page: other }] = await second.call('connect', { ...args, pairing, group: 'two' }, ctx);
+  const pi = { port: app.address().port, hosts: ['pi.example'] };
+  const [{ page: other }] = await second.call('connect', { ...args, pairing, group: 'two', pi }, ctx);
+  const { snapshot } = await second.call('inspect', { page: other }, ctx);
+  for (const blocked of [url, 'https://pi.example']) {
+    await assert.rejects(second.call('act', {
+      page: other, snapshot, action: { kind: 'new', url: blocked },
+    }, ctx), /Pi page/);
+  }
   await assert.rejects(first.call('inspect', { page: other }, ctx), /no longer shared/);
   // Simulate dragging a personal tab into Pi's group. It must not be closed.
   const worker = host.serviceWorkers()[0];
@@ -94,4 +101,38 @@ test('pairing needs no approval; disconnect closes Pi tabs but keeps a shared dr
   await Promise.all(host.pages().filter(page => !page.url().endsWith("/draft")).map(page => page.waitForEvent("close", { timeout: 2000 })));
   assert.deepEqual(host.pages().map(page => page.url()), [`${url}/draft`]);
   assert.equal(await host.pages()[0].evaluate(() => sessionStorage.draft), 'unsaved');
+});
+
+test('a lost extension transport while closing a Pi tab is not a successful cleanup', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'roam-fake-extension-'));
+  const core = join(root, 'pi-roam/playwright-core');
+  const profile = 'Default';
+  const channel = new Channel(join(import.meta.dirname, '../driver/main.mjs'));
+  const previous = process.env.XDG_DATA_HOME;
+  process.env.XDG_DATA_HOME = root;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.XDG_DATA_HOME;
+    else process.env.XDG_DATA_HOME = previous;
+    await channel.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  await mkdir(join(root, profile, 'Extensions', id), { recursive: true });
+  await writeFile(join(root, 'SingletonSocket'), '');
+  await mkdir(core, { recursive: true });
+  await writeFile(join(core, 'package.json'), '{}');
+  await writeFile(join(core, 'index.js'), `
+    const { EventEmitter } = require('node:events');
+    exports.chromium = { connectOverCDP: async () => {
+      const browser = new EventEmitter();
+      const page = Object.assign(new EventEmitter(), {
+        url: () => 'about:blank', title: async () => '', frames: () => [], isClosed: () => false,
+        close: async () => { browser.emit('disconnected'); },
+      });
+      browser.contexts = () => [{ pages: () => [page] }];
+      return browser;
+    } };
+  `);
+  const pages = await channel.call('connect', { chrome: process.execPath, userDataDir: root, profile, pairing: 'fixture' }, ctx);
+  assert.equal(pages.length, 1);
+  assert.equal(await channel.close(), false);
 });

@@ -2,15 +2,14 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
 import { createDriver, DriverError } from './browser.mjs';
 
 const extension = 'mmlmfjhmonkocbjadbfplnigmagldckm';
 let driver, attaching;
 
-async function attach({ group, profile, chrome, userDataDir, pairing }) {
+async function attach({ home, group, profile, chrome, userDataDir, pairing, pi }) {
   if (!pairing) throw new DriverError('Chrome is not paired. Save an extension token first.');
-  const data = process.env.XDG_DATA_HOME || join(homedir(), '.local/share');
+  const data = process.env.XDG_DATA_HOME || join(home, '.local/share');
   const core = join(data, 'pi-roam/playwright-core');
   if (!existsSync(join(userDataDir, profile, 'Extensions', extension))) {
     throw new DriverError(`Install the Playwright Extension in Chrome (${profile}): https://chromewebstore.google.com/detail/playwright-extension/${extension}`);
@@ -35,8 +34,9 @@ async function attach({ group, profile, chrome, userDataDir, pairing }) {
       'x-playwright-extension-background': 'true',
     },
   });
-  browser.on('disconnected', () => process.exit(0));
-  return createDriver(browser.contexts()[0]);
+  // Loss of Chrome during cleanup is not an acknowledgement of tab closure.
+  browser.on('disconnected', () => process.exit(1));
+  return createDriver(browser.contexts()[0], pi);
 }
 
 async function run({ op, args }) {

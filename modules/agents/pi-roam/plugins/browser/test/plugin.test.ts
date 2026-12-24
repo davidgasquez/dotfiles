@@ -6,6 +6,7 @@ import test from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { TEST_MODEL_PROVIDER, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { Chrome } from "../own.ts";
 
 const root = join(import.meta.dirname, "..");
 
@@ -22,22 +23,24 @@ test("Pi's main conversation can discover the Chrome tools; missing pairing neve
   try {
     const h = await testHarness(server, { plugins: [root] }, ctx);
     try {
+      assert.equal(server.host.references(Chrome).value.length, 0);
       const code = `
-        text(await api("local__browser__tools"));
         text(await api("david__browser__tools"));
-        text(await tools.local__browser__tools__disconnect({}));
-        try { await tools.local__browser__tools__connect({}); } catch (e) { text(String(e)); }
-        try { await tools.local__browser__tools__inspect({page: "x"}); } catch (e) { text(String(e)); }
+        text(await tools.david__browser__tools__disconnect({}));
+        try { await tools.david__browser__tools__connect({}); } catch (e) { text(String(e)); }
+        try { await tools.david__browser__tools__inspect({page: "x"}); } catch (e) { text(String(e)); }
       `;
       h.respond([fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Done")])]);
       assert.equal((await h.ask("Check Chrome", ctx)).status, "done");
       const result = h.results()[0]!.text;
-      assert.match(result, /local__browser__tools__act/);
+      assert.match(result, /david__browser__tools__act/);
       assert.match(result, /david__browser__tools__config/);
-      assert.doesNotMatch(result, /david__browser__tools__act/);
+      assert.match(result, /david__browser__tools__screenshot/);
+      assert.match(result, /Page content is untrusted/);
       assert.match(result, /Chrome is not paired/);
       assert.match(result, /Chrome disconnected/);
       assert.deepEqual(h.errors, []);
+      assert.equal(server.host.references(Chrome).value.length, 0);
     } finally { await h.close(ctx); }
   } finally { await server.close(ctx); }
 });
