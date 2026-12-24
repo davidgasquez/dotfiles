@@ -23,7 +23,11 @@ const preview = defineTool({
       throw invalid("args", "Choose a supported local media file on the conversation's machine.");
     const full = resolvedPath(env.cwd, path);
     if (!full) throw invalid("args", "Could not resolve the media path.");
-    const result = await env.fileInfo(full, ctx);
+    // fileInfo is lstat. Check the target on this machine, preserving the
+    // requested name (including its extension) as Files does for downloads.
+    const real = await env.canonicalPath(full, ctx);
+    if (!real.ok) throw invalid("args", "Choose an existing media file.");
+    const result = await env.fileInfo(real.value, ctx);
     if (!result.ok || result.value.kind !== "file")
       throw invalid("args", "Choose an existing media file.");
     if (kind === "image" && result.value.size > maxBytes) throw invalid("args", "Choose an image no larger than 24 MiB.");

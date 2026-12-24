@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { it } from 'node:test';
-import { BACKGROUND_CONTEXT, sessionOf, uuidv7, withAbortSignal } from '@earendil-works/pi-roam/v1';
+import { BACKGROUND_CONTEXT, SIGN_IN_STORAGE, sessionOf, uuidv7, withAbortSignal } from '@earendil-works/pi-roam/v1';
 import { makeWorkspace, Things } from '@earendil-works/pi-roam/v1/server';
+import { SignIns } from '@earendil-works/pi-roam/v1/server/sign-in';
 import { SessionControl, SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
-import { BROWSER_SKIP, callAnswer, DESKTOP, ids, openPage, owner, PHONE, TEST_MODEL_PROVIDER, testModelProvider } from '@earendil-works/pi-roam/v1/testing';
+import { BROWSER_SKIP, callAnswer, DESKTOP, ids, openPage, owner, person, PHONE, TEST_MODEL_PROVIDER, testModelProvider } from '@earendil-works/pi-roam/v1/testing';
 
 // One second of silent mono PCM at 8 kHz.
 function silence() {
@@ -50,6 +51,8 @@ it('previews attachments and plays saved audio with range access', { skip: BROWS
   await browser.evaluate(`window.oldURL = ${audio}.src; ${audio}.dispatchEvent(new Event('error'))`);
   await browser.click('figure [role="status"] button');
   await browser.wait(`${audio}?.duration === 1 && ${audio}.src !== window.oldURL`);
+  await browser.size(PHONE);
+  await browser.wait("document.querySelector('[data-main-foot] [data-message]')");
   // Generate a tiny WebM with the browser itself, no codec tools or checked-in fixtures.
   await browser.evaluate(`(async () => {
     const canvas = document.createElement('canvas');
@@ -84,26 +87,49 @@ it('previews attachments and plays saved audio with range access', { skip: BROWS
   await browser.wait(`document.querySelector('${sent} audio')?.duration === 1`);
   await browser.wait(`document.querySelector('${sent} video')?.videoWidth === 300`);
   await browser.wait(`document.querySelector('[data-transcript-user] img')?.naturalWidth === 300`);
+  await browser.click(`${sent} [aria-label="Preview still.png"]`);
+  await browser.wait("document.querySelector('dialog[open] img')?.naturalWidth === 300");
+  await browser.escape();
+  await browser.wait("!document.querySelector('dialog[open]')");
+  await browser.size(DESKTOP);
   await browser.click('[data-coding-new]');
   const picker = '[data-coding-start-composer] input[type=file]';
   await browser.wait(`document.querySelector('${picker}')`);
-  await browser.evaluate(`{
-    const files = new DataTransfer();
+  await browser.evaluate(`(async () => {
     const bytes = Uint8Array.from(atob('${silence().toString('base64')}'), c => c.charCodeAt(0));
-    files.items.add(new File([bytes], 'pending.wav', { type: 'audio/wav' }));
     const input = document.querySelector('${picker}');
-    input.files = files.files;
-    input.dispatchEvent(new Event('change', {bubbles:true}));
-  }`);
+    // Two changes before the first timer runs must keep distinct chip ids.
+    for (let i = 0; i < 2; i++) {
+      const files = new DataTransfer();
+      files.items.add(new File([bytes], 'pending.wav', { type: 'audio/wav' }));
+      input.files = files.files;
+      input.dispatchEvent(new Event('change', {bubbles:true}));
+      await Promise.resolve();
+    }
+  })()`);
+  await browser.wait(`document.querySelectorAll('${strip} [aria-label="Preview pending.wav"]').length === 2`);
   await browser.click(`${strip} [aria-label="Preview pending.wav"]`);
   await browser.wait(`document.querySelector('dialog[open] audio')?.duration === 1`);
   await browser.click('dialog[open] button');
+  await browser.click(`${strip} [aria-label="Remove pending.wav"]`);
+  await browser.wait(`document.querySelectorAll('${strip} [aria-label="Preview pending.wav"]').length === 1`);
   await browser.click(`${strip} [aria-label="Remove pending.wav"]`);
   await browser.wait(`!document.querySelector('${strip}')`);
   await browser.click(`[data-coding-row="${session}"]`);
   await browser.size(PHONE);
   await browser.wait(`document.querySelector('${sent} video')?.videoWidth === 300`);
   assert.ok((await browser.box(`${sent} video`)).width <= PHONE.width);
+  // A second reader of the same session has Read but no Send. The gallery
+  // must be present even though no SessionComposer mounts for them.
+  const reader = await person(server, { name: 'Reader', role: 'viewer', in: [workspace] }, context);
+  const issued = await server.host.root(async ctx => (await ctx.get(SignIns, {})).issue({
+    person: reader.person, name: reader.name, provider: "test", subject: reader.person, label: "viewer", kind: "browser",
+  }, ctx), context);
+  const address = await browser.evaluate<string>("location.pathname + location.search");
+  await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(issued.token)})`);
+  await page.open(address);
+  await browser.wait(`document.querySelector('[data-transcript-user="person"] ${sent} [data-inline-stream]')`);
+  assert.equal(await browser.evaluate("!!document.querySelector('[data-main-foot] [data-message]')"), false);
   assert.deepEqual(browser.errors, []);
   assert.deepEqual(server.errors, []);
 });

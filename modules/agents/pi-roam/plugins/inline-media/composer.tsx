@@ -1,9 +1,10 @@
-import { SentMedia } from "./sent.tsx";
+import { Thumbnail } from "./thumbnail.tsx";
+import { messages } from "./messages.ts";
 import { Composer, type ComposerValue } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
-import { createPortal, type PlainAccess, useHeld, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { createPortal, type PlainAccess, useHeld, useMessages, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { type MentionTypeEntry, MentionTypes } from "@earendil-works/pi-roam/v1/web/mentions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -41,18 +42,25 @@ function usePending(field: HTMLElement | null, items: Item[]) {
     if (!field) return;
     const abort = new AbortController();
     const options = { capture: true, signal: abort.signal };
+    // A second picker/paste in the same task must not count its chips in
+    // the first batch. Flush that batch before recording the next baseline.
+    let pending: (() => void) | undefined;
     const capture = (list: FileList | null | undefined) => {
+      pending?.();
       if (!list?.length) return;
       const files = Array.from(list).filter(file => mediaKind(file.name));
       if (!files.length) return;
       const uploads = () => actions.getValue().filter((chip): chip is Chip => typeof chip !== "string" && chip.kind === "upload");
       const before = new Set(uploads().map(chip => chip.id));
       // Let the composer's own event handler create the chips first.
-      setTimeout(() => {
-        if (abort.signal.aborted) return;
+      const flush = () => {
+        if (pending !== flush || abort.signal.aborted) return;
+        pending = undefined;
         const added = pendingMedia(files, uploads().filter(chip => !before.has(chip.id)));
         if (added.size) setLocal(old => new Map([...old, ...added]));
-      }, 0);
+      };
+      pending = flush;
+      setTimeout(flush, 0);
     };
     field.addEventListener("change", e => { if (e.target instanceof HTMLInputElement && e.target.type === "file") capture(e.target.files); }, options);
     field.addEventListener("paste", e => capture(e.clipboardData?.files), options);
@@ -66,23 +74,6 @@ function usePending(field: HTMLElement | null, items: Item[]) {
     if ([...local.keys()].some(id => !keep.has(id))) setLocal(new Map([...local].filter(([id]) => keep.has(id))));
   }, [items, local]);
   return local;
-}
-
-function Thumbnail({ src, label, failed }: { src: string | null | undefined; label: string; failed: (() => void) | undefined }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  if (src === undefined) return null;
-  if (src === null) return <span className={styles.missing} title={label}>{label}</span>;
-  return <>
-    <button className={styles.zoom} type="button" title={label} aria-label={`Preview ${label}`} onClick={() => dialog.current?.showModal()}>
-      <img src={src} alt={label} draggable={false} onError={failed} />
-    </button>
-    <dialog ref={dialog} className={styles.lightbox} aria-label={label} onKeyDown={e => e.stopPropagation()}>
-      <button type="button" aria-label="Close preview" onClick={() => dialog.current?.close()}>
-        <img src={src} alt={label} />
-        <span aria-hidden="true">×</span>
-      </button>
-    </dialog>
-  </>;
 }
 
 function Pending({ file, media }: { file: File; media: MediaKind }) {
@@ -112,9 +103,10 @@ function Mention({ workspace, machine, path, label, media }: { media: MediaKind;
 }
 
 export function ComposerMedia({ where, focus }: ComposerButtonProps) {
-  const anchor = useRef<HTMLSpanElement>(null);
+  const { t } = useMessages(messages);
+  const anchor = useRef<HTMLTemplateElement>(null);
   const [field, setField] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => setField(anchor.current?.closest<HTMLElement>("[data-composer-field]") ?? null), []);
+  useLayoutEffect(() => setField(anchor.current?.closest("[data-composer-below]")?.previousElementSibling?.querySelector<HTMLElement>("[data-composer-field]") ?? null), []);
   const fileType = useRegistry(MentionTypes)?.get("pi.files.file")?.value;
   const items = Composer.useValue<Chip, Item[]>(value => attachments(value, fileType), same);
   const actions = Composer.useActions<Chip>();
@@ -152,18 +144,16 @@ export function ComposerMedia({ where, focus }: ComposerButtonProps) {
       start += typeof segment === "string" ? segment.length : 1;
     }
   }
-  // The slot lives in Controls. Portal to that same composer's flex field, outside its editable text.
-  const root = field?.closest<HTMLElement>("[data-attach-drop]");
-  return <><span ref={anchor} hidden />
-    {root && fileType && where.session && where.conversation ? <SentMedia root={root} fileType={fileType} session={where.session} conversation={where.conversation} /> : null}
+  // Below is the panel's sibling, outside the phone's overflow menus.
+  return <><template hidden ref={anchor} className={styles.marker} />
     {field && items.length > 0 ? createPortal(
-    <div className={styles.strip} role="group" aria-label="Attached media" data-inline-media-strip="">
+    <div className={styles.strip} role="group" aria-label={t("attached")} onMouseDown={e => e.stopPropagation()} data-inline-media-strip="">
       {items.map(({ id, path, machine, label, media }) => {
         const file = local.get(id);
         return <div key={id} className={styles.tile}>
           {path && machine ? <Mention media={media} key={`${machine}:${path}`} workspace={where.workspace} machine={machine} path={path} label={label} /> :
             file ? <Pending media={media} file={file} /> : <span className={styles.missing}>{label}</span>}
-          <button type="button" className={styles.remove} title={`Remove ${label}`} aria-label={`Remove ${label}`}
+          <button type="button" className={styles.remove} title={t("remove", label)} aria-label={t("remove", label)}
             onClick={() => remove(id)} disabled={status.disabled || status.readOnly}>×</button>
         </div>;
       })}

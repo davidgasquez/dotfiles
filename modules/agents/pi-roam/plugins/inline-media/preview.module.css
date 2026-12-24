@@ -33,33 +33,31 @@
 .lightbox span { width: 32px; height: 32px; font-size: 24px; line-height: 32px; inset-block-start: 8px; inset-inline-end: 8px; }
 
 /* The composer marks image chip hosts; sent images already carry Files' quick-look marker. */
-:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look]) [data-mention-type="pi.files.file"] > [data-file-chip="place"],
-:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look]) [data-mention-type="pi.files.file"] > [data-file-chip="place"] + [aria-hidden="true"],
-[data-inline-image-chip] [data-chip-kind="upload"] > :is(:nth-child(2), :nth-child(3), [data-upload-size]) {
-  display: none;
-}
+:is([data-inline-image-chip], [data-transcript-user]:has(.sent) [data-mention-open="pi.files.file"][data-mention-look]) {
+  & [data-mention-type="pi.files.file"] > [data-file-chip="place"],
+  & [data-mention-type="pi.files.file"] > [data-file-chip="place"] + [aria-hidden="true"],
+  &[data-inline-image-chip] [data-chip-kind="upload"] > :is(:nth-child(2), :nth-child(3), [data-upload-size]) {
+    display: none;
+  }
 
-/* Keep the chip's own icon spacing, colour, tooltip and upload progress. */
-:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
-:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child > svg {
-  display: none;
-}
-:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
-:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child::before {
-  content: "";
-  box-sizing: border-box;
-  width: 88%; height: 78%; margin: auto;
-  border: 1.4px solid currentColor; border-radius: 2.5px;
-  background: radial-gradient(circle at 27% 28%, currentColor 1.25px, transparent 1.5px);
-}
-:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
-:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child {
-  position: relative;
-}
-:is([data-inline-image-chip], [data-mention-open="pi.files.file"][data-mention-look])
-:is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child::after {
-  content: ""; position: absolute; inset: 36% 14% 20%; background: currentColor;
-  clip-path: polygon(0 82%, 27% 36%, 45% 62%, 72% 0, 100% 57%, 100% 100%, 0 100%);
+  /* Keep the chip's own icon spacing, colour, tooltip and upload progress. */
+  & :is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child > svg {
+    display: none;
+  }
+  & :is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child::before {
+    content: "";
+    box-sizing: border-box;
+    width: 88%; height: 78%; margin: auto;
+    border: 1.4px solid currentColor; border-radius: 2.5px;
+    background: radial-gradient(circle at 27% 28%, currentColor 1.25px, transparent 1.5px);
+  }
+  & :is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child {
+    position: relative;
+  }
+  & :is([data-mention-type="pi.files.file"], [data-chip-kind="upload"]) > [aria-hidden="true"]:first-child::after {
+    content: ""; position: absolute; inset: 36% 14% 20%; background: currentColor;
+    clip-path: polygon(0 82%, 27% 36%, 45% 62%, 72% 0, 100% 57%, 100% 100%, 0 100%);
+  }
 }
 
 /* The original message's text, chip and time retain their layout below the preview. */
@@ -68,13 +66,13 @@
   min-width: 0; max-width: 100%; margin-block: 1px 5px; user-select: none;
 }
 .sent > button {
-  display: block; padding: 0; margin: 0; border: 0; background: transparent;
+  width: auto; height: auto; display: block; padding: 0; margin: 0; border: 0; background: transparent;
   border-radius: 9px; overflow: hidden; cursor: zoom-in; min-width: 0;
   max-width: 100%; color: inherit;
 }
 .sent > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.sent img { display: block; width: auto; height: auto; max-width: min(100%, 16rem); max-height: 11rem; object-fit: contain; }
-.sent > button:not(:only-child) img { width: 6rem; height: 6rem; object-fit: cover; }
+.sent > button img { display: block; width: auto; height: auto; max-width: min(100%, 16rem); max-height: 11rem; object-fit: contain; }
+.sent > button:has(~ button) img, .sent > button ~ button img { width: 6rem; height: 6rem; object-fit: cover; }
 .sent:empty { display: none; }
 
 .stream { min-width: 0; width: min(100%, 40rem); min-height: 3rem; }
@@ -94,3 +92,5 @@ video.player { background: black; object-fit: contain; }
 .playback::backdrop { background: rgb(0 0 0 / 75%); }
 .playback header { display: flex; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: .75rem; overflow-wrap: anywhere; }
 .playback header button { font: 22px/1 system-ui, sans-serif; }
+
+[data-composer-below]:has(> * > .marker):not(:has(> * > :not([hidden]))) { display: none; }

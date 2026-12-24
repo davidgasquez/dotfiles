@@ -119,3 +119,27 @@ test('page teardown cancels pending requests and discards the timer and byte bud
   assert.equal(p.reuse('b', info), blob);
   p.clear();
 });
+
+test('rejected preview loaders publish failure unless already released', async () => {
+  const pool = new PreviewPool(), seen = [];
+  const fail = async () => { throw Error('gone'); };
+  pool.show('a', fail, url => seen.push(url));
+  pool.show('b', fail, url => seen.push(url))();
+  await wait(0);
+  assert.deepEqual(seen, [null]);
+});
+
+test('expired MRU does not evict a live entry while trimming', t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const pool = new PreviewPool(8, 100);
+  pool.store('expired', info, blob);
+  now = 70;
+  pool.store('live', info, blob);
+  pool.reuse('expired', info);
+  now = 101;
+  pool.store('new', info, blob);
+  assert.equal(pool.reuse('live', info), blob);
+  assert.equal(pool.reuse('expired', info), undefined);
+  pool.clear();
+});

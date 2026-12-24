@@ -40,9 +40,12 @@ export class PreviewPool {
   private trim() {
     clearTimeout(this.timer);
     const now = performance.now();
+    // Reuse promotes a key without extending its expiry. Remove expired
+    // entries before evicting any live least-recently-used ones.
+    for (const [key, item] of this.cached) if (item.expires <= now) this.drop(key);
     let next = Infinity;
     for (const [key, item] of this.cached) {
-      if (item.expires <= now || this.bytes > this.limit || this.cached.size > 48) this.drop(key);
+      if (this.bytes > this.limit || this.cached.size > 48) this.drop(key);
       else next = Math.min(next, item.expires);
     }
     if (next !== Infinity) this.timer = setTimeout(() => this.trim(), Math.ceil(next - now));
@@ -109,7 +112,7 @@ export class PreviewPool {
         if (bad && this.cached.get(key)?.blob === blob) this.drop(key);
       };
       publish(lease.url, failed);
-    });
+    }, failed);
     return () => finish(false);
   }
 }

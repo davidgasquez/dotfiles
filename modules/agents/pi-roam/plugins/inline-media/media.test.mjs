@@ -24,30 +24,28 @@ test('ambiguous duplicates after a skipped file do not disturb other uploads', (
   assert.equal(matches.get('two'), b);
 });
 
-test('preview targets count only valid quick-look buttons, including non-inline formats', () => {
+test('preview targets ignore malformed subjects, dotfiles and non-inline formats', () => {
   const file = {
     type: { name: 'pi.files.file', subject: obj({ path: str(), machine: str() }) },
-    page: { look: { shows: ({ path }) => path !== '/.png' } },
   };
   const mention = label => ({ type: file.type.name, label, subject: { machine: 'local', path: `/${label}` } });
   const photos = sentMedia([
     mention('.png'), mention('a.png'), mention('skip.bmp'),
     { ...mention('old.png'), subject: null }, mention('b.png'),
   ], file);
-  assert.deepEqual(photos.map(p => [p.path, p.index]), [['/a.png', 0], ['/b.png', 2]]);
+  assert.deepEqual(photos.map(p => p.path), ['/a.png', '/b.png']);
 });
 
 test('only supported local file paths are previewed', () => {
   for (const path of ['clip.MP4', 'x.mov', '/tmp/v.WEBM', 'v.m4v', 'v.ogv']) assert.equal(mediaKind(path), 'video');
   for (const extension of ['mp3', 'wav', 'flac', 'opus', 'm4a', 'aac', 'ogg', 'oga']) assert.equal(mediaKind(`a.${extension}`), 'audio');
-  for (const path of ['a.svg', 'x.mp4.html', 'https://x/a.mp3', 'file:///a.wav', '~/v.mov', 'clip\n.wav', 'a.mp4/'])
+  for (const path of ['C:\\photos\\.png', 'a.svg', 'x.mp4.html', 'https://x/a.mp3', 'file:///a.wav', '~/v.mov', 'clip\n.wav', 'a.mp4/'])
     assert.equal(mediaKind(path), undefined);
 });
 
-test('mixed media keeps attachment order, original paths and image quick-look indices', () => {
+test('mixed media keeps attachment order, original paths and original machines', () => {
   const file = {
     type: { name: 'pi.files.file', subject: obj({ path: str(), machine: str() }) },
-    page: { look: { shows: ({ path }) => path.endsWith('.png') } },
   };
   const mention = path => ({ type: file.type.name, label: 'clip.mp4', subject: { machine: 'other', path } });
   const items = sentMedia([
@@ -57,7 +55,6 @@ test('mixed media keeps attachment order, original paths and image quick-look in
   assert.deepEqual(items.map(item => [item.kind, item.path]), [
     ['image', '/a.png'], ['video', '/b.webm'], ['audio', '/c.wav'], ['image', '/d.png'],
   ]);
-  assert.equal(items[3].index, 1);
   assert.ok(items.every(item => item.machine === 'other'));
 });
 
@@ -65,8 +62,9 @@ test('large pending video and audio are not limited by the image cache', () => {
   const files = [
     { name: 'movie.mp4', type: 'video/mp4', size: maxBytes + 1 },
     { name: 'track.flac', type: '', size: maxBytes + 1 },
+    { name: 'good.ogg', type: 'application/ogg', size: 2 },
     { name: 'bad.mp3', type: 'text/html', size: 2 },
   ];
   const result = pendingMedia(files, files.map(({ name }) => ({ label: name, id: name })));
-  assert.deepEqual([...result.values()], files.slice(0, 2));
+  assert.deepEqual([...result.values()], files.slice(0, 3));
 });
