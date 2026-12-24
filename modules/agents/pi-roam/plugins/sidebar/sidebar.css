@@ -1,6 +1,6 @@
-/* Only Coding place rows with the original two-span FoldLead (icon + arrow).
+/* Only Coding place rows marked by ProjectActions as having the original two-span FoldLead.
    Do not match session disclosures, group headings or an upstream split button. */
-[data-coding-rail] [data-coding-item-of="place"] > :has(> button[data-coding-fold] > span:first-child + span[aria-hidden]:last-child) {
+[data-coding-rail] [data-coding-item-of="place"] > [data-sidebar-place-row] {
   --sidebar-toggle: var(--semantic-dimension-size-icon);
   grid-template-columns: minmax(0, 1fr) fit-content(40%) var(--sidebar-toggle);
   reading-flow: grid-rows;
@@ -44,15 +44,15 @@
     display: inline-flex;
   }
 
-  @media (hover: hover) {
-    &:not(:hover):not(:has(:focus-visible)) > button[data-coding-fold] > span:last-child {
+  @media (hover: hover) and (width >= 48rem) {
+    &:not(:hover, [data-popup-open]):not(:has(:focus-visible, [data-popup-open])) > button[data-coding-fold] > span:last-child {
       display: none;
     }
   }
 
   @media (width < 48rem) {
-    --sidebar-toggle: var(--semantic-dimension-size-x-large);
-    &:has([data-sidebar-new-session]) { grid-template-columns: minmax(0, 1fr) max-content var(--sidebar-toggle); }
+    --sidebar-toggle: var(--semantic-dimension-size-large);
+    &[data-sidebar-with-new] { grid-template-columns: minmax(0, 1fr) max-content var(--sidebar-toggle); }
     column-gap: 0;
     padding-inline-end: 0;
 
@@ -61,20 +61,19 @@
       block-size: var(--semantic-dimension-size-large);
     }
 
-    /* Replace the old invisible leading hit area with a real 48 × 40 button. */
+    /* Replace the old invisible leading hit area with a real 40 × 40 button. */
     & > button[data-coding-fold]::after {
       content: none;
     }
-
-    & [data-coding-more] {
-      margin-inline-end: 0;
-    }
   }
+
+  & [data-coding-more] { margin-inline-end: 0; }
+  & > [data-coding-row][hidden] ~ * [data-sidebar-new-session] { display: none; }
 }
 
 /* The portal is appended to the menu's flex group. Keep ⋯ last on both
    desktop and touch, after any access mark and the new-session button. */
-[data-coding-rail] :has(> [data-sidebar-new-session]) {
+[data-coding-rail] [data-sidebar-has-new] {
   reading-flow: flex-visual;
 
   & > [data-coding-more] {
@@ -82,8 +81,9 @@
   }
 
   @media (width < 48rem) {
-    & > [data-sidebar-new-session] {
-      inline-size: var(--semantic-dimension-size-x-large);
+    & > [data-coding-access] { margin-inline-end: var(--semantic-dimension-space-gap-x-small); }
+    & > [data-sidebar-new-session], & > [data-coding-more] {
+      inline-size: var(--semantic-dimension-size-large);
       block-size: var(--semantic-dimension-size-large);
     }
   }

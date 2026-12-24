@@ -21,7 +21,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds keyboard navigation and session actions. | `david.sessionkeys` |
-| [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and reveals the fold button after the row menu. | `david.sidebar` |
+| [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI account and reads public pages directly as Markdown. | `local.web` |
 
 Agent actions use `local__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Pi Roam reserves `pi.*` for shipped plugins. Chrome keeps its original settings ID (`david.browser.tools`) for the saved pairing and per-place switches.

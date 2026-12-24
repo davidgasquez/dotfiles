@@ -1,31 +1,61 @@
-import { IconButton } from "@earendil-works/elanor-react";
-import { defineFacet, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { messages, Project } from "@earendil-works/pi-roam/v1/coding";
+import { IconButton, Tooltip } from "@earendil-works/elanor-react";
+import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { AddIcon, createPortal, MakeElsewhere, useMessages, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { AddIcon, createPortal, MakeElsewhere, useMessages, useNarrowViewport, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailSections, type RailModel } from "@earendil-works/pi-roam/v1/web/coding";
 import { memo, useLayoutEffect, useRef, useState } from "react";
-import { sidebarPlugin } from "./plugin.ts";
+import { messages, sidebarPlugin } from "./plugin.ts";
 import "./sidebar.css";
 
-const NewSession = memo(function NewSession({ source, workspace }: { source: RailModel["source"]; workspace: WorkspaceId }) {
+const NewSession = memo(function NewSession({
+  source, workspace, row, group,
+}: { source: RailModel["source"]; workspace: WorkspaceId; row: Element; group: Element }) {
   const { t } = useMessages(messages);
+  const narrow = useNarrowViewport();
   const start = useRegistry(MakeElsewhere)?.get(SessionWorkspace.name);
   const facts = source.useFacts(workspace);
-  if (!start || facts.kind !== "ready" || facts.value.kind !== Project.name ||
-      !facts.value.makes.includes(SessionWorkspace.name)) return null;
+  const ready = !!(start && facts.kind === "ready" && facts.value.kind === Project.name &&
+    facts.value.makes.includes(SessionWorkspace.name));
+  useLayoutEffect(() => {
+    if (!ready) return;
+    group.setAttribute("data-sidebar-has-new", "");
+    row.setAttribute("data-sidebar-with-new", "");
+    return () => {
+      group.removeAttribute("data-sidebar-has-new");
+      row.removeAttribute("data-sidebar-with-new");
+    };
+  }, [ready, group, row]);
+  if (!ready) return null;
 
-  const label = `${t("newSession")}: ${facts.value.name}`;
+  const label = t("newSession", facts.value.name);
   return (
-    <IconButton data-sidebar-new-session="" aria-label={label} title={label}
-      density="compact" hierarchy="tertiary" onClick={() => start.open(workspace)}>
-      <AddIcon />
-    </IconButton>
+    <Tooltip.Root>
+      <Tooltip.Trigger render={
+        <IconButton data-sidebar-new-session="" aria-label={label}
+          density={narrow ? "default" : "compact"} hierarchy="tertiary" onClick={() => start.open(workspace)} />
+      }>
+        <AddIcon />
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner><Tooltip.Popup>{label}</Tooltip.Popup></Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 });
 
 const place = '[data-coding-item-of="place"]';
 const foldButton = 'button[data-coding-fold]';
+
+// Only Coding place rows with the original two-span FoldLead (icon + arrow).
+// Stamping a data attribute here avoids :first-child/:last-child inside :has(),
+// which disables Blink's fast invalidation sets across the whole document.
+function hasTwoSpanLead(fold: HTMLElement) {
+  return fold.children.length === 2 &&
+    fold.children[0]?.tagName === "SPAN" &&
+    fold.children[1]?.tagName === "SPAN" &&
+    fold.children[1].hasAttribute("aria-hidden");
+}
 
 // A place can arrive inside a whole level, or swap its own line (desktop ↔ phone).
 // Opening a level of only sessions changes neither, even though each has a menu.
@@ -34,41 +64,65 @@ function placesChanged({ target, addedNodes, removedNodes }: MutationRecord) {
     node.matches(place) || node.querySelector(place) ||
     (target instanceof Element && target.matches(place) && node.querySelector(`:scope > ${foldButton}`))
   );
-  return Array.from(addedNodes).some(changed) || Array.from(removedNodes).some(changed);
+  for (const node of addedNodes) if (changed(node)) return true;
+  for (const node of removedNodes) if (changed(node)) return true;
+  return false;
 }
 
 // Coding has one row look per kind (Project Icons owns the project's). Share
 // the menu's reveal group instead, including its hover and keyboard behavior.
 function ProjectActions({ model }: { model: RailModel }) {
   const marker = useRef<HTMLSpanElement>(null);
-  const [targets, setTargets] = useState<{ workspace: WorkspaceId; group: Element }[]>([]);
+  const [targets, setTargets] = useState<{ workspace: WorkspaceId; row: Element; group: Element }[]>([]);
   useLayoutEffect(() => {
     const rail = marker.current?.closest("[data-coding-rail]");
     if (!rail) return;
+    const marked = new Set<Element>();
     const update = () => {
       const next: typeof targets = [];
+      const seen = new Set<Element>();
       for (const fold of rail.querySelectorAll<HTMLElement>(`${place} > * > ${foldButton}`)) {
+        const row = fold.parentElement;
+        if (row && hasTwoSpanLead(fold)) {
+          seen.add(row);
+          if (!marked.has(row)) {
+            row.setAttribute("data-sidebar-place-row", "");
+            marked.add(row);
+          }
+        }
         const workspace = fold.dataset.codingFold as WorkspaceId;
-        const group = fold.parentElement?.querySelector("[data-coding-more]")?.parentElement;
-        if (workspace && group) next.push({ workspace, group });
+        const group = row?.querySelector("[data-coding-more]")?.parentElement;
+        if (workspace && row && group) next.push({ workspace, row, group });
       }
-      setTargets(prev => prev.length === next.length && next.every(({ workspace, group }, i) =>
-        prev[i]?.workspace === workspace && prev[i]?.group === group) ? prev : next);
+      for (const row of marked) {
+        if (!seen.has(row)) {
+          row.removeAttribute("data-sidebar-place-row");
+          marked.delete(row);
+        }
+      }
+      setTargets(prev => prev.length === next.length && next.every(({ workspace, row, group }, i) =>
+        prev[i]?.workspace === workspace && prev[i]?.row === row && prev[i]?.group === group) ? prev : next);
     };
     const observer = new MutationObserver(changes => {
       if (changes.some(placesChanged)) update();
     });
     observer.observe(rail, { childList: true, subtree: true });
     update();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      for (const row of marked) row.removeAttribute("data-sidebar-place-row");
+    };
   }, []);
   return <>
     <span hidden ref={marker} />
-    {targets.map(({ workspace, group }) => createPortal(<NewSession source={model.source} workspace={workspace} />, group, workspace))}
+    {targets.map(({ workspace, row, group }) => createPortal(
+      <NewSession source={model.source} workspace={workspace} row={row} group={group} />, group, workspace,
+    ))}
   </>;
 }
 
 export default defineFacet((_host, self) => {
+  self.contribute(Translations, messages.translations);
   self.contribute(CodingRailSections, [
     { slot: "header", part: sidebarPlugin.id("project-actions"), order: 30, component: ProjectActions },
   ]);
