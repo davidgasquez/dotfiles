@@ -21,7 +21,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
-| [Web](web/README.md) | Searches with the conversation’s OpenAI account and reads public pages directly as Markdown. | `local.web` |
+| [Web](web/README.md) | Searches with the conversation’s OpenAI or OpenAI Codex account and reads public pages as Markdown. | `local.web` |
 
 Agent actions use `david__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Pi Roam reserves `pi.*` for shipped plugins. Chrome keeps its original settings ID (`david.browser.tools`) for the saved pairing and per-place switches.
 

@@ -1,5 +1,5 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { PublicIcon } from "@earendil-works/pi-roam/v1/web";
+import { CheckRow, PublicIcon } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { tools, web, WebTools } from "./plugin.ts";
 
@@ -12,7 +12,7 @@ const labels = web.messages({ en: {
 export default defineFacet((_host, self) => {
   self.contribute(Translations, labels.translations);
   switchesPage(self, WebTools, {
-    title: labels.message("title"), icon: PublicIcon, switches: tools,
+    makeRow: CheckRow, title: labels.message("title"), icon: PublicIcon, switches: tools,
     note: labels.message("note"), hiddenLine: labels.message("hidden"),
     labels: { search: { label: labels.message("search") }, fetch: { label: labels.message("fetch") } },
   });

@@ -3,6 +3,9 @@ import http from "node:http";
 import https from "node:https";
 import { BlockList, isIPv4 } from "node:net";
 import { createRequire } from "node:module";
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
+
+const limit = 4_000_000;
 
 const blocked = new BlockList();
 for (const range of ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
@@ -39,6 +42,34 @@ async function open(url: URL, init: RequestInit) {
   });
 }
 
+// Never forward extractor credentials, custom headers or a body to a new origin,
+// even for redirects that ordinarily preserve POST (307/308).
+function redirect(init: RequestInit, status: number, crossOrigin: boolean): RequestInit {
+  const method = (init.method ?? "GET").toUpperCase();
+  if (!crossOrigin && status !== 303 && !(method === "POST" && (status === 301 || status === 302))) return init;
+  const headers = new Headers(init.headers);
+  if (crossOrigin) {
+    for (const key of [...headers.keys()]) {
+      if (key !== "user-agent" && key !== "accept") headers.delete(key);
+    }
+  } else {
+    for (const key of ["content-length", "content-type", "content-encoding", "content-language", "content-location", "transfer-encoding"]) headers.delete(key);
+  }
+  return { headers, signal: init.signal, method: method === "HEAD" ? "HEAD" : "GET" };
+}
+
+// Bound both wire bytes and decompressed bytes in the isolated reader process.
+function decode(bytes: Buffer<ArrayBuffer>, encoding = "") {
+  const options = { maxOutputLength: limit };
+  switch (encoding.trim().toLowerCase()) {
+    case "": case "identity": return bytes;
+    case "gzip": case "x-gzip": return gunzipSync(bytes, options);
+    case "br": return brotliDecompressSync(bytes, options);
+    case "deflate": return inflateSync(bytes, options);
+    default: throw new Error(`Unsupported Content-Encoding: ${encoding}`);
+  }
+}
+
 // Use the same public-only transport for the page and Defuddle's own API requests.
 export async function read(input: string, init: RequestInit = {}) {
   let url = new URL(input);
@@ -47,8 +78,9 @@ export async function read(input: string, init: RequestInit = {}) {
     try {
       const status = res.statusCode!;
       if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
-        url = new URL(res.headers.location, url);
-        if (status === 303 || (init.method === "POST" && (status === 301 || status === 302))) init = { signal: init.signal };
+        const next = new URL(res.headers.location, url);
+        init = redirect(init, status, next.origin !== url.origin);
+        url = next;
         continue;
       }
       if (status < 200 || status >= 300) throw new Error(`HTTP ${status} from ${url.hostname}`);
@@ -56,11 +88,16 @@ export async function read(input: string, init: RequestInit = {}) {
       let size = 0;
       for await (const chunk of res) {
         size += chunk.length;
-        if (size > 4_000_000) throw new Error("Page exceeds 4 MB.");
+        if (size > limit) throw new Error("Page exceeds 4 MB.");
         chunks.push(chunk);
       }
       const type = res.headers["content-type"] ?? "";
-      const response = new Response(Buffer.concat(chunks), { headers: { "content-type": type } });
+      const bytes = decode(Buffer.concat(chunks), res.headers["content-encoding"]);
+      // Response.text() always assumes UTF-8. Transcode declared legacy charsets first.
+      const charset = /;\s*charset\s*=\s*["']?([^\s;"']+)/i.exec(type)?.[1];
+      const response = new Response(charset ? new TextDecoder(charset).decode(bytes) : bytes, {
+        headers: { "content-type": charset ? `${type.split(";")[0]}; charset=utf-8` : type },
+      });
       return Object.defineProperty(response, "url", { value: url.href });
     } finally { res.destroy(); }
   }
@@ -68,8 +105,10 @@ export async function read(input: string, init: RequestInit = {}) {
 }
 
 export async function markdown(dir: string, html: string, url: string, fetch = read): Promise<string> {
-  const { Defuddle } = createRequire(import.meta.url)(`${dir}/dist/node.js`);
-  return (await Defuddle(html, url, { markdown: true, fetch })).content;
+  const require = createRequire(`${dir}/dist/node.js`);
+  const { Defuddle } = require("./node.js");
+  const { parseLinkedomHTML } = require("./utils/linkedom-compat.js");
+  return (await Defuddle(parseLinkedomHTML(html, url), url, { markdown: true, fetch })).content;
 }
 
 async function page(dir: string, input: string) {
@@ -85,10 +124,13 @@ async function page(dir: string, input: string) {
   const body = await response.text();
   const text = (html ? await markdown(dir, body, url) : body).trim();
   if (!text) throw new Error("No readable content.");
+  if (text.length > limit) throw new Error("Extracted page exceeds 4 million characters.");
   return { url, text };
 }
 
 if (import.meta.main) {
-  const result = await page(process.argv[2]!, process.argv[3]!).catch(error => ({ error: error.message }));
+  const result = await page(process.argv[2]!, process.argv[3]!).catch(error => ({
+    error: (error instanceof Error ? error.message : String(error ?? "")) || "Page extraction failed.",
+  }));
   process.stdout.write(JSON.stringify(result));
 }

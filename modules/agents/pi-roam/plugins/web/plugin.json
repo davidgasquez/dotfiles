@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "title": "Web",
   "description": "Search with the current OpenAI account and read public pages as Markdown.",
-  "requires": ["pi.harness", "pi.providers"]
+  "icon": "public",
+  "requires": ["pi.harness"]
 }

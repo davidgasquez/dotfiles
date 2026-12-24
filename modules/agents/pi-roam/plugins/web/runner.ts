@@ -14,10 +14,15 @@ async function load(url: string, signal?: AbortSignal) {
   const script = await realpath(pluginFile("fetch.ts"));
   const { stdout } = await promisify(execFile)(process.execPath, ["--permission", "--allow-net",
     `--allow-fs-read=${dir}`, `--allow-fs-read=${script}`, script, dir, url],
-    { signal, timeout: 20_000, env: {}, maxBuffer: 8_000_000 });
-  const page = JSON.parse(stdout);
-  if (page.error) throw new Error(page.error);
-  return page as Page;
+    // A JSON escape can take six bytes per UTF-16 code unit, plus URL and envelope.
+    { signal, timeout: 20_000, env: {}, maxBuffer: 6 * 4_000_000 + 128_000 });
+  return parsePage(stdout);
+}
+
+export function parsePage(stdout: string): Page {
+  const page: Page | { error: string } = JSON.parse(stdout);
+  if ("error" in page) throw new Error(page.error || "Page extraction failed.");
+  return page;
 }
 
 function chunk({ url, text }: Page, offset: number): Page & { nextOffset?: number } {
@@ -28,18 +33,27 @@ function chunk({ url, text }: Page, offset: number): Page & { nextOffset?: numbe
   return { url, text: text.slice(offset, end), nextOffset: end };
 }
 
-// A transcript can disappear or shift on a second request. Keep only the last
-// long page in this session's worker; starting at zero always fetches afresh.
+// A transcript can disappear or shift on a second request. Keep a few long pages
+// for interleaved reads, without extending their expiry on a cache hit.
 export function pageReader(fetch = load) {
-  let last: { input: string; page: Page; until: number } | undefined;
+  const pages = new Map<string, { page: Page; until: number }>();
   return async (input: string, offset = 0, signal?: AbortSignal) => {
-    if (offset > 0 && last?.input === input && last.until > Date.now()) {
-      return chunk(last.page, offset);
+    signal?.throwIfAborted();
+    const now = Date.now();
+    for (const [key, entry] of pages) if (entry.until <= now) pages.delete(key);
+    const cached = pages.get(input);
+    if (offset > 0 && cached) {
+      pages.delete(input);
+      pages.set(input, cached);
+      return chunk(cached.page, offset);
     }
     const page = await fetch(input, signal);
     const part = chunk(page, offset);
-    if (part.nextOffset) last = { input, page, until: Date.now() + 300_000 };
-    else if (last?.input === input) last = undefined;
+    pages.delete(input);
+    if (part.nextOffset) {
+      pages.set(input, { page, until: Date.now() + 300_000 });
+      if (pages.size > 3) pages.delete(pages.keys().next().value!);
+    }
     return part;
   };
 }

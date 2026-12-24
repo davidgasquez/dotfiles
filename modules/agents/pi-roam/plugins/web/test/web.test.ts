@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
+import http from "node:http";
+import { Readable, Writable } from "node:stream";
+import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import test from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { TEST_MODEL_PROVIDER, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall, loadProvider, normalizeContext } from "@earendil-works/pi-roam/v1/worker";
-import { pageReader } from "../runner.ts";
+import { pageReader, parsePage } from "../runner.ts";
 import { read, markdown, publicAddress } from "../fetch.ts";
 import { search } from "../search.ts";
 
 test("search sends only the query through pi-ai and requires evidence from the hosted tool", async () => {
   const provider = (await loadProvider("openai"))!;
-  const model = provider.getModels().find(m => m.id === "gpt-6.3-astra")!;
+  const model = provider.getModels().find(m => m.api === "openai-responses")!;
   const url = "https://pi.dev/roam";
   const message = { type: "message", id: "msg_1", role: "assistant", status: "completed",
     content: [{ type: "output_text", text: "Pi Roam", annotations: [{ type: "url_citation", url }] }] };
@@ -39,6 +42,10 @@ test("search sends only the query through pi-ai and requires evidence from the h
   assert.deepEqual(await run([item, message]), { answer: "Pi Roam", sources: [url] });
   await assert.rejects(run([message]), /no completed web search/);
   await assert.rejects(run([{ ...item, status: "failed" }, message]), /no completed web search/);
+});
+
+test("even an empty child error is a failure, never a page", () => {
+  assert.throws(() => parsePage('{"error":""}'), /extraction failed/);
 });
 
 test("offsets reassemble one snapshot without markers or broken emoji; offset zero refreshes", async () => {
@@ -82,7 +89,7 @@ test("Roam offers both tools in Code Mode, without silently switching providers"
   t.after(() => server.close(ctx));
   const h = await testHarness(server, { plugins: [root] }, ctx);
   t.after(() => h.close(ctx));
-  const code = `text(await api("local__web"));
+  const code = `text(await api("local__web")); text(await api("local__web__tools"));
     try { await tools.local__web__search({query:"example"}); } catch (e) { text(String(e)); }
     try { await tools.local__web__fetch({url:"http://127.1/"}); } catch (e) { text(String(e)); }`;
   h.respond([fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Done")])]);
@@ -90,6 +97,7 @@ test("Roam offers both tools in Code Mode, without silently switching providers"
   const result = h.results()[0]!.text;
   assert.match(result, /local__web__search/);
   assert.match(result, /local__web__fetch/);
+  assert.match(result, /local__web__tools__switch/);
   assert.match(result, /direct OpenAI conversation/);
   assert.match(result, /public Internet addresses/);
   assert.deepEqual(h.errors, []);
@@ -99,4 +107,94 @@ test("Defuddle can load content through an async extractor", async () => {
   const text = await markdown(defuddle, "<html><body></body></html>", "https://wiki.c2.com/?WikiWikiWeb",
     async () => Response.json({ text: "Retrieved from the wiki API." }));
   assert.match(text, /Retrieved from the wiki API/);
+});
+
+test("Codex search respects model limits, accepts a trailing slash and checks the actual endpoint", async () => {
+  const provider = (await loadProvider("openai-codex"))!;
+  const model = provider.getModels().find(m => m.api === "openai-codex-responses")!;
+  const url = "https://example.org/";
+  const result = await search({
+    async completeSimple(_, __, options) {
+      assert.equal(options?.maxTokens, 1024);
+      assert.throws(() => options!.onPayload!({}, { ...model, baseUrl: url }), /built-in/);
+      assert.throws(() => options!.onPayload!({}, { ...model, provider: "other" }), /built-in/);
+      const payload = await options!.onPayload!({ include: ["reasoning.encrypted_content"] }, model);
+      assert.deepEqual((payload as { include: string[] }).include, ["reasoning.encrypted_content", "web_search_call.action.sources"]);
+      for (const item of [{ type: "web_search_call", status: "completed" },
+        { type: "message", content: [null, { annotations: [{ url }] }] }]) {
+        await options!.onProviderStreamEvent!({ type: "response.output_item.done", item }, model);
+      }
+      return fauxAssistantMessage([fauxText("Found")], { stopReason: "length" });
+    },
+  }, { ...model, provider: "held", baseUrl: model.baseUrl + "/", maxTokens: 1024 }, "example");
+  assert.match(result.answer, /^Found\n.*token limit/);
+  assert.deepEqual(result.sources, [url]);
+});
+
+test("interleaved continuations reuse the three most recently read long pages", async () => {
+  const calls: string[] = [];
+  const fetch = pageReader(async url => {
+    calls.push(url);
+    return { url, text: "a".repeat(40_000) + url };
+  });
+  for (const url of ["a", "b", "c"]) await fetch(url);
+  assert.equal((await fetch("a", 40_000)).text, "a");
+  await fetch("d");
+  await fetch("a", 40_000);
+  await fetch("b", 40_000);
+  assert.deepEqual(calls, ["a", "b", "c", "d", "b"]);
+});
+
+// Stub the socket, not read(): every hop still passes through publicAddress and redirect handling.
+const origin = "http://1.1.1.1";
+function transport(t: test.TestContext) {
+  const requests: { method?: string; headers: http.RequestOptions["headers"]; body: string }[] = [];
+  const responses: { statusCode: number; headers: http.IncomingHttpHeaders; body?: Buffer }[] = [];
+  t.mock.method(http, "request", (_: URL, options: http.RequestOptions, respond: (res: Readable) => void) => {
+    const request = { method: options.method, headers: options.headers, body: "" };
+    requests.push(request);
+    return new Writable({
+      write(chunk, _, done) { request.body += chunk; done(); },
+      final(done) {
+        const { body, ...response } = responses.shift()!;
+        respond(Object.assign(Readable.from(body ? [body] : []), response));
+        done();
+      },
+    });
+  });
+  return { requests, responses };
+}
+
+test("redirects keep negotiation headers but never pass secrets or POST data across origins", async t => {
+  const { requests, responses } = transport(t);
+  const safe = { accept: "text/plain", "user-agent": "Pi-Roam" };
+  const headers = { ...safe, authorization: "token", cookie: "session=1", "x-api-key": "key", "content-type": "text/plain" };
+  for (const statusCode of [301, 302, 303, 307, 308]) {
+    for (const cross of [true, false]) {
+      const location = cross ? "http://1.0.0.1/next" : "/next";
+      responses.push({ statusCode, headers: { location } }, { statusCode: 200, headers: {} });
+      const result = await read(origin, { method: "post", headers, body: "private" });
+      assert.equal(result.url, new URL(location, origin).href);
+      const redirected = requests.at(-1)!;
+      if (cross) assert.deepEqual(redirected, { method: "GET", headers: safe, body: "" });
+      else if (statusCode < 307) {
+        assert.equal(redirected.method, "GET");
+        assert.equal(redirected.body, "");
+        assert.deepEqual(redirected.headers, { ...safe, authorization: "token", cookie: "session=1", "x-api-key": "key" });
+      } else assert.deepEqual(redirected, { method: "post", headers, body: "private" });
+    }
+  }
+  responses.push({ statusCode: 302, headers: { location: "http://127.0.0.1" } });
+  await assert.rejects(read(origin), /public Internet/);
+});
+
+test("decodes compressed non-UTF8 pages and bounds decompression", async t => {
+  const { responses } = transport(t);
+  for (const [encoding, compress] of Object.entries({ gzip: gzipSync, br: brotliCompressSync, deflate: deflateSync })) {
+    responses.push({ statusCode: 200, headers: { "content-encoding": encoding, "content-type": 'text/plain; Charset="iso-8859-1"' },
+      body: compress(Buffer.from("café", "latin1")) });
+    assert.equal(await (await read(origin)).text(), "café");
+  }
+  responses.push({ statusCode: 200, headers: { "content-encoding": "gzip" }, body: gzipSync(Buffer.alloc(4_000_001)) });
+  await assert.rejects(read(origin), { code: "ERR_BUFFER_TOO_LARGE" });
 });
