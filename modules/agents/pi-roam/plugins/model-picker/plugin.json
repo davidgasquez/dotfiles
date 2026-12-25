@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.model-picker",
+  "version": "0.1.0",
+  "title": "Model Picker",
+  "description": "Choose a provider, model and thinking level in one searchable picker.",
+  "icon": "smart_toy",
+  "requires": ["pi.providers", "pi.harness"]
+}
