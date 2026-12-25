@@ -32,6 +32,46 @@ export function defaults(id: string, body: unknown) {
   return result;
 }
 
+function checkPersistent(body: unknown): asserts body is Item & { input: Item[] } {
+  if (!record(body) || body.model !== ASTRA || !Array.isArray(body.input) || body.store !== false ||
+      body.stream !== true || body.conversation != null ||
+      body.previous_response_id != null || body.truncation != null || body.background === true) {
+    throw new Error("Persistent Astra needs a stateless, streaming OpenAI Responses request without truncation.");
+  }
+}
+
+// ChatGPT rejects the hosted clock. Codex maps Persistent to the wire effort "disabled"
+// (protocol/src/openai_models/reasoning_effort.rs) and supplies time in developer messages.
+export class ChatGPTRequest {
+  readonly expiresAt: number;
+  connected = false;
+
+  constructor(startedAt: number) {
+    this.expiresAt = startedAt + 24 * 60 * 60 * 1000;
+  }
+
+  payload(body: unknown, now = Date.now()): Item {
+    checkPersistent(body);
+    if (now >= this.expiresAt) throw new Error("Persistent Astra reached its 24-hour deadline. Start a new turn.");
+    const reasoning = record(body.reasoning) ? body.reasoning : {};
+    const reminder = {
+      role: "developer",
+      content: `Persistent mode for this turn. Work through obstacles, test assumptions and verify the requested result. ` +
+        `Keep going while there is meaningful work within scope. Finish when done, or by ${new Date(this.expiresAt).toISOString()} at the latest. ` +
+        `Respect any earlier user deadline.\n<current_time_reminder>It is ${new Date(now).toISOString()}.</current_time_reminder>`,
+    };
+    // Request-only: don't accumulate reminders in history or carry them into fixed-effort turns.
+    return { ...body, input: [...body.input, reminder], reasoning: { ...reasoning, effort: "disabled" } };
+  }
+
+  finish(message: AssistantMessage) {
+    if (message.stopReason === "toolUse" && Date.now() >= this.expiresAt) {
+      message.stopReason = "error";
+      message.errorMessage = "Persistent Astra reached its 24-hour deadline. Stopped before running any tools.";
+    }
+  }
+}
+
 // pi-ai already replays reasoning signatures, assistant phases and tool calls. The four hosted
 // timing items are not message blocks. Store only those items, alongside their original anchors.
 const timing = new Set(["reasoning_deadline", "current_time_reminder", "clock_call", "clock_call_output"]);
@@ -88,11 +128,7 @@ export class PersistentRequest {
   }
 
   payload(body: unknown): Item {
-    if (!record(body) || body.model !== ASTRA || !Array.isArray(body.input) || body.store !== false ||
-        body.stream !== true || body.conversation != null ||
-        body.previous_response_id != null || body.truncation != null || body.background === true) {
-      throw new Error("Persistent Astra needs a stateless, streaming OpenAI Responses request without truncation.");
-    }
+    checkPersistent(body);
     const tools = Array.isArray(body.tools) ? [...body.tools] : [];
     if (!tools.some(t => t.type === "clock")) tools.push({ type: "clock" });
     const include = new Set(Array.isArray(body.include) ? body.include : []);

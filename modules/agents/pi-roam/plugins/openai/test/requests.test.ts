@@ -6,7 +6,7 @@ import { fauxAssistantMessage, fauxText, loadProvider, normalizeContext, type Me
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { type InterfaceHeld } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ASTRA, Mode } from "../plugin.ts";
-import { defaults, direct, PersistentRequest } from "../requests.ts";
+import { ChatGPTRequest, defaults, direct, PersistentRequest } from "../requests.ts";
 import { openAIAccount, observeOnce } from "../worker.ts";
 
 const deadline = { type: "reasoning_deadline", id: "rd_1", reason: "activated", deadline: "2027-01-02T00:00:00Z" };
@@ -17,6 +17,14 @@ const reasoning = { type: "reasoning", id: "rs_1", encrypted_content: "opaque", 
 const call = { type: "function_call", id: "fc_1", call_id: "call_2", name: "check", arguments: "{}", status: "completed" };
 const comment = { type: "message", role: "assistant", id: "msg_1", phase: "commentary", status: "completed",
   content: [{ type: "output_text", text: "Checking.", annotations: [] }] };
+
+function completion(id: string, output: unknown[]) {
+  const response = { id, status: "completed", output };
+  const events = [{ type: "response.created", response },
+    ...output.map((item, output_index) => ({ type: "response.output_item.done", item, output_index })),
+    { type: "response.completed", response }];
+  return new Response(events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
+}
 
 test("Fast by capability, preserving existing overrides and JSON output", () => {
   const text = { format: { type: "json_schema" } };
@@ -53,11 +61,7 @@ test("real pi-ai Responses encoder and SSE parser replay the hosted clock across
       assert.equal(body.input.length, 1);
       assert.equal(body.store, false);
       assert.deepEqual(body.include, ["reasoning.encrypted_content"]);
-      const response = { id: "resp_1", status: "completed", output };
-      const events = [{ type: "response.created", response },
-        ...output.map((item, output_index) => ({ type: "response.output_item.done", item, output_index })),
-        { type: "response.completed", response }];
-      return new Response(events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
+      return completion("resp_1", output);
     },
   });
   assert.equal(provider.streamSimple, original);
@@ -94,6 +98,50 @@ test("real pi-ai Responses encoder and SSE parser replay the hosted clock across
   const unknown = new PersistentRequest(provider.id, [legacy]);
   assert.equal(unknown.recover(legacy), false);
   assert.deepEqual(unknown.payload({ ...body, input }).input, input);
+});
+
+test("ChatGPT sign-in uses Codex effort and local time across tool calls without hosted clock items", async () => {
+  const provider = (await loadProvider("openai"))!;
+  const model = provider.getModels().find(m => m.id === ASTRA)!;
+  const start = Date.now();
+  const messages: Message[] = [{ role: "user", content: "Check", timestamp: start }];
+  for (const round of [1, 2]) {
+    const request = new ChatGPTRequest(start);
+    observeOnce(provider, messages.at(-1)!, request);
+    const answer = await provider.streamSimple(model, normalizeContext({ messages }), {
+      apiKey: "dummy-oauth-token", reasoning: "high", maxRetries: 0,
+      onPayload(body) { return defaults(ASTRA, body); },
+      async fetch(_url, init) {
+        const body = JSON.parse(String(init?.body));
+        assert.deepEqual(body.reasoning, { summary: "auto", effort: "disabled" });
+        assert.equal(body.service_tier, "priority");
+        assert.equal(body.tools, undefined);
+        assert.deepEqual(body.input.map((item: { type?: string; role?: string }) => item.role ?? item.type),
+          round === 1 ? ["user", "developer"] : ["user", "function_call", "function_call_output", "developer"]);
+        const prompt = body.input.at(-1).content;
+        assert.ok(prompt.includes(new Date(start + 86400000).toISOString()));
+        assert.match(prompt, /<current_time_reminder>/);
+        const item = round === 1 ? call : { ...comment, phase: "final_answer" };
+        return completion(`resp_${round}`, [item]);
+      },
+    }).result();
+    request.finish(answer);
+    assert.equal(answer.stopReason, round === 1 ? "toolUse" : "stop", answer.errorMessage);
+    assert.ok(!("openaiClock" in answer));
+    if (round === 1) messages.push(answer, { role: "toolResult", toolName: "check", toolCallId: "call_2|fc_1", isError: false,
+      content: [{ type: "text", text: "ok" }], timestamp: Date.now() });
+  }
+});
+
+test("ChatGPT cannot renew a turn by retrying or start tools past the cutoff", () => {
+  const body = { model: ASTRA, input: [], store: false, stream: true, tools: [{ type: "function", name: "check" }] };
+  const request = new ChatGPTRequest(0);
+  assert.deepEqual(request.payload(body, 86399999).tools, body.tools);
+  assert.throws(() => request.payload(body, 86400000), /24-hour deadline/);
+  assert.throws(() => request.payload({ ...body, store: true }, 0), /stateless/);
+  const message = fauxAssistantMessage([], { stopReason: "toolUse" });
+  request.finish(message);
+  assert.equal(message.stopReason, "error");
 });
 
 test("refuses incompatible requests and fails closed before tools if no deadline arrives", () => {
@@ -205,6 +253,7 @@ test("account routing uses the held provider, not a model name or project-specif
     account("chatgpt", "oauth", "openai"), account("azure", "api_key", "azure"),
     account("denied", "api_key", "openai", false),
   ] as unknown as readonly InterfaceHeld<typeof ModelProvider>[];
-  for (const id of ["one", "two", "chatgpt"]) assert.equal(openAIAccount(holding, id), true);
-  for (const id of ["azure", "denied", "unknown"]) assert.equal(openAIAccount(holding, id), false);
+  for (const id of ["one", "two"]) assert.equal(openAIAccount(holding, id), "api_key");
+  assert.equal(openAIAccount(holding, "chatgpt"), "oauth");
+  for (const id of ["azure", "denied", "unknown"]) assert.equal(openAIAccount(holding, id), undefined);
 });

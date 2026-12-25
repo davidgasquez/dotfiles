@@ -4,7 +4,9 @@ import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { admitBySessionAccess, defineExtension, GenerationTask, hook, LiveDoc, type Message, type SimpleStreamOptions } from "@earendil-works/pi-roam/v1/worker";
 import { HarnessPlugins, type InterfaceHeld, SessionHarness, SessionSettings, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ASTRA, Choice, messages as labels, Mode, openai, Setting, Target } from "./plugin.ts";
-import { defaults, direct, PersistentRequest } from "./requests.ts";
+import { ChatGPTRequest, defaults, direct, PersistentRequest } from "./requests.ts";
+
+type AstraRequest = ChatGPTRequest | PersistentRequest;
 
 const Saved = openai.document("saved", {
   version: 1, schema: obj({ target: union([Target, nul()]) }), initial: () => ({ target: null }),
@@ -18,9 +20,9 @@ const Store = openai.local("store", {
 type Accounts = readonly InterfaceHeld<typeof ModelProvider>[];
 export function openAIAccount(accounts: Accounts, id: string) {
   const row = accounts.find(t => t.thing === id);
-  if (!row?.granted.has("use")) return false;
-  // Both ChatGPT OAuth and API keys use the same direct Responses endpoint.
-  return row.ref.info.value.providerType === "openai";
+  if (!row?.granted.has("use")) return;
+  const { providerType, method } = row.ref.info.value;
+  if (providerType === "openai") return method;
 }
 
 // Cache warming keeps the stream callback but not onPayload. Give it only a
@@ -36,7 +38,7 @@ function streamObserver(slot: { current?: PersistentRequest }, next: SimpleStrea
 // Durable exposes an outbound payload hook but no raw SSE hook. Bind pi-ai's stream observer to
 // exactly one generation using a private message identity. No replacement provider, extra request,
 // credential lookup, or global fetch patch. Restore the held method before dispatch (also on abort).
-export function observeOnce(provider: Provider, marker: Message, request: PersistentRequest) {
+export function observeOnce(provider: Provider, marker: Message, request: AstraRequest) {
   const original = provider.streamSimple;
   const restore = () => { if (provider.streamSimple === wrapped) provider.streamSimple = original; };
   const wrapped: Provider["streamSimple"] = (model, transcript, options) => {
@@ -44,9 +46,14 @@ export function observeOnce(provider: Provider, marker: Message, request: Persis
     restore();
     if (model.id !== ASTRA || !direct(model)) throw new Error("Persistent Astra requires direct OpenAI Responses.");
 
-    const slot: { current?: PersistentRequest } = { current: request };
+    const slot: { current?: PersistentRequest } = {};
+    let signal = options?.signal;
+    if (request instanceof ChatGPTRequest) {
+      const cutoff = AbortSignal.timeout(Math.max(0, request.expiresAt - Date.now()));
+      signal = signal ? AbortSignal.any([signal, cutoff]) : cutoff;
+    } else slot.current = request;
     const stream = original.call(provider, model, transcript, {
-      ...options,
+      ...options, signal,
       // Durable reports and skips hook exceptions. Reject here, in pi-ai, before the HTTP request.
       async onPayload(payload, sent) {
         if (sent.provider !== "openai" || sent.id !== ASTRA || !direct(sent)) {
@@ -56,7 +63,7 @@ export function observeOnce(provider: Provider, marker: Message, request: Persis
         const body = await options?.onPayload?.(payload, sent) ?? payload;
         return request.payload(body);
       },
-      onProviderStreamEvent: streamObserver(slot, options?.onProviderStreamEvent),
+      onProviderStreamEvent: slot.current ? streamObserver(slot, options?.onProviderStreamEvent) : options?.onProviderStreamEvent,
     });
     const detach = () => { delete slot.current; };
     void stream.result().then(detach, detach);
@@ -98,7 +105,7 @@ export default defineFacet(host => {
       return { target, enabled: same(state.target, target) };
     });
 
-    let pending: { conversation: number; task: number; request: PersistentRequest; restore: () => void } | undefined;
+    let pending: { conversation: number; task: number; request: AstraRequest; restore: () => void } | undefined;
     const clear = () => { pending?.restore(); pending = undefined; };
     self.open(async () => ({}), clear);
     self.contribute(HarnessPlugins, [defineExtension({
@@ -112,13 +119,22 @@ export default defineFacet(host => {
           if (active || pending?.conversation === api.conversationId) clear();
           if (!active) return;
           const { model } = await api.agent(ctx);
-          if (model?.modelId !== ASTRA || model.provider !== target.provider ||
-              !openAIAccount(held.value, model.provider)) return;
+          if (model?.modelId !== ASTRA || model.provider !== target.provider) return;
+          const method = openAIAccount(held.value, model.provider);
+          if (!method) return;
           const run = (await api.snapshot(LiveDoc, api.conversationId, ctx))?.run;
           if (run?.first === undefined) return;
-          const request = new PersistentRequest(model.provider, messages, run.first);
+          let request: AstraRequest;
+          if (method === "oauth") {
+            // Durable retains the original entry across tool rounds, retries and compaction.
+            const startedAt = (await api.entry(run.first, ctx))?.model?.[0]?.timestamp;
+            if (startedAt === undefined) return;
+            request = new ChatGPTRequest(startedAt);
+          } else {
+            request = new PersistentRequest(model.provider, messages, run.first);
+          }
           // If compaction removed even the latest tool round, recover only this run's cutoff.
-          if (run.turns && !request.deadline) {
+          if (request instanceof PersistentRequest && run.turns && !request.deadline) {
             let cursor;
             do {
               const page = await api.entries({ minEntryId: run.first, order: "descending" }, 8, cursor, ctx);
