@@ -8,7 +8,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # Browser tests also load sibling plugins. Keep TypeScript output and test edits off the live Pi.
-tar -C modules/agents/pi-roam --exclude=node_modules -cf - plugins | tar -C "$work" -xf -
+tar -C modules/agents/pi-roam --exclude=node_modules -cf - plugins session-read.test.mjs | tar -C "$work" -xf -
 ln -s "$roam/lib/pi-roam/node_modules" "$work/node_modules"
 # Use the same helpers as Home Manager, even before activation.
 defuddle=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#defuddle)
@@ -49,4 +49,4 @@ EOF
   export TEST_THEME="$PWD/catppuccin" TEST_FAST="$PWD/fast-sessions"
 fi
 node --import @earendil-works/pi-roam/v1/testing/register --test --test-concurrency=3 \
-  --test-timeout=120000 '*/test/*.test.ts' '*/test/*.test.mjs' '*/*.test.mjs'
+  --test-timeout=120000 ../session-read.test.mjs '*/test/*.test.ts' '*/test/*.test.mjs' '*/*.test.mjs'

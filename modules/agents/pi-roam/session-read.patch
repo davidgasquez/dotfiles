@@ -1,0 +1,187 @@
+diff --git a/plugins/context/history-read.ts b/plugins/context/history-read.ts
+index 1a62d82..4c0469d 100644
+--- a/plugins/context/history-read.ts
++++ b/plugins/context/history-read.ts
+@@ -1,23 +1,31 @@
+-// Reads a bounded page of original Durable entries of the calling conversation.
++// Reads a bounded page of original Durable entries of the calling conversation or another session.
+ 
+ import { Buffer } from "node:buffer";
+ import {
+ 	arr,
++	bool,
+ 	checkValue,
+ 	described,
+ 	int,
+ 	invalid,
++	method,
+ 	obj,
+ 	oneOf,
+ 	opt,
++	Server,
++	SessionId,
+ 	type Static,
+ 	str,
+ } from "@earendil-works/pi-roam/v1";
++import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+ import { HistoryEntryId } from "@earendil-works/pi-roam/v1/search";
+ import type { ConversationId, EntryId, EntryRecord, Tx } from "@earendil-works/pi-roam/v1/worker";
++import { HistoryExcerpt } from "./history-excerpts.ts";
++import { contextPlugin } from "./plugin.ts";
+ import { READ_TOOL, SEARCH_TOOL } from "./own.ts";
+ 
+ /** Arguments to read selected entries, an ascending range, or the tail before the current context. */
+ export const ReadParameters = obj({
++	session: opt(described(SessionId, "Range only: read the main conversation of this live session (requires Viewer).")),
+ 	mode: described(oneOf("items", "range", "tail"), "Read exact items, a range, or the tail before current context."),
+ 	entries: opt(
+@@ -37,4 +45,24 @@ const RangeCursor = obj({ from: HistoryEntryId, to: opt(HistoryEntryId) });
+ type RangeCursor = Static<typeof RangeCursor>;
+ 
++// Workers cannot reach other workers. Only quoted entries cross the server boundary.
++export const SessionRange = contextPlugin.remote("session-range", {
++	version: 1,
++	params: { session: SessionId },
++	hostAddress: () => Server(),
++	admission: obj({}),
++	methods: {
++		read: method(
++			ReadParameters,
++			obj({
++				conversation: ConversationKey,
++				entries: arr(HistoryExcerpt),
++				truncated: bool(),
++				next: opt(HistoryEntryId),
++				to: opt(HistoryEntryId),
++			}),
++		),
++	},
++});
++
+ type ReadPage = {
+ 	records: readonly EntryRecord[];
+@@ -100,10 +128,15 @@ async function items(
+ }
+ 
+-async function range(tx: Tx, conversationId: ConversationId, args: ReadParameters): Promise<ReadPage> {
++export function rangeBounds(args: ReadParameters) {
++	if (args.mode !== "range") throw invalid("args", "context: use range with session");
+ 	const cursor = args.cursor === undefined ? undefined : decodeCursor(args.cursor);
+ 	const from = cursor?.from ?? args.from;
+ 	if (from === undefined) throw invalid("args", "context: range needs from (or a cursor)");
+ 	const to = args.to ?? cursor?.to;
+-	const limit = args.limit ?? 20;
++	return { from, to, limit: args.limit ?? 20 };
++}
++
++async function range(tx: Tx, conversationId: ConversationId, args: ReadParameters): Promise<ReadPage> {
++	const { from, to, limit } = rangeBounds(args);
+ 	const page = await tx.scanEntries(
+ 		{ conversationId, minEntryId: from, ...(to === undefined ? {} : { maxEntryId: to }), order: "ascending" },
+diff --git a/plugins/context/history-tools.ts b/plugins/context/history-tools.ts
+index 56e0589..c2ee6ee 100644
+--- a/plugins/context/history-tools.ts
++++ b/plugins/context/history-tools.ts
+@@ -30,5 +30,5 @@ import {
+ import { type CodeModeTool, defineTool } from "@earendil-works/pi-roam/v1/worker/harness";
+ import { excerptAuthor, excerptPage, HistoryExcerpt, linePrefix } from "./history-excerpts.ts";
+-import { ReadParameters, rangeCursor, readEntries } from "./history-read.ts";
++import { ReadParameters, SessionRange, rangeCursor, readEntries } from "./history-read.ts";
+ import { READ_TOOL, SEARCH_TOOL } from "./own.ts";
+ 
+@@ -220,5 +220,5 @@ export function historyRead(): CodeModeTool {
+ 		name: READ_TOOL,
+ 		description:
+-			"Read quoted transcript entries from this conversation; shows tool names, not their arguments or results. " +
++			"Read quoted transcript entries here or by session ID; shows tool names, not their arguments or results. " +
+ 			"Read items with optional neighbors, a range with a continuation cursor, or the tail before your current context. " +
+ 			"At most 50,000 characters of quoted lines per call (about 12k tokens).",
+@@ -234,9 +234,14 @@ export function historyRead(): CodeModeTool {
+ 		replay: "safe",
+ 		execute: async (args, api, context) => {
+-			const read = await api.commit((tx) => readEntries(tx, api.conversationId, args), context);
+-			const { entries, truncated, omitted } = excerptPage(read.records);
++			const { session, ...query } = args;
++			const read = session === undefined
++				? await api.commit((tx) => readEntries(tx, api.conversationId, args), context)
++				: await chord(async ctx => (await ctx.get(SessionRange, { session })).read(query, ctx), context);
++			const page = "records" in read ? excerptPage(read.records) : read;
++			const { entries, truncated } = page;
++			const omitted = "omitted" in page ? page.omitted : undefined;
+ 			const nextEntry = args.mode === "range" ? (omitted ?? read.next) : undefined;
+ 			const next = nextEntry === undefined ? undefined : rangeCursor(nextEntry, read.to);
+-			const notes = read.note === undefined ? [] : [read.note];
++			const notes = "note" in read && read.note ? [read.note] : [];
+ 			if (truncated) notes.push("Output budget reached: later text was cut. Use range to read other entries.");
+ 			if (next !== undefined) notes.push(`More: ${READ_TOOL} mode range with cursor "${next}".`);
+@@ -245,5 +250,5 @@ export function historyRead(): CodeModeTool {
+ 					? notes.join("\n") || "No entries."
+ 					: quoted(
+-							conversationKey(api.conversationId),
++							"conversation" in read ? read.conversation : conversationKey(api.conversationId),
+ 							entries.map((entry) => linePrefix(entry) + entry.text),
+ 							notes,
+@@ -256,5 +261,5 @@ export function historyRead(): CodeModeTool {
+ 					truncated,
+ 					notes,
+-					...(read.boundary === undefined ? {} : { boundary: read.boundary }),
++					...("boundary" in read && read.boundary !== undefined ? { boundary: read.boundary } : {}),
+ 					...(next === undefined ? {} : { next }),
+ 				},
+diff --git a/plugins/context/server.ts b/plugins/context/server.ts
+index bc16fd1..44a3597 100644
+--- a/plugins/context/server.ts
++++ b/plugins/context/server.ts
+@@ -4,6 +4,10 @@
+ // thing by the base. The plugin makes no thing itself but through its `seed`.
+ 
+-import { arr, defineFacet, obj } from "@earendil-works/pi-roam/v1";
+-import { thingServer } from "@earendil-works/pi-roam/v1/server";
++import { allow, arr, constant, defineFacet, deny, forbidden, obj, until } from "@earendil-works/pi-roam/v1";
++import { callerKey, ServerRuntime, SessionAccess, thingServer } from "@earendil-works/pi-roam/v1/server";
++import { AgentConversation, AgentKind } from "@earendil-works/pi-roam/v1/sessions";
++import type { EntryRecord } from "@earendil-works/pi-roam/v1/worker";
++import { excerptPage } from "./history-excerpts.ts";
++import { rangeBounds, SessionRange } from "./history-read.ts";
+ import { CONTEXT_SWITCHES, ContextSwitch, ContextToolsKind, DEFAULT_SEARCH_LIMIT, SearchLimit } from "./contract.ts";
+ import { contextPlugin } from "./plugin.ts";
+@@ -24,4 +28,29 @@ const inKindOrder = (names: readonly string[]): ContextSwitch[] =>
+ 
+ export default defineFacet((host) => {
++	host.serve(SessionRange, ({ session }, principal, _admitted, self) => {
++		const runtime = self.registry(ServerRuntime);
++		const caller = callerKey(principal);
++		return {
++			read: (args, ctx) => runtime.value.host.root(async root => {
++				const { from, to, limit } = rangeBounds(args);
++				// The server reaches the other worker. Check the caller's Read before and after the call.
++				const { answer } = await root.get(SessionAccess, { session, callerKey: caller });
++				const access = answer.value;
++				if (!access?.ticks.includes("read")) throw forbidden("context: no transcript access");
++				const agent = await root.get(AgentKind.contract, { workspace: session, thing: access.agentThing });
++				const conversation = (await until(agent.main, key => key !== null, root))!;
++				const transcript = await root.get(AgentConversation, { session, conversation });
++				const { items } = await transcript.entries!(
++					{ order: "ascending", minEntry: from, ...(to && { maxEntry: to }), limit: limit + 1 }, root,
++				);
++				if (!answer.value?.ticks.includes("read")) throw forbidden("context: no transcript access");
++				const records = items as EntryRecord[];
++				const { entries, truncated, omitted } = excerptPage(records.slice(0, limit));
++				const next = omitted ?? records[limit]?.id;
++				return { conversation, entries, truncated, ...(next && { next }), ...(to && { to }) };
++			}, ctx),
++		};
++	}, { admit: (_, p) => constant(p.kind === "worker" ? allow({}) : deny("context: workers only")) });
++
+ 	thingServer(host, ContextToolsKind, {
+ 		values: [ContextSettings],
+diff --git a/plugins/sessions/session-expansion.ts b/plugins/sessions/session-expansion.ts
+index b5ea621..7775c17 100644
+--- a/plugins/sessions/session-expansion.ts
++++ b/plugins/sessions/session-expansion.ts
+@@ -41,4 +41,5 @@ export function sessionMentionWorker(self: FacetSelf): void {
+ 			const text = [
+ 				`Session "${own.name}" (${session}), in ${above.join(" › ")}.`,
++				`Read its main conversation: pi__context__tools__read({ session: "${session}", mode: "range", from: 1 }). Keep session when paging with cursor.`,
+ 				`Its things: ${agentTool(Workspace.name, "things")}({ workspace: "${session}" }).`,
+ 			].join("\n");

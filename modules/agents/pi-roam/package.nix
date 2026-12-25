@@ -72,6 +72,21 @@ stdenvNoCC.mkDerivation {
     # Roam loads built-in web facets from source. Keep its published plugin types in sync.
     patch -d "$roam" -p1 --fuzz=0 < ${./composer-thinking.patch}
     cp "$roam/plugins/providers/thinking-mode.d.ts" "$roam/dist/plugins/providers/"
+
+    # Personal Pi: agents default to Viewer on live sessions only. Never undo an
+    # explicit None. The CLI bundles AccessRules; the test server imports it directly.
+    viewer='
+      if (who.audience === "agents" && role === NO_ROLE && this.#line(workspace)?.kind === "pi.sessions.session") {
+        const allowed = ({at}) => this.reads.roles.get({at, partyKey: parties.own})?.role !== "none";
+        if (this.walkOf(workspace)?.every(allowed)) role = { ...NO_ROLE, role: "viewer" };
+      }
+    '
+    anchor='return line2!==void 0&&memo?.set(who,line2,role),role'
+    substituteInPlace "$roam/dist/main.js" --replace-fail "$anchor" "$viewer$anchor"
+    anchor='if (line !== undefined)
+                memo?.set(who, line, role);'
+    substituteInPlace "$roam/dist/src/things/access-rules.js" --replace-fail "$anchor" "$viewer$anchor"
+    patch -d "$roam" -p1 --fuzz=0 < ${./session-read.patch}
     makeWrapper "$root/node/bin/node" "$out/bin/pi-roam" --add-flags "$roam/dist/pi-roam.js"
     install -Dm644 "$roam/src/web/public/icons/icon-512.png" \
       "$out/share/icons/hicolor/512x512/apps/pi-roam.png"

@@ -23,7 +23,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Thread Memory](memory/README.md) | Lets agents and subagents search all indexed threads, including private and archived ones. For a trusted personal Pi only. | `local.memory` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI or OpenAI Codex account and reads public pages as Markdown. | `local.web` |
 
-Agent actions use `david__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Chrome and Web have per-place switches under **Settings → Agent tools**. Thread Memory is global: turn it off under **Plugins** before sharing your Pi. Pi Roam reserves `pi.*` for shipped plugins.
+Agent actions use `david__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Chrome and Web have per-place switches under **Settings → Agent tools**. Thread Memory is global. Before sharing this personal Pi, disable it under **Plugins** and remove the independent Viewer default in `modules/agents/pi-roam/package.nix`: agents can read other live sessions (including private ones) through native `@` mentions even without Thread Memory. Pi Roam reserves `pi.*` for shipped plugins.
 
 ## Maintaining the plugins
 
