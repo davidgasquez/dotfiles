@@ -1,5 +1,9 @@
 # Sidebar Chevron
 
+Drag a project name above or below a sibling to reorder it with its sessions.
+Order is local to this browser and person. New projects appear last after a
+custom sort. Dragging into chat still inserts a mention.
+
 Hover a project row or focus it with the keyboard to reveal **+**, **⋯** and
 the expand/collapse arrow. **+** opens the new-session composer with that
 project selected. It appears only where you can create sessions. The controls

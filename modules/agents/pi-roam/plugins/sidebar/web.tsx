@@ -5,18 +5,20 @@ import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { AddIcon, createPortal, MakeElsewhere, useMessages, useNarrowViewport, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailSections, type RailModel } from "@earendil-works/pi-roam/v1/web/coding";
 import { memo, useLayoutEffect, useRef, useState } from "react";
+import { useProjectOrder } from "./order.ts";
 import { messages, sidebarPlugin } from "./plugin.ts";
 import "./sidebar.css";
 
-const NewSession = memo(function NewSession({
+const ProjectRow = memo(function ProjectRow({
   source, workspace, row, group,
 }: { source: RailModel["source"]; workspace: WorkspaceId; row: Element; group: Element }) {
   const { t } = useMessages(messages);
   const narrow = useNarrowViewport();
   const start = useRegistry(MakeElsewhere)?.get(SessionWorkspace.name);
   const facts = source.useFacts(workspace);
-  const ready = !!(start && facts.kind === "ready" && facts.value.kind === Project.name &&
-    facts.value.makes.includes(SessionWorkspace.name));
+  const project = facts.kind === "ready" && facts.value.kind === Project.name;
+  useProjectOrder(row, workspace, project);
+  const ready = !!(start && project && facts.value.makes.includes(SessionWorkspace.name));
   useLayoutEffect(() => {
     if (!ready) return;
     group.setAttribute("data-sidebar-has-new", "");
@@ -116,7 +118,7 @@ function ProjectActions({ model }: { model: RailModel }) {
   return <>
     <span hidden ref={marker} />
     {targets.map(({ workspace, row, group }) => createPortal(
-      <NewSession source={model.source} workspace={workspace} row={row} group={group} />, group, workspace,
+      <ProjectRow source={model.source} workspace={workspace} row={row} group={group} />, group, workspace,
     ))}
   </>;
 }

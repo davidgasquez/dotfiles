@@ -70,3 +70,41 @@ it("skips session-only folds and retargets + when the drawer replaces the row", 
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+it("drags whole projects in both directions and remembers their order after reload", { skip: BROWSER_SKIP, timeout: 45000 }, async () => {
+  const context = withAbortSignal(AbortSignal.timeout(40000), BACKGROUND_CONTEXT);
+  const page = await openPage({ plugins: [join(import.meta.dirname, "..")], as: owner, viewport: DESKTOP }, context);
+  const { browser, server, as } = page;
+  try {
+    const { a, b, session } = await server.host.root(async ctx => {
+      const things = await ctx.get(Things, {});
+      const workspace = await things.pi({}, ctx);
+      const by = { kind: "person", person: as.person } as const;
+      const make = async (name: string) => (await makeWorkspace(things, Project, {
+        workspace, name, by, input: { folder: server.home },
+      }, ctx)).workspace;
+      const a = await make("Alpha");
+      const b = await make("Beta");
+      const session = await makeWorkspace(things, SessionWorkspace, {
+        workspace: b, name: "Session", by, input: {},
+      }, ctx);
+      return { a, b, session: session.workspace };
+    }, context);
+    const row = (id: string) => `[data-coding-row="${id}"]`;
+    const above = (x: string, y: string) => browser.wait(`document.querySelector('${row(x)}')?.getBoundingClientRect().top < document.querySelector('${row(y)}')?.getBoundingClientRect().top`);
+    await page.open("/?app=pi.coding.app");
+    await browser.wait(`document.querySelectorAll('[data-sidebar-project]').length === 2`);
+    if (!await browser.evaluate(`!!document.querySelector('${row(session)}')`)) await browser.click(`[data-coding-fold="${b}"]`);
+    await above(a, b);
+    await above(b, session);
+    const first = await browser.box(row(a));
+    await browser.drag(row(b), first.x + 30, first.y + 4);
+    await above(session, a);
+    await page.open("/?app=pi.coding.app");
+    await above(b, a);
+    const last = await browser.box(row(a));
+    await browser.drag(row(b), last.x + 30, last.y + last.height - 4);
+    await above(a, b);
+    assert.deepEqual(browser.errors, []);
+  } finally { await page.close(BACKGROUND_CONTEXT); }
+});

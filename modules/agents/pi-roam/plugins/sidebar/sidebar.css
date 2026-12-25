@@ -88,3 +88,18 @@
     }
   }
 }
+
+/* Keep keyboard traversal in visual order. A drop line never changes row height. */
+[data-coding-level] > ul:has(> [data-sidebar-project]) { reading-flow: flex-visual; }
+[data-sidebar-drop] { position: relative; }
+[data-sidebar-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: .5rem;
+  block-size: 2px;
+  border-radius: 2px;
+  background: var(--semantic-color-focus-halo);
+  pointer-events: none;
+}
+[data-sidebar-drop="before"]::after { top: 0; }
+[data-sidebar-drop="after"]::after { bottom: 0; }

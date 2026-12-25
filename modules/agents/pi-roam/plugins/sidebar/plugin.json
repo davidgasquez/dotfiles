@@ -3,7 +3,7 @@
   "name": "david.sidebar",
   "title": "Sidebar Chevron",
   "version": "0.1.0",
-  "description": "Start sessions from project rows and keep workspace icons visible beside the name.",
+  "description": "Drag to reorder projects locally, start sessions from their rows and keep workspace icons visible.",
   "icon": "chevron_right",
   "requires": ["pi.coding", "pi.sessions"]
 }
