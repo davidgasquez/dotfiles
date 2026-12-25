@@ -3,11 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { Icons } from "../plugin.ts";
-import { BACKGROUND_CONTEXT, SIGN_IN_STORAGE, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { Icons, ProjectDefault } from "../plugin.ts";
+import { BACKGROUND_CONTEXT, SIGN_IN_STORAGE, withAbortSignal, Workspace } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { BROWSER_SKIP, Browser, DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP, Browser, DESKTOP, openPage, owner, PHONE, TEST_MODEL_PROVIDER, testHarness } from "@earendil-works/pi-roam/v1/testing";
 
 it("loads a saved icon, syncs changes to a phone and restores Automatic",
   { skip: BROWSER_SKIP, timeout: 35000 }, async t => {
@@ -18,7 +18,7 @@ it("loads a saved icon, syncs changes to a phone and restores Automatic",
     for (let i = 0; i < 20; i++) await mkdir(join(folder, `dir-${i}`));
     const favicon = join(folder, "favicon.svg");
     await writeFile(favicon, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="8" height="8"/></svg>');
-    const page = await openPage({ plugins: [join(import.meta.dirname, "..")], as: owner, viewport: DESKTOP }, context);
+    const page = await openPage({ plugins: [join(import.meta.dirname, ".."), TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
     const { server, browser, as: by } = page;
     t.after(() => page.close(BACKGROUND_CONTEXT));
     const id = await server.host.root(async ctx => {
@@ -77,7 +77,15 @@ it("loads a saved icon, syncs changes to a phone and restores Automatic",
     await browser.evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === '🚀').click()`);
     await phone.wait(`${title}?.textContent === '🚀'`);
 
-    // Work on and the rail request Automatic at once. One download feeds both.
+    // A personal icon wins on both devices. Resetting it reveals the shared one before discovery.
+    const agent = await testHarness(server, { plugins: [] }, context);
+    t.after(() => agent.close(BACKGROUND_CONTEXT));
+    await client.root(async ctx => (await ctx.get(Workspace, { workspace: id })).setRole!({
+      party: { kind: "agent", session: agent.session }, role: "editor",
+    }, ctx), context);
+    const setDefault = (icon: string | null) => agent.host.root(async ctx =>
+      (await ctx.get(ProjectDefault, { workspace: id })).set({ icon }, ctx), context);
+    await setDefault("🎧");
     await browser.click(row);
     const where = `document.querySelector('[data-coding-where="${id}"] [data-project-icon]')`;
     await browser.wait(`${where}?.textContent === '🚀'`);
@@ -87,6 +95,11 @@ it("loads a saved icon, syncs changes to a phone and restores Automatic",
     assert.equal(await phone.evaluate(downloads), 0);
     await picker();
     await browser.evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Automatic').click()`);
+    await browser.wait(`${icon}?.textContent === '🎧' && ${where}?.textContent === '🎧'`);
+    await phone.wait(`${title}?.textContent === '🎧'`);
+    assert.equal(await browser.evaluate(downloads), 0);
+    // Work on and the rail request Automatic at once. One download feeds both.
+    await setDefault(null);
     await browser.wait(`${icon}?.querySelector('img')?.naturalWidth === 64 && ${where}?.querySelector('img')?.naturalWidth === 64`);
     await phone.wait(`${title}?.querySelector('img')?.naturalWidth === 64`);
     assert.equal(await browser.evaluate(downloads), 1);

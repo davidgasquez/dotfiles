@@ -21,21 +21,23 @@ async function sizedSvg(blob: Blob) {
   return new Blob([new XMLSerializer().serializeToString(root)], { type: "image/svg+xml" });
 }
 
+export async function checkPng(blob: Blob) {
+  const header = new DataView(await blob.slice(0, 24).arrayBuffer());
+  if (blob.size < 45 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
+    header.getUint32(8) !== 13 || header.getUint32(12) !== 0x49484452) throw Error("Invalid PNG");
+  dimensions(header.getUint32(16), header.getUint32(20));
+  // Some decoders accept an incomplete stream. Require PNG's final IEND.
+  const end = new DataView(await blob.slice(-12).arrayBuffer());
+  if (end.getUint32(0) || end.getUint32(4) !== 0x49454e44 || end.getUint32(8) !== 0xae426082) throw Error("Truncated PNG");
+}
+
 // Load SVG in the browser's image-only context (never inject markup), then
 // keep just a 64px transparent raster, not a local path, active SVG or huge file.
 export async function thumbnail(blob: Blob, name: string): Promise<string> {
   if (!blob.size || blob.size > MAX_BYTES || !/\.(svg|png)$/i.test(name)) throw Error("Unsupported icon");
   const svg = /\.svg$/i.test(name);
   if (svg) blob = await sizedSvg(blob);
-  else {
-    const header = new DataView(await blob.slice(0, 24).arrayBuffer());
-    if (blob.size < 45 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
-      header.getUint32(8) !== 13 || header.getUint32(12) !== 0x49484452) throw Error("Invalid PNG");
-    dimensions(header.getUint32(16), header.getUint32(20));
-    // Some decoders accept an incomplete stream. Require PNG's final IEND.
-    const end = new DataView(await blob.slice(-12).arrayBuffer());
-    if (end.getUint32(0) || end.getUint32(4) !== 0x49454e44 || end.getUint32(8) !== 0xae426082) throw Error("Truncated PNG");
-  }
+  else await checkPng(blob);
   const url = URL.createObjectURL(blob.slice(0, blob.size, svg ? "image/svg+xml" : "image/png"));
   try {
     const image = new Image();

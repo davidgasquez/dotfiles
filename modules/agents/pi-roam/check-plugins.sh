@@ -13,10 +13,12 @@ ln -s "$roam/lib/pi-roam/node_modules" "$work/node_modules"
 # Use the same helpers as Home Manager, even before activation.
 defuddle=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#defuddle)
 playwright=$(nix build --no-link --print-out-paths .#pi-roam.playwright-core)
+librsvg=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#librsvg)
 export XDG_DATA_HOME="$work/data"
 mkdir -p "$XDG_DATA_HOME/pi-roam"
 ln -s "$defuddle/lib/node_modules/defuddle" "$XDG_DATA_HOME/pi-roam/defuddle"
 ln -s "$playwright" "$XDG_DATA_HOME/pi-roam/playwright-core"
+ln -s "$librsvg/bin/rsvg-convert" "$XDG_DATA_HOME/pi-roam/rsvg-convert"
 projects=()
 for manifest in "$work"/plugins/*/plugin.json; do
   dir=${manifest%/*}

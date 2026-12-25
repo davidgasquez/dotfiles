@@ -5,9 +5,15 @@ const Icon = nullable(str({ max: 65535 }));
 export const Choice = obj({ chosen: bool(), icon: Icon });
 export const Update = obj({ icon: Icon });
 export const Icons = projectIcons.remote("icons", {
-  version: 2, params: { workspace: WorkspaceId }, hostAddress: () => Server(),
-  admission: obj({ person: PersonId }), state: { choice: Choice },
+  version: 3, params: { workspace: WorkspaceId }, hostAddress: () => Server(),
+  admission: obj({ person: PersonId }), state: { choice: Choice, shared: Choice },
   methods: { save: method(Update) },
+});
+
+// Only the shared default can be changed by agents. No caller-supplied person ID.
+export const ProjectDefault = projectIcons.remote("project-default", {
+  version: 1, params: { workspace: WorkspaceId }, hostAddress: () => Server(),
+  admission: obj({}), methods: { set: method(Update) },
 });
 
 export const messages = projectIcons.messages({

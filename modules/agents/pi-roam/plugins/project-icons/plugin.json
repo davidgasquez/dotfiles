@@ -5,5 +5,5 @@
   "title": "Project Icons",
   "description": "Show project logos, initials or emoji beside project names in Coding.",
   "icon": "folder",
-  "requires": ["pi.coding", "pi.sessions", "pi.environments", "pi.files"]
+  "requires": ["pi.coding", "pi.sessions", "pi.environments", "pi.files", "pi.harness"]
 }

@@ -10,7 +10,7 @@ import styles from "./icons.module.css";
 export const detected = web.pageSlot<string | null | undefined>("detected-asset", { initial: undefined });
 
 export function useChoice(workspace: WorkspaceId) {
-  return useHeld(Icons, { workspace }, ["choice"]);
+  return useHeld(Icons, { workspace }, ["choice", "shared"]);
 }
 
 export function Logo({target, preview, className = ""}: {
@@ -18,7 +18,8 @@ export function Logo({target, preview, className = ""}: {
 }) {
   const hold = useChoice(target.workspace);
   // Only null means Automatic. Don't scan while a synced override is loading.
-  const saved = hold.kind === "ready" ? hold.held.data.choice.icon : hold.kind === "loading" ? undefined : null;
+  const saved = hold.kind === "ready" ? hold.held.data.choice.icon ?? hold.held.data.shared.icon
+    : hold.kind === "loading" ? undefined : null;
   const [asset, setAsset] = usePageSlot(detected, target.workspace);
   const override = preview === undefined ? saved : preview;
   const icon = override ?? asset;

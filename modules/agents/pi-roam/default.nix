@@ -11,6 +11,7 @@ in
 {
   home.packages = [ pi-roam ];
   xdg.dataFile."pi-roam/playwright-core".source = pi-roam.playwright-core;
+  xdg.dataFile."pi-roam/rsvg-convert".source = "${pkgs.librsvg}/bin/rsvg-convert";
 
   # Markdown extraction runs locally, outside the worker's plugin bundle.
   xdg.dataFile."pi-roam/defuddle".source = "${pkgs.defuddle}/lib/node_modules/defuddle";

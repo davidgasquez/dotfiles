@@ -17,13 +17,13 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `local.inline-media` |
 | [Inline Widgets](inline-widgets/README.md) | Embeds interactive, themed HTML widgets in replies. | `david.inline-widgets` |
 | [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
-| [Project Icons](project-icons/README.md) | Shows project logos, initials and emoji across Coding. | `david.project-icons` |
+| [Project Icons](project-icons/README.md) | Shows icons across Coding. Agents with Rename can set a project default below personal choices. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
 | [Thread Memory](memory/README.md) | Lets agents and subagents search all indexed threads, including private and archived ones. For a trusted personal Pi only. | `local.memory` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI or OpenAI Codex account and reads public pages as Markdown. | `local.web` |
 
-Agent actions use `david__browser__tools`, `local__web`, `local__memory` and `local__inline_media`. Chrome and Web have per-place switches under **Settings → Agent tools**. Thread Memory is global. Before sharing this personal Pi, disable it under **Plugins** and remove the independent Viewer default in `modules/agents/pi-roam/package.nix`: agents can read other live sessions (including private ones) through native `@` mentions even without Thread Memory. Pi Roam reserves `pi.*` for shipped plugins.
+Agent actions use `david__browser__tools`, `local__web`, `local__memory`, `local__inline_media` and `david__project_icons`. Chrome and Web have per-place switches under **Settings → Agent tools**. Thread Memory is global. Before sharing this personal Pi, disable it under **Plugins** and remove the independent Viewer default in `modules/agents/pi-roam/package.nix`: agents can read other live sessions (including private ones) through native `@` mentions even without Thread Memory. Pi Roam reserves `pi.*` for shipped plugins.
 
 ## Maintaining the plugins
 
