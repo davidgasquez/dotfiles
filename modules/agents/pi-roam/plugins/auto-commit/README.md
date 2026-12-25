@@ -1,6 +1,8 @@
 # Auto-commit
 
-In a Coding session, press the checkmark before the session name on mobile or before **+** on desktop, use **Ctrl+Shift+G**, select **Auto-commit** in the command menu, or send `/commit` alone in the main composer. Check the machine and folder before choosing **Commit and push**. The button requires a working folder and permission to send messages, and is disabled while Pi is working.
+In the Coding sidebar, hover over a thread and click the Git branch icon beside **⋯**, or choose **⋯ → Commit** on desktop or mobile. This works on pinned threads too. You don’t have to open the thread first. All triggers immediately request a review, commit and push without a confirmation dialog.
+
+For the current session, you can also use **Ctrl+Shift+G**, select **Auto-commit** in the command menu, or send `/commit` alone in the main composer. Auto-commit requires an idle session, a working folder and permission to send messages.
 
 This sends a visible request to the session’s main agent without changing your draft. Only that agent can spawn a subagent. It asks one to review and commit the staged changes, or just this session’s changes if nothing is staged, then push only that new commit to the current branch’s configured upstream.
 

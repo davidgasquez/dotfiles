@@ -447,10 +447,10 @@ html:root[data-color-scheme="dark"] {
         color: var(--ctp-subtext0);
         cursor: pointer;
         &:is(:hover, :focus-visible) {
-          color: var(--ctp-text);
-          background: var(--semantic-color-background-fill-ghost-neutral-hover);
+          color: var(--semantic-color-text-positive);
+          background: var(--semantic-color-background-fill-ghost-positive-hover);
         }
-        &:focus-visible { outline: 2px solid var(--ctp-mauve); }
+        &:focus-visible { outline: 2px solid var(--semantic-color-focus-ring-positive); }
         &[aria-disabled="true"] { cursor: wait; opacity: .6; }
         & > svg { inline-size: 1rem; block-size: 1rem; }
       }
@@ -1279,10 +1279,10 @@ html:root:not([data-color-scheme]) {
         color: var(--ctp-subtext0);
         cursor: pointer;
         &:is(:hover, :focus-visible) {
-          color: var(--ctp-text);
-          background: var(--semantic-color-background-fill-ghost-neutral-hover);
+          color: var(--semantic-color-text-positive);
+          background: var(--semantic-color-background-fill-ghost-positive-hover);
         }
-        &:focus-visible { outline: 2px solid var(--ctp-mauve); }
+        &:focus-visible { outline: 2px solid var(--semantic-color-focus-ring-positive); }
         &[aria-disabled="true"] { cursor: wait; opacity: .6; }
         & > svg { inline-size: 1rem; block-size: 1rem; }
       }

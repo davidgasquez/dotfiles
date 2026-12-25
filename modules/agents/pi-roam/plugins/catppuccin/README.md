@@ -6,7 +6,7 @@ A web-only Pi Roam theme built from the NixOS Pi CLI palette. It applies to **Da
 
 - The desktop sidebar keeps Pi's own links, menus, project folds and manually chosen width. The shortcut follows the current key binding. Archive sits above the footer. Its desktop count reads the same archive list as the fold and appears only when the list is complete.
 - A green **✓ Done** replaces the unread dot on finished threads. At very narrow widths only the check remains. Pi removes it when the final answer is on screen. For a first answer with no read mark yet, `session-rows.tsx` checks the visible rows’ session summaries, including pinned sessions. It never writes read marks or opens conversations. Inbox stays separate.
-- On desktop, hover or keyboard focus reveals Archive next to the thread menu when Move is allowed. It uses Pi’s archive operation, never Delete. Restore from the Archive fold.
+- On desktop, hover or keyboard focus reveals the Archive checkmark next to the thread menu when Move is allowed. It uses Pi’s archive operation, never Delete. Restore from the Archive fold.
 - A single Chat tab shows the project and session. With more tabs the normal tab strip returns. The header Invite button opens Pi's existing Share sheet; presence and access details stay in the dock.
 - On English desktops with a mouse, a successful run with elapsed time gets a compact label. Hover or focus to see its breakdown, or open its Steps. Each run remains separate because it has its own Steps target. Live activity, errors and touch screens keep the native summaries.
 - The compact meter opens context and cache details, and the price opens the cost breakdown. A narrow pane wraps the toolbar instead of shrinking touch controls.

@@ -1,17 +1,18 @@
 import { Composer } from "@earendil-works/elanor-react";
-import type { FacetSelf } from "@earendil-works/pi-roam/v1";
+import type { FacetSelf, SessionId } from "@earendil-works/pi-roam/v1";
 import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import { messages as transcript } from "@earendil-works/pi-roam/v1/transcript";
-import { type Command, plugin, TaskAltIcon, useCommand, useKeyMatch, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { type Command, plugin, useCommand, useKeyMatch, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { composerPart, type ComposerButtonProps, type TextSourceProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useRef } from "react";
+import { CommitIcon } from "./commit-icon.tsx";
 import { autoCommit, messages } from "./plugin.ts";
 
 export const commit: Command = {
-  id: autoCommit.id("commit"), title: messages.message("label"), icon: TaskAltIcon, keys: ["ctrl+shift+g"],
+  id: autoCommit.id("commit"), title: messages.message("label"), icon: CommitIcon, keys: ["ctrl+shift+g"],
 };
 
-export const commitSlot = plugin(autoCommit.name).pageSlot<"off" | "busy" | "ready" | "asking">("dialog", { initial: "off" });
+export const commitSlot = plugin(autoCommit.name).pageSlot<"off" | "busy" | "ready">("availability", { initial: "off" });
 
 // Follow the person's current Send and Queue bindings, not a hardcoded Enter.
 const send = { id: "pi.transcript.send", title: transcript.message("sendCommand") };
@@ -42,7 +43,9 @@ function Completion({ query, report, where }: TextSourceProps) {
 
 // Roam exposes completion sources but no custom slash send handlers. Catch only
 // this exact text in the main editor, never a draft with chips or a chat message.
-function Slash({ where }: ComposerButtonProps) {
+type Choose = (session: SessionId, conversation: string) => void;
+
+function Slash({ where, choose }: ComposerButtonProps & { choose: Choose }) {
   const marker = useRef<HTMLTemplateElement>(null);
   const actions = Composer.useActions();
   const isSend = useKeyMatch(send);
@@ -50,11 +53,12 @@ function Slash({ where }: ComposerButtonProps) {
   const isOther = useKeyMatch(other);
   const { t } = useMessages(messages);
   const exact = Composer.useValue(parts => commandText(parts) !== null);
-  const [state, setDialog] = usePageSlot(commitSlot, slotKey(where));
+  const [state] = usePageSlot(commitSlot, slotKey(where));
   // Bind inside the transcript's command scope, never over a sheet.
-  useCommand(commit, state === "ready" ? () => setDialog("asking") : undefined);
+  const { session, conversation } = where;
+  useCommand(commit, state === "ready" && session && conversation ? () => choose(session, conversation) : undefined);
   useEffect(() => {
-    if (!where.session || !where.conversation || (state !== "ready" && state !== "busy")) return;
+    if (!session || !conversation || (state !== "ready" && state !== "busy")) return;
     const panel = marker.current?.closest("[data-main-foot]")?.querySelector<HTMLElement>(":scope > [data-composer]");
     const editor = panel?.querySelector<HTMLElement>("[data-message]");
     if (!panel || !editor) return;
@@ -70,7 +74,7 @@ function Slash({ where }: ComposerButtonProps) {
       event.stopPropagation();
       if (state === "busy") return;
       actions.insert("", { at: { start: 0, end: text.length } });
-      setDialog("asking");
+      choose(session, conversation);
     };
     editor.addEventListener("keydown", event => {
       if (event.isComposing || event.keyCode === 229 || editor.hasAttribute("data-popup-open")) return;
@@ -94,15 +98,15 @@ function Slash({ where }: ComposerButtonProps) {
       if (event.defaultPrevented) item.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     }, options);
     return () => controller.abort();
-  }, [actions, where.session, where.conversation, state, setDialog, isSend, isQueue, isOther]);
+  }, [actions, session, conversation, state, choose, isSend, isQueue, isOther]);
   const paused = exact && state === "busy";
   return <><template hidden ref={marker} data-commit-marker="" />{paused && <span role="status">{t("busy")}</span>}</>;
 }
 
-export function registerSlash(self: FacetSelf) {
+export function registerSlash(self: FacetSelf, choose: Choose) {
   composerPart(self, {
     slot: "suggestions", part: autoCommit.id("commands"), trigger: { character: "/", position: "start" },
     completes: { kind: "text", title: transcript.message("commandsTitle"), source: Completion },
   });
-  composerPart(self, { slot: "below", part: autoCommit.id("slash"), component: Slash });
+  composerPart(self, { slot: "below", part: autoCommit.id("slash"), component: props => <Slash {...props} choose={choose} /> });
 }

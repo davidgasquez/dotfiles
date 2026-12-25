@@ -1,6 +1,6 @@
 import { Workspace, type WorkspaceId } from '@earendil-works/pi-roam/v1';
 import { ReadAt, SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
-import { ArchiveIcon, createPortal, ErrorLine, type Held, useAction, useHeldEach, useLinks, useMessages, useNarrowViewport, usePageView, useWorkspace } from '@earendil-works/pi-roam/v1/web';
+import { createPortal, ErrorLine, type Held, useAction, useHeldEach, useLinks, useMessages, useNarrowViewport, usePageView, useWorkspace } from '@earendil-works/pi-roam/v1/web';
 import { markOf, type RowStatus } from '@earendil-works/pi-roam/v1/web/sessions';
 import { themeMessages } from "./plugin.ts";
 import { watchRegion } from './watch.ts';
@@ -91,7 +91,10 @@ function Archive({ move, parent, id, name, target, action }: ArchiveProps & { ac
   return <>
     {createPortal(<button type="button" data-ctp-archive="" title={t("archive")}
       aria-label={t("archiveSession", name)} aria-disabled={action.pending} onClick={archive}>
-      <ArchiveIcon />
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+        strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="m4 12 5 5L20 6" />
+      </svg>
     </button>, group)}
     {action.error && createPortal(<ErrorLine text={action.error} />, item)}
   </>;

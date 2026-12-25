@@ -1,0 +1,26 @@
+/* Archive is -1, immediately before ⋯. Commit comes and goes on its left. */
+[data-coding-rail] :has(> [data-auto-commit]) { reading-flow: flex-visual; }
+/* Match the Archive shortcut using the active theme's colors. */
+[data-auto-commit] {
+  order: -2;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: .375rem;
+  background: transparent;
+  color: var(--semantic-color-text-secondary);
+  cursor: pointer;
+  &:is(:hover, :focus-visible) {
+    color: var(--semantic-color-text-primary);
+    background: var(--semantic-color-background-fill-ghost-neutral-hover);
+  }
+  &:focus-visible { outline: 2px solid var(--semantic-color-focus-ring); }
+  & > svg { inline-size: 1rem; block-size: 1rem; }
+}
+[data-coding-row][hidden] ~ * [data-auto-commit],
+[data-coding-status]:has([data-session-mark="working"]) ~ * [data-auto-commit] { display: none; }
+
+[data-composer-below]:has(> * > [data-commit-marker]):not(:has(> * > :not([hidden]))) { display: none; }
