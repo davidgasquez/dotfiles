@@ -190,11 +190,11 @@ hl.bind(mainMod .. " + CTRL + SHIFT + V", hl.dsp.exec_cmd("clipboard-history --d
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 
-hl.bind("PRINT", hl.dsp.exec_cmd("uwsm-app -- hyprshot -m output"))
-hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("uwsm-app -- hyprshot -m region"))
-hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("uwsm-app -- hyprshot -m window"))
+hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output"))
+hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("hyprshot -m region"))
+hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("hyprshot -m window"))
 hl.bind("ALT + PRINT", hl.dsp.exec_cmd("uwsm-app -- screen-record"), { description = "Start or stop screen recording" })
-hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("uwsm-app -- hyprshot -m region"))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("hyprshot -m region"))
 
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))

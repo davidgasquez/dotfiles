@@ -179,6 +179,9 @@ in
 
   programs.hyprshot = {
     enable = true;
+    package = pkgs.hyprshot.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./hyprshot.patch ];
+    });
     saveLocation = "${config.home.homeDirectory}/Pictures/Screenshots";
   };
 

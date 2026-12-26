@@ -1,0 +1,70 @@
+--- a/hyprshot
++++ b/hyprshot
+@@ -112,3 +112,3 @@
+     if [ $RAW -eq 1 ]; then
+-        grim -g "${geometry}" -
++        grim -l 1 -g "${geometry}" -
+         return 0
+@@ -118,3 +118,3 @@
+         mkdir -p "$SAVEDIR"
+-        grim -g "${geometry}" "$SAVE_FULLPATH"
++        grim -l 1 -g "${geometry}" "$SAVE_FULLPATH"
+         output="$SAVE_FULLPATH"
+@@ -125,16 +125,6 @@
+     else
+-        wl-copy --type image/png < <(grim -g "${geometry}" -)
++        wl-copy --type image/png < <(grim -l 1 -g "${geometry}" -)
+     fi
+
+-    send_notification $output
+-}
+-
+-function checkRunning() {
+-    sleep 1
+-    while [[ 1 == 1 ]]; do
+-        if [[ $(pgrep slurp | wc -m) == 0 ]]; then
+-            pkill hyprpicker
+-            exit
+-        fi
+-    done
++    send_notification "$output"
+ }
+@@ -144,6 +134,8 @@
+         hyprpicker -r -z &
+-        sleep 0.2
+         HYPRPICKER_PID=$!
++        trap 'kill "$HYPRPICKER_PID" 2>/dev/null || true' EXIT
++        sleep 0.2
+     fi
+-    local option=$1
++    # Keep selection in the foreground. A cancelled slurp must stop before grim.
++    local option=$1 geometry
+     case $option in
+@@ -151,7 +143,7 @@
+             if [ $CURRENT -eq 1 ]; then
+-                local geometry=`grab_active_output`
++                geometry=$(grab_active_output)
+             elif [ -z $SELECTED_MONITOR ]; then
+-                local geometry=`grab_output`
++                geometry=$(grab_output)
+             else
+-                local geometry=`grab_selected_output $SELECTED_MONITOR`
++                geometry=$(grab_selected_output "$SELECTED_MONITOR")
+             fi
+@@ -159,3 +151,3 @@
+         region)
+-            local geometry=`grab_region`
++            geometry=$(grab_region)
+             ;;
+@@ -163,5 +155,5 @@
+             if [ $CURRENT -eq 1 ]; then
+-                local geometry=`grab_active_window`
++                geometry=$(grab_active_window)
+             else
+-                local geometry=`grab_window`
++                geometry=$(grab_window)
+             fi
+@@ -308,2 +300,2 @@
+ [ $CLIPBOARD -eq 0 ] && Print "Saving in: %s\n" "$SAVE_FULLPATH"
+-begin_grab $OPTION & checkRunning
++begin_grab "$OPTION"
