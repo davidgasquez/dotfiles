@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.drafts",
+  "title": "Drafts",
+  "version": "0.1.0",
+  "description": "Keep multiple unfinished new sessions per project and reopen them from the Coding sidebar.",
+  "icon": "edit",
+  "requires": ["david.sidebar", "pi.coding", "pi.transcript"]
+}

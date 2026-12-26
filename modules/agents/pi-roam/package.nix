@@ -57,6 +57,7 @@ stdenvNoCC.mkDerivation {
     roam="$root/node_modules/@earendil-works/pi-roam"
     # Roam loads built-in web facets from source. Keep its published plugin types in sync.
     patch -d "$roam" -p1 --fuzz=0 < ${./composer-thinking.patch}
+    patch -d "$roam" -p1 --fuzz=0 < ${./composer-drafts.patch}
     cp "$roam/plugins/providers/thinking-mode.d.ts" "$roam/dist/plugins/providers/"
 
     # pi-ai prices Codex from options, but streamSimple's payload hooks can set

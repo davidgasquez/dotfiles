@@ -10,6 +10,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Background Tasks](next-prompt/README.md) | Auto Title and Next Prompt share a model and thinking level independent of chat. | `david.next-prompt` |
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |
 | [Chrome](browser/README.md) | Lets the main agent control signed-in Chrome tabs through the Playwright Extension. Off by default. | `david.browser` |
+| [Drafts](drafts/README.md) | Lists unsent first messages in Coding until sent or discarded. Uses the [native draft bridge](../composer-drafts.patch). | `david.drafts` |
 | [Duplicate Session](duplicate-session/README.md) | Lets owners copy an idle session’s main conversation into a private session. | `david.duplicate` |
 | [Edit Message](edit-message/README.md) | Rewinds the shared chat to just before a prompt and opens it in the composer. Files and tool effects stay unchanged. | `david.edit-message` |
 | [Fast Sessions](fast-sessions/README.md) | Keeps unarchived sessions ready in the owner’s browser. | `david.fast-sessions` |

@@ -1,0 +1,46 @@
+/* Portals append to Coding's list. Put drafts before its sessions, including
+   in keyboard order, and suppress the empty note in draft-only projects. */
+[data-coding-level] > ul:has(> .row) {
+  reading-flow: flex-visual;
+}
+
+[data-coding-level] > ul:has(> .row) ~ [data-coding-empty-note] {
+  display: none;
+}
+
+.row {
+  order: -1;
+  position: relative;
+  min-inline-size: 0;
+}
+
+.link {
+  padding-inline-start: calc(var(--rail-row-start) + max(0, var(--rail-depth, 0) - 1) * var(--rail-step));
+  padding-inline-end: calc(var(--rail-row-end) + var(--semantic-dimension-size-medium));
+  min-inline-size: 0;
+}
+
+.preview {
+  font: var(--semantic-typography-ui-secondary);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.discard {
+  position: absolute;
+  inset-inline-end: var(--rail-row-end);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--semantic-color-icon-secondary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not(:hover, :focus-within) .discard { opacity: 0; }
+}
+
+@media (width < 48rem) {
+  .preview { font: var(--semantic-typography-ui-primary); }
+  .link { padding-inline-end: calc(var(--rail-row-end) + var(--semantic-dimension-size-large)); }
+}

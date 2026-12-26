@@ -1,5 +1,8 @@
 # Sidebar Chevron
 
+Projects with unarchived sessions or local drafts appear in the sidebar. Pinned sessions
+count. Empty projects remain available in the new-session picker.
+
 Drag a project name above or below a sibling to reorder it with its sessions.
 Order is local to this browser and person. New projects appear last after a
 custom sort. Dragging into chat still inserts a mention.

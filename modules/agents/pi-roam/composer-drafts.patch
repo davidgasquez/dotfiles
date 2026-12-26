@@ -1,0 +1,57 @@
+--- a/plugins/coding/start-composer.tsx
++++ b/plugins/coding/start-composer.tsx
+@@ -122,11 +122,13 @@
+ export function StartComposerImpl(props: StartComposerProps) {
+ 	// Keyed by its place: a host placing it at another place starts afresh (Where, its picks, the model), whatever the
+ 	// host keys itself.
+-	return <StartComposerAt key={props.place} {...props} />;
++	const Scope = useComponent<{ place: WorkspaceId; children: (draft: string, place?: WorkspaceId) => React.ReactNode }>({ name: "david.drafts.start" });
++	const render = (draft: string, place = props.place) => <StartComposerAt key={draft} {...props} place={place} draft={draft} />;
++	return Scope ? <Scope key={props.place} place={props.place}>{render}</Scope> : render(`start/${props.place}`);
+ }
+ 
+ /** The start composer at `place` (see `StartComposerImpl`). */
+-function StartComposerAt({ place, onStarted }: StartComposerProps) {
++function StartComposerAt({ place, onStarted, draft }: StartComposerProps & { draft: string }) {
+ 	const { t } = useMessages(messages);
+ 	// The places Where offers: at or below the rail's root; outside the app (a project's view drawn alone), at or
+ 	// below the screen's place.
+@@ -283,7 +285,7 @@
+ 						</div>
+ 					) : null}
+ 					<Composer
+-						draft={`start/${place}`}
++						draft={draft}
+ 						footer={footer(mode)}
+ 						location={shownFolder}
+ 						ref={composer}
+--- a/plugins/transcript/web.tsx
++++ b/plugins/transcript/web.tsx
+@@ -11,6 +11,7 @@
+ 	MoveUpIcon,
+ 	pageHold,
+ 	StepsIcon,
++	useMe,
+ 	workspaceView,
+ } from "@earendil-works/pi-roam/v1/web";
+ import { preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
+@@ -60,6 +61,7 @@
+ import { DetailLevel } from "./detail.ts";
+ import { DetailPicker } from "./detail-picker.tsx";
+ import { TranscriptDockView } from "./dock.tsx";
++import { type DraftStore, useDraftStore } from "./draft.ts";
+ import { HandedSendsHold } from "./handed-sends.tsx";
+ import { FRAMES } from "./live-store.ts";
+ import { MessageMentionPart } from "./mention-chip.tsx";
+@@ -97,6 +99,11 @@
+ 		componentOf(Transcript, (props: TranscriptProps) => <TranscriptView {...props} parts={parts} />),
+ 		componentOf(SessionComposer, (props: SessionComposerProps) => <SessionComposerView {...props} models={models} />),
+ 		componentOf(Composer, MessageComposer),
++		componentOf({ name: "pi.transcript.draft-store" }, ({ draft, children }: { draft: string; children: (store: DraftStore) => React.ReactNode }) => {
++			const me = useMe();
++			const store = useDraftStore(me?.kind === "person" ? me.person : undefined, draft);
++			return store ? children(store) : null;
++		}),
+ 		componentOf(ComposerFooterView, ComposerFooterImpl),
+ 		componentOf(AnswerFoot, AnswerFootImpl),
+ 		componentOf(TranscriptColumn, InColumn),
