@@ -8,7 +8,7 @@ import { TEST_MODEL_PROVIDER, builtInPlugin, testHarness, testServer } from "@ea
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { maxBytes } from "../media.ts";
 
-it("checks regular files and symlink targets on the conversation machine", { timeout: 60000 }, async () => {
+it("checks regular files and symlink targets on the conversation machine", { timeout: 60000 }, async t => {
   const plugin = import.meta.dirname + "/..";
   const server = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER] }, ctx);
   try {
@@ -35,7 +35,13 @@ it("checks regular files and symlink targets on the conversation machine", { tim
         fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
         fauxAssistantMessage([fauxText("Done.")]),
       ]);
+      const stderr = t.mock.method(process.stderr, "write");
       await harness.ask("Check previews", ctx);
+      const diagnostics = stderr.mock.calls.map(call => String(call.arguments[0]))
+        .filter(line => line.startsWith("local.inline-media:"));
+      assert.equal(diagnostics.length, paths.length);
+      assert.match(diagnostics[0]!, /^local\.inline-media: task=show outcome=success ms=\d+\n$/);
+      for (const line of diagnostics.slice(1)) assert.match(line, /^local\.inline-media: task=show outcome=error ms=\d+\n$/);
       const result = harness.results()[0]!.text;
       assert.deepEqual(JSON.parse(result.slice(result.indexOf("["))), [folder + "/alias.png", null, null, null, null]);
     } finally { await harness.close(ctx); }

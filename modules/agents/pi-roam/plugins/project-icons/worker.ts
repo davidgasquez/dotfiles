@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { agentKind, agentTool, BACKGROUND_CONTEXT, type Context, contribute, defineFacet, invalid, nullable, obj, oneOf, resolvedPath, str, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { chord, defineExtension, type ExecutionEnv, type ImageProcessor, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
+import { trackUpdate } from "./diagnostics.ts";
 import { MAX_BYTES, parseIcon, PNG } from "./icons.ts";
 import { checkPng } from "./images.ts";
 import { ProjectDefault, projectIcons } from "./plugin.ts";
@@ -49,7 +50,7 @@ export default defineFacet(host => {
         description: "Set the shared icon of a Coding project (workspace from workspaces or project make; requires Rename). Pass one emoji or symbol, a local SVG/PNG path on the conversation machine (up to 2 MiB; only the thumbnail is shared), or null for automatic. Personal overrides take priority.",
         parameters: obj({ workspace: WorkspaceId, icon: nullable(str({ min: 1, max: 4096 })) }),
         structuredOutputSchema: obj({ workspace: WorkspaceId, mode: oneOf("automatic", "symbol", "image") }),
-        execute: ({ workspace, icon }, api, context) => chord(async ctx => {
+        execute: ({ workspace, icon }, api, context) => trackUpdate("set_shared", context, () => chord(async ctx => {
           const project = await ctx.get(ProjectDefault, { workspace });
           let value = icon === null ? null : parseIcon(icon);
           if (value === undefined) {
@@ -58,7 +59,7 @@ export default defineFacet(host => {
           }
           await project.set({ icon: value }, ctx);
           return answered({ workspace, mode: value === null ? "automatic" : value.startsWith(PNG) ? "image" : "symbol" });
-        }, context),
+        }, context)),
       })],
     })]);
   });

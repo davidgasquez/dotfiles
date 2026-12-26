@@ -96,7 +96,7 @@ it("copies committed history privately and continues with independent model cont
   } finally { await server.close(BACKGROUND_CONTEXT); }
 });
 
-it("keeps a session working nowhere and copies its view and compaction even with no entries", async () => {
+it("keeps a session working nowhere and copies its view and compaction even with no entries", async t => {
   const ctx = withAbortSignal(AbortSignal.timeout(60000), BACKGROUND_CONTEXT);
   const server = await testServer({ plugins: [import.meta.dirname + "/.."] }, ctx);
   try {
@@ -118,6 +118,7 @@ it("keeps a session working nowhere and copies its view and compaction even with
       const compaction = { enabled: false, modelOverrides: { "test/model": { reserveTokens: 42 } } };
       await agent.setCompaction({ conversation: ROOT_MAIN, compaction }, root);
       const makeCopy = () => server.host.root(async user => (await user.get(Duplicates, {})).make({ session }, user), ctx, { principal: by });
+      const stderr = t.mock.method(process.stderr, "write");
       const copy = await makeCopy();
       const info = (await root.get(Workspace, { workspace: copy })).info.value;
       assert.deepEqual(info.opensWith, { kind: "view", view: opensWith });
@@ -131,6 +132,10 @@ it("keeps a session working nowhere and copies its view and compaction even with
       await parent.archiveWorkspace({ workspace: session, archived: true }, root);
       assert.equal(access.answer.value, null);
       await assert.rejects(makeCopy(), error => isChordError(error, "forbidden"));
+      const lines = stderr.mock.calls.map(call => String(call.arguments[0])).filter(line => line.startsWith("david.duplicate:"));
+      assert.equal(lines.length, 2);
+      assert.match(lines[0]!, /^david\.duplicate: task=duplicate outcome=success ms=\d+\n$/);
+      assert.match(lines[1]!, /^david\.duplicate: task=duplicate outcome=error ms=\d+\n$/);
     }, ctx);
     assert.deepEqual(server.errors, []);
   } finally { await server.close(BACKGROUND_CONTEXT); }

@@ -26,6 +26,20 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 
 Agent actions use `david__browser__tools`, `local__web`, `local__memory`, `local__inline_media` and `david__project_icons`. Chrome and Web have per-place switches under **Settings → Agent tools**. Thread Memory is global. Before sharing this personal Pi, disable it under **Plugins** and remove the independent Viewer default in `modules/agents/pi-roam/package.nix`: agents can read other live sessions (including private ones) through native `@` mentions even without Thread Memory. Pi Roam reserves `pi.*` for shipped plugins.
 
+## Local diagnostics
+
+On the desktops `pi-roam.service` sends stderr to the systemd journal and discards stdout (which can contain an owner sign-in link). After changing the unit, restart it between sessions or log out and back in; **Apply** alone does not reopen stderr. Journald manages rotation and cleanup under the shared limits in `hosts/common.nix`. No plugin log files or collector are needed.
+
+```sh
+# Core operations across local plugins, then just Auto Title and Next Prompt
+journalctl --user -u pi-roam --since '1 day ago' -o cat -g '^(david|local)\.[a-z-]+: task='
+journalctl --user -u pi-roam --since '7 days ago' -o cat -g '^david\.next-prompt: task='
+```
+
+A line like `david.next-prompt: task=suggest outcome=ready ms=830` measures the worker operation, not just network latency. `ready` means a suggestion was produced, not that it was accepted. `none` means an empty response or a decline; `filtered` means a suggestion was rejected locally. A title `setup_timeout` precedes generation (for example, waiting for the default name in a manually named session).
+
+Use only fixed task and outcome labels and integer elapsed milliseconds. Never include prompts, responses, URLs, paths, identifiers, credentials or raw exceptions. Keep routine polling, history replay and per-token work quiet. Page errors use Pi Roam's built-in reporting under **Plugins**. Other Pi Roam stderr messages can contain diagnostic details; review before sharing.
+
 ## Maintaining the plugins
 
 1. Run `pi-roam paths` to check the plugin directories. This one is `~/.config/pi/plugins/`. An instance-specific plugin under `~/.config/pi/server/<name>/plugins/` takes precedence over one with the same ID here.

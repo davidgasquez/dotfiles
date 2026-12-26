@@ -31,7 +31,13 @@ test("Pi's main conversation can discover the Chrome tools; missing pairing neve
         try { await tools.david__browser__tools__inspect({page: "x"}); } catch (e) { text(String(e)); }
       `;
       h.respond([fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Done")])]);
+      const stderr = t.mock.method(process.stderr, "write");
       assert.equal((await h.ask("Check Chrome", ctx)).status, "done");
+      const events = stderr.mock.calls.map(call => String(call.arguments[0])).filter(line => line.startsWith("david.browser:"));
+      assert.equal(events.length, 3);
+      assert.match(events[0]!, /^david\.browser: task=disconnect outcome=success ms=\d+\n$/);
+      assert.match(events[1]!, /^david\.browser: task=connect outcome=error ms=\d+\n$/);
+      assert.match(events[2]!, /^david\.browser: task=inspect outcome=error ms=\d+\n$/);
       const result = h.results()[0]!.text;
       assert.match(result, /david__browser__tools__act/);
       assert.match(result, /david__browser__tools__config/);

@@ -12,6 +12,8 @@ const yes = allow({});
 const no = deny("Git status requires access to the project and Use of This device.");
 
 export default defineFacet(host => {
+  // All sidebar rows poll independently; share one failure budget across them.
+  let nextErrorAt = 0;
   host.serve(Status, ({ workspace }, _principal, _admitted, self) => {
     const connections = self.registry(MachineConnections);
     const backends = self.registry(VcsBackends);
@@ -27,11 +29,21 @@ export default defineFacet(host => {
         const placed = await placedFolder(machine.env, choice.location.folder, ctx);
         if (!placed.ok) return empty;
         const ordered = [...backends.value.values()].map(item => item.value).sort((a, b) => b.priority - a.priority);
-        for (const backend of ordered) {
-          const root = await backend.root(machine.env, placed.value, ctx);
-          if (root) return summary(folder => backend.files(machine.env, root, working, folder, ctx));
+        const start = performance.now();
+        try {
+          for (const backend of ordered) {
+            const root = await backend.root(machine.env, placed.value, ctx);
+            if (root) return await summary(folder => backend.files(machine.env, root, working, folder, ctx));
+          }
+          return empty;
+        } catch (error) {
+          const now = performance.now();
+          if (!ctx.abortSignal?.aborted && now >= nextErrorAt) {
+            nextErrorAt = now + 60_000;
+            process.stderr.write(`david.git-status: task=read_status outcome=error ms=${Math.round(now - start)}\n`);
+          }
+          throw error;
         }
-        return empty;
       },
     };
   }, {

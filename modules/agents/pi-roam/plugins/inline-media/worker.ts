@@ -17,24 +17,33 @@ const preview = defineTool({
     return result && typeof result === "object" && !Array.isArray(result) ? { ...result } : {};
   },
   execute: async ({ path, alt }, api, ctx) => {
-    const env = api.env;
-    const kind = mediaKind(path);
-    if (!env || !kind)
-      throw invalid("args", "Choose a supported local media file on the conversation's machine.");
-    const full = resolvedPath(env.cwd, path);
-    if (!full) throw invalid("args", "Could not resolve the media path.");
-    // fileInfo is lstat. Check the target on this machine, preserving the
-    // requested name (including its extension) as Files does for downloads.
-    const real = await env.canonicalPath(full, ctx);
-    if (!real.ok) throw invalid("args", "Choose an existing media file.");
-    const result = await env.fileInfo(real.value, ctx);
-    if (!result.ok || result.value.kind !== "file")
-      throw invalid("args", "Choose an existing media file.");
-    if (kind === "image" && result.value.size > maxBytes) throw invalid("args", "Choose an image no larger than 24 MiB.");
-    const item = { path: full, ...(alt ? { alt } : {}) };
-    if (full.length > 640 || JSON.stringify(item).length > 1000)
-      throw invalid("args", "Shorten the media path or description.");
-    return answered(item);
+    const started = performance.now();
+    let success = false;
+    try {
+      const env = api.env;
+      const kind = mediaKind(path);
+      if (!env || !kind)
+        throw invalid("args", "Choose a supported local media file on the conversation's machine.");
+      const full = resolvedPath(env.cwd, path);
+      if (!full) throw invalid("args", "Could not resolve the media path.");
+      // fileInfo is lstat. Check the target on this machine, preserving the
+      // requested name (including its extension) as Files does for downloads.
+      const real = await env.canonicalPath(full, ctx);
+      if (!real.ok) throw invalid("args", "Choose an existing media file.");
+      const result = await env.fileInfo(real.value, ctx);
+      if (!result.ok || result.value.kind !== "file")
+        throw invalid("args", "Choose an existing media file.");
+      if (kind === "image" && result.value.size > maxBytes) throw invalid("args", "Choose an image no larger than 24 MiB.");
+      const item = { path: full, ...(alt ? { alt } : {}) };
+      if (full.length > 640 || JSON.stringify(item).length > 1000)
+        throw invalid("args", "Shorten the media path or description.");
+      const answer = answered(item);
+      success = true;
+      return answer;
+    } finally {
+      const outcome = success ? "success" : ctx.abortSignal?.aborted ? "cancelled" : "error";
+      process.stderr.write(`local.inline-media: task=show outcome=${outcome} ms=${Math.round(performance.now() - started)}\n`);
+    }
   },
 });
 

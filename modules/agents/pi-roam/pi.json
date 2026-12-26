@@ -1,6 +1,5 @@
 {
   "plugins": {
-    "on": ["pi.debug"],
     "off": ["pi.onboarding", "pi.radius", "pi.translations"]
   }
 }

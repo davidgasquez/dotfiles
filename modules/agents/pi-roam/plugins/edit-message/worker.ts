@@ -54,6 +54,12 @@ export default defineFacet(host => {
         if (!source) throw invalid("args", "Missing conversation");
         if (pending?.source === conversation && pending.until > Date.now())
           throw invalid("args", "An edit is already in progress.");
+        let started: number | undefined;
+        function logRewind(outcome: "success" | "error" | "cancelled") {
+          if (started === undefined) return;
+          const ms = Math.round(performance.now() - started);
+          process.stderr.write(`david.edit-message: task=rewind outcome=${outcome} ms=${ms}\n`);
+        }
         const guard = { source: conversation, until: Infinity };
         pending = guard;
         return source.commit(async tx => {
@@ -81,6 +87,7 @@ export default defineFacet(host => {
           // The fork includes its boundary. Editing the first entry needs a fresh top-level conversation.
           const options = { ownership: { kind: "ownerless" } } as const;
           checkMain();
+          started = performance.now();
           const child = before ? await tx.forkConversation(id, before.id, options) : await tx.createConversation(options);
           await configure(tx, child.id, {
             model: agent.model ? { ...agent.model } : null,
@@ -91,9 +98,11 @@ export default defineFacet(host => {
           return { conversation: conversationKey(child.id), parts };
         }, ctx).then(result => {
           guard.until = Date.now() + 15_000;
+          logRewind("success");
           return result;
         }, error => {
           guard.until = 0;
+          logRewind(ctx.abortSignal?.aborted ? "cancelled" : "error");
           throw error;
         });
       },

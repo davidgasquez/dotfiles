@@ -3,12 +3,25 @@ import { admitOwner, callerKey, ServerRuntime, SessionAccess } from "@earendil-w
 import { AgentKind, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { duplicate, Duplicates, History, invalidCopy, messages } from "./plugin.ts";
 
+async function timedDuplicate<T>(signal: AbortSignal | undefined, run: () => Promise<T>) {
+  const start = performance.now();
+  let success = false;
+  try {
+    const copy = await run();
+    success = true;
+    return copy;
+  } finally {
+    const outcome = success ? "success" : signal?.aborted ? "cancelled" : "error";
+    process.stderr.write(`david.duplicate: task=duplicate outcome=${outcome} ms=${Math.round(performance.now() - start)}\n`);
+  }
+}
+
 export default defineFacet(host => {
   host.serve(Duplicates, (_params, principal, _admitted, self) => {
     const runtime = self.registry(ServerRuntime);
     const caller = callerKey(principal);
     return {
-      async make({ session }, ctx) {
+      make: ({ session }, ctx) => timedDuplicate(ctx.abortSignal, async () => {
         const source = await ctx.get(Workspace, { workspace: session });
         const { name, kind, parent, opensWith } = source.info.value;
         if (kind !== SessionWorkspace.name || !parent) throw invalidCopy("notSession");
@@ -47,7 +60,7 @@ export default defineFacet(host => {
             const thing = destination.answer.value?.agentThing;
             const agent = thing && withTicks(await ctx.get(AgentKind.contract, { workspace, thing }), "configure");
             if (!agent) throw forbidden("Cannot configure the new session");
-            // In 1.11, null at creation requests scratch (not the parent's folder). Only a move
+            // At creation, null requests scratch (not the parent's folder). Only a move
             // to null means nowhere. Do this before opening the worker, even for an empty copy.
             if (location === null) await agent.moveLocation({ location: null }, ctx);
             if (compaction !== undefined) await agent.setCompaction({ conversation: ROOT_MAIN, compaction }, ctx);
@@ -71,7 +84,7 @@ export default defineFacet(host => {
           });
         }
         return copy;
-      },
+      }),
     };
   }, { admit: admitOwner });
 });

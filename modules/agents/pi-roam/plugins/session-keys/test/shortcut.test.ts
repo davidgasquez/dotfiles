@@ -39,6 +39,7 @@ it("opens an existing local project by real path and never creates a missing one
   }
   await page.open("/?app=pi.coding.app");
   await browser.wait(`document.querySelector('a[data-coding-row="${id}"]')`);
+  const stderr = t.mock.method(process.stderr, "write");
   await symlink(folder, request);
   await press();
   await browser.wait(`location.pathname.includes('${id}')`);
@@ -60,6 +61,10 @@ it("opens an existing local project by real path and never creates a missing one
   await press();
   await press("n");
   assert.equal(await readlink(request), folder);
+  const lines = stderr.mock.calls.map(call => String(call.arguments[0])).filter(line => line.startsWith("david.sessionkeys:"));
+  assert.equal(lines.length, 2);
+  assert.match(lines[0]!, /^david\.sessionkeys: task=desktop_project outcome=success ms=\d+\n$/);
+  assert.match(lines[1]!, /^david\.sessionkeys: task=desktop_project outcome=missing ms=\d+\n$/);
   assert.equal(await browser.evaluate(`!!document.querySelector('[role="dialog"]')?.checkVisibility()`), true);
   await browser.escape();
   await browser.wait(`!document.querySelector('[role="dialog"]')?.checkVisibility()`);

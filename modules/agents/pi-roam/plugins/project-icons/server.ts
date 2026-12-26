@@ -1,6 +1,7 @@
 import { allow, constant, defineFacet, deny, invalid, keyed, method, obj, str } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { callerOfPrincipal, givesTo, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
+import { trackUpdate } from "./diagnostics.ts";
 import { parseChoice } from "./icons.ts";
 import { Choice, Icons, ProjectDefault, projectIcons, Update } from "./plugin.ts";
 
@@ -53,7 +54,7 @@ export default defineFacet(host => {
     return {
       choice: store.choices.at(key),
       shared: store.choices.at(workspace),
-      save: (update, ctx) => store.put({ key, update }, ctx),
+      save: (update, ctx) => trackUpdate("save_personal", ctx, () => store.put({ key, update }, ctx)),
     };
   }, {
     admit({ workspace }, principal, self) {

@@ -30,8 +30,9 @@ let
       name = "Pi Roam";
       exec = "${lib.getExe flakePackages.pi-roam} server";
       service = {
-        # The startup line includes a one-time owner link.
+        # Keep the one-time owner link on stdout out of the journal.
         StandardOutput = "null";
+        StandardError = "journal";
         Restart = "on-failure";
         RestartSec = 5;
         KillMode = "mixed";
