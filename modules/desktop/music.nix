@@ -49,12 +49,11 @@ let
     };
 
     nativeBuildInputs = [ pkgs.unzip ];
-    installPhase = ''
-      install -Dm755 Linux/Linux-64b-CLAP-FREE/*.clap -t "$out/lib/clap"
+    buildCommand = ''
+      unzip -j "$src" '*/Linux/Linux-64b-CLAP-FREE/*.clap' '*/license.html'
+      install -Dm755 *.clap -t "$out/lib/clap"
       install -Dm644 license.html -t "$out/share/doc/graillon-free"
     '';
-    # Bitwig already loads libX11 and libgcc_s, so keep the vendor binary intact.
-    dontFixup = true;
 
     meta = {
       homepage = "https://www.auburnsounds.com/products/Graillon.html";
@@ -71,49 +70,35 @@ in
     "vital"
   ];
 
-  home-manager.users.david = { config, ... }: {
-    home.packages = with pkgs; [
-      # Bitwig creates ~/Bitwig Studio even with custom Locations. Give its JVM
-      # the Music directory as home while sharing the native launcher's profile.
-      (symlinkJoin {
-        name = "bitwig-studio-${bitwig-studio.version}";
-        paths = [
-          (writeShellApplication {
-            name = "bitwig-studio";
-            text = ''
-              music=${lib.escapeShellArg config.xdg.userDirs.music}
-              mkdir -p "$HOME/.BitwigStudio"
-              exec ${lib.getExe bubblewrap} --dev-bind / / \
-                --bind "$HOME/.BitwigStudio" "$music/.BitwigStudio" \
-                --setenv JAVA_TOOL_OPTIONS "''${JAVA_TOOL_OPTIONS:-} -Duser.home=$music" \
-                ${lib.getExe bitwig-studio} "$@"
-            '';
-          })
-          bitwig-studio
-        ];
-      })
-      bitwigAgent
-      qpwgraph
+  home-manager.users.david =
+    { config, ... }:
+    let
+      inherit (config.xdg.userDirs) music;
+    in
+    {
+      home.packages = with pkgs; [
+        # The native launcher uses HOME and the JVM uses user.home.
+        (runCommand "bitwig-studio-${bitwig-studio.version}" { nativeBuildInputs = [ makeWrapper ]; } ''
+          makeWrapper ${lib.getExe bitwig-studio} "$out/bin/bitwig-studio" \
+            --set HOME ${lib.escapeShellArg music} \
+            --suffix JAVA_TOOL_OPTIONS ' ' ${lib.escapeShellArg "-Duser.home=${music}"} \
+            --prefix CLAP_PATH : ${lib.escapeShellArg "${config.home.profileDirectory}/lib/clap"}
+          ln -s ${bitwig-studio}/share "$out/share"
+        '')
+        bitwigAgent
+        qpwgraph
 
-      surge-xt
-      vital
-      chow-tape-model
-      dragonfly-reverb
-      graillon
-      lsp-plugins
-    ];
+        surge-xt
+        vital
+        chow-tape-model
+        dragonfly-reverb
+        graillon
+        lsp-plugins
+      ];
 
-    home.file."${config.xdg.userDirs.music}/Bitwig Studio/Extensions/BitwigAgent.bwextension".source =
-      pkgs.fetchurl
-        {
-          url = "${agentRelease}/BitwigAgent.bwextension";
-          hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
-        };
-
-    # Let Bitwig discover the plugins without also indexing their VST copies.
-    home.file.".clap" = {
-      source = "${config.home.path}/lib/clap";
-      recursive = true;
+      home.file."${music}/Bitwig Studio/Extensions/BitwigAgent.bwextension".source = pkgs.fetchurl {
+        url = "${agentRelease}/BitwigAgent.bwextension";
+        hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
+      };
     };
-  };
 }
