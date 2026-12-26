@@ -1,0 +1,34 @@
+.controls {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+}
+/* Until the audio is attached, Pi's own button would be disabled, stop the
+   agent, or send only the text. Show just the recording's Submit instead. */
+[data-composer-field]:has(.controls [data-voice-send]) :is([data-composer-send]:not([data-voice-send]), [data-composer-stop]) {
+  display: none;
+}
+.time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  color: var(--semantic-color-text-negative);
+}
+.error {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  width: min(16rem, 60vw);
+  white-space: normal;
+  padding: 0.5rem;
+  border-radius: var(--semantic-dimension-radius-medium);
+  background: var(--semantic-color-background-surface);
+  color: var(--semantic-color-text-negative);
+  font-size: 0.875rem;
+  z-index: 1;
+}
+.player {
+  cursor: pointer;
+  border: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}

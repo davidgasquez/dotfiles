@@ -23,6 +23,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
 | [Thread Memory](memory/README.md) | Lets agents and subagents search all indexed threads, including private and archived ones. For a trusted personal Pi only. | `local.memory` |
+| [Voice](voice/README.md) | Record, preview and send audio directly to GPT-6.3 Astra on OpenAI Codex. | `david.voice` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI Codex account and reads public pages as Markdown. | `local.web` |
 
 Agent actions use `david__browser__tools`, `local__web`, `local__memory`, `local__inline_media` and `david__project_icons`. Chrome and Web have per-place switches under **Settings → Agent tools**. Thread Memory is global. Before sharing this personal Pi, disable it under **Plugins** and remove the independent Viewer default in `modules/agents/pi-roam/package.nix`: agents can read other live sessions (including private ones) through native `@` mentions even without Thread Memory. Pi Roam reserves `pi.*` for shipped plugins.

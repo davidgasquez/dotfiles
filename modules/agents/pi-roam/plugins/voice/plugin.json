@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.voice",
+  "version": "0.1.0",
+  "title": "Voice",
+  "description": "Record a voice message in the composer and send the sound directly to GPT-6.3 Astra on OpenAI Codex, without transcription.",
+  "requires": ["pi.transcript", "pi.mentions", "pi.harness", "pi.providers"]
+}
