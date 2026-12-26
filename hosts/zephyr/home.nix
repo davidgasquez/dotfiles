@@ -60,7 +60,6 @@ in
 
   programs.google-chrome.commandLineArgs = [
     "--render-node-override=/dev/dri/by-path/pci-0000:07:00.0-render"
-    "--enable-features=AcceleratedVideoEncoder"
   ];
   wayland.windowManager.hyprland.extraConfig = lib.mkAfter ''
     hl.config({ xwayland = { force_zero_scaling = true } })

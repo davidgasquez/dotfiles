@@ -417,11 +417,9 @@ in
     });
     commandLineArgs = [
       "--disable-features=WebUIOmniboxDynamicAiModeButton"
-    ]
-    # Keep the Wayland feature from nixpkgs: Chrome uses the last --enable-features.
-    ++ lib.optional (
-      chromeVaapi != null
-    ) "--enable-features=WaylandWindowDecorations,AcceleratedVideoEncoder";
+      # Chrome uses the last --enable-features, including nixpkgs' Wayland flag.
+      "--enable-features=WaylandWindowDecorations,AcceleratedVideoEncoder"
+    ];
   };
   xdg.desktopEntries.grok-bot = {
     name = "Grok Bot";
