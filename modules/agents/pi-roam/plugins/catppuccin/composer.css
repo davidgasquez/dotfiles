@@ -3,7 +3,8 @@
 /* Scope by the dock or start screen, not descendants of the editing surface. */
 :is([data-main-foot], [data-coding-start-composer]) > [data-composer] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  /* Attach, optional chat toggle, settings, plugin controls, Send/Stop. */
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   /* Notices, image previews, prompt, extra controls, shared toolbar, fallback footer. */
   grid-template-rows: repeat(6, auto);
   row-gap: 0;
@@ -14,22 +15,22 @@
   &:focus-within { --composer-frame-color: color-mix(in srgb, var(--ctp-mauve) 42%, transparent); }
   &::before {
     content: '';
-    grid-area: 2 / 1 / -1 / 2;
+    grid-area: 2 / 1 / -1 / -1;
     pointer-events: none;
     z-index: -1;
     border-radius: 1rem;
     background: var(--ctp-surface0);
     box-shadow: inset 0 0 0 1px var(--composer-frame-color), 0 3px 12px color-mix(in srgb, var(--ctp-crust) 14%, transparent);
   }
-  & > :first-child:not([data-composer-field]) { grid-row: 1; margin-block-end: .5rem; }
+  & > :first-child:not([data-composer-field]) { grid-area: 1 / 1 / 2 / -1; margin-block-end: .5rem; }
   & > [data-composer-field] {
-    grid-area: 2 / 1 / 6 / 2;
+    grid-area: 2 / 1 / 6 / -1;
     border-color: transparent;
     background: transparent;
     box-shadow: none;
   }
   & > [data-composer-footer] {
-    grid-area: 6 / 1 / 7 / 2;
+    grid-area: 6 / 1 / 7 / -1;
     margin: 0 .625rem .5rem;
     align-items: center;
     flex-wrap: wrap;
@@ -38,45 +39,77 @@
   }
 }
 
-/* The usual desktop toolbar: paperclip, model, reasoning, machine, usage and Send.
-   Subgrid sizes the shared row to its tallest participant. Narrow panes, extra controls,
-   and errors get an independent, wrapping footer instead of overlapping the buttons. */
-@supports (grid-template-rows: subgrid) {
-  @container composer (inline-size >= 32rem) {
+/* Let the buttons size their own columns, including the timer while recording.
+   The footer occupies the space between them, not an overlay on their hit areas. */
+@supports (grid-template-columns: subgrid) {
+  @container composer (inline-size >= 22rem) {
     :is([data-main-foot], [data-coding-start-composer]) > [data-composer] > [data-composer-field] {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: subgrid;
-      row-gap: 0;
-      /* Inline Media appends its preview strip after the controls, but places it
-         before the prompt. Its hidden anchor inside a plugin slot needs no room. */
+      grid-template: subgrid / subgrid;
+      gap: 0;
+      & > * { grid-column: 1 / -1; }
+      /* Inline Media appends its preview strip after the controls. */
       & > :nth-last-child(1 of :not([data-inline-media-strip])) {
+        display: grid;
+        grid-template-columns: subgrid;
         grid-row: 4;
+        gap: 0;
+        align-items: center;
         margin-block-start: .25rem;
-        /* Send/Stop is last, sometimes wrapped in a span. Reserve a separate
-           row for extra buttons or plugin slots with visible content. */
-        &:has(> :not([hidden], [data-composer-attach], span, :last-child),
-              > span:not(:last-child) > :not([hidden])) {
+        & > [data-composer-attach] { grid-column: 1; }
+        & > [data-composer-chat-mode] { grid-column: 2; margin-inline-start: .25rem; }
+        /* Pi's plugin slots and context-menu trigger use display: contents. */
+        & > span:not(:last-child) > :not([hidden]) { grid-column: 4; }
+        & :is([data-composer-send], [data-composer-stop]) { grid-column: 5; margin-inline-start: .25rem; }
+        /* Extra plugin buttons or a phone's timer need their own row. Switching
+           back to flex frees the entire width for the settings below them. */
+        @container composer (inline-size < 26rem) {
+          &:has([role="timer"], [data-composer-chat-mode]) {
+            display: flex;
+            grid-row: 3;
+          }
+        }
+        &:has(> span:not(:empty) ~ span:not(:last-child, :empty),
+              > span:not(:last-child) > :not([hidden]) ~ :not([hidden]),
+              > :not([hidden], [data-composer-attach], [data-composer-chat-mode], span, :last-child)) {
+          display: flex;
           grid-row: 3;
+          gap: .25rem;
         }
       }
-      /* The start screen has pickers directly in the footer and no usage figures yet. */
       & + [data-composer-footer]:has([data-composer-figures], > [data-providers-picker]):not(:has([data-error-line])) {
-        grid-row: 5;
+        grid-area: 5 / 3 / 6 / 4;
         z-index: 1;
-        margin: .25rem calc(var(--semantic-dimension-size-medium) + .875rem) .5625rem;
+        margin: .25rem .5rem .5625rem;
         align-self: center;
         justify-content: flex-end;
-        & > :has(> [data-composer-figures]) { margin-inline-start: 0; }
+        flex-wrap: nowrap;
+        & > :has(> [data-providers-picker]) { flex: 0 1 auto; }
+        & > :has(> [data-composer-figures]) { margin-inline-start: 0; flex: none; flex-wrap: nowrap; }
+        /* Keep the native touch targets; reclaim gaps before truncating a model name. */
+        @container composer (inline-size < 26rem) {
+          margin-inline: 0;
+          gap: 0;
+          & :is([data-providers-thinking], [data-sessions-location]) { inline-size: 2rem; }
+          & [data-composer-figures] { --figure-reach: .25rem; }
+          & [data-figure="context"] [role="meter"] > span { inline-size: 1.5rem; }
+          & [data-providers-model-trigger] { padding-inline: .25rem; }
+        }
       }
     }
   }
 }
-[data-composer-footer] [data-providers-picker] { font-size: .8125rem; }
-/* Align the visible text with the bottom of the 14px icons without moving the buttons. */
-[data-composer-footer] :is([data-providers-name], [data-figure="cost"] [data-figure-value]) {
-  position: relative;
-  inset-block-start: .125rem;
+[data-composer-field] [data-voice-start] {
+  color: var(--ctp-text);
+  & svg { scale: 1.125; }
+}
+[data-composer-footer] {
+  & > :has(> [data-providers-picker], > [data-composer-figures]) { align-items: center; }
+  & [data-sessions-location] svg { scale: .8; }
+  & :is([data-providers-picker], [data-figure]) { font-size: .75rem; }
+  & :is([data-providers-picker], [data-sessions-location], [data-figure]):is(:hover, :focus-visible, [aria-expanded="true"]) {
+    color: var(--ctp-text);
+  }
 }
 /* Keep the provider in the menu, not beside the selected model. */
 [data-composer-footer] [data-providers-name] + span { display: none; }
@@ -84,7 +117,6 @@
 /* The dropdown mirrors its full level into the adjacent form input. Keep the
    native button and use its value label as a tooltip, even in narrow panes. */
 @supports (mask-image: linear-gradient(black, black)) {
-  [data-composer-footer] > :has(> [data-providers-thinking]) { align-items: center; }
   [data-composer-footer] [data-providers-thinking] {
     position: relative;
     overflow: visible;
@@ -103,8 +135,8 @@
     &:has(~ input[value="max"]) { --bars: 6; --bar-color: var(--ctp-peach); }
     &::before {
       content: '';
-      inline-size: 1.5rem;
-      block-size: .875rem;
+      inline-size: 1.25rem;
+      block-size: .75rem;
       mask: url("./reasoning.svg") center / contain no-repeat;
       background: linear-gradient(to right, var(--bar-color) calc(100% * var(--bars) / 6), var(--ctp-surface2) 0);
     }
@@ -141,14 +173,12 @@
   --figure-reach: .375rem;
   margin-inline-end: 0;
   align-items: center;
-  background: color-mix(in srgb, var(--ctp-crust) 25%, transparent);
-  border-radius: .625rem;
-  color: var(--ctp-subtext1);
+  color: var(--ctp-subtext0);
   & [data-figure] { border-radius: .625rem; min-block-size: 1.625rem; align-items: center; }
   & [data-figure="cache"],
   & [data-figure="context"] :is([data-figure-value], [data-figure-loading]) { display: none; }
   & [data-figure="context"] [aria-hidden="true"] > span {
-    inline-size: 2.25rem;
+    inline-size: 2rem;
     border-radius: 1rem;
     background-color: var(--ctp-surface2);
     overflow: hidden;
@@ -172,9 +202,7 @@
 @media (pointer: coarse) {
   [data-composer-footer] {
     & > :has(> [data-providers-picker]) { flex: 1 1 7rem; }
-    & > :has(> [data-composer-figures]) { align-items: center; }
     & :is(button[data-providers-picker], [data-sessions-location], [data-figure]) { min-block-size: 2rem; }
     & :is([data-providers-thinking], [data-sessions-location]) { inline-size: 2.25rem; }
-    & :is([data-providers-name], [data-figure="cost"] [data-figure-value]) { inset-block-start: 0; }
   }
 }

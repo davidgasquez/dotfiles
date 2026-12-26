@@ -4,7 +4,26 @@ import { it } from 'node:test';
 import { BACKGROUND_CONTEXT, withAbortSignal } from '@earendil-works/pi-roam/v1';
 import { makeWorkspace, Things } from '@earendil-works/pi-roam/v1/server';
 import { SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
-import { BROWSER_SKIP, DESKTOP, openPage, owner } from '@earendil-works/pi-roam/v1/testing';
+import { type Browser, BROWSER_SKIP, DESKTOP, openPage, owner, PHONE } from '@earendil-works/pi-roam/v1/testing';
+
+async function checkArchive(browser: Browser, frame: string) {
+  await browser.wait(`document.querySelector('${frame} [data-coding-archive="folded"]')`);
+  assert.equal(await browser.evaluate(`(() => {
+    const rail = document.querySelector('${frame} [data-coding-rail-scroll]');
+    const places = rail.querySelector('[data-coding-places]');
+    const previous = places.style.minHeight;
+    const archive = rail.querySelector('[data-coding-archive="folded"]');
+    const atBottom = () => {
+      const box = archive.getBoundingClientRect();
+      return box.height > 0 && Math.abs(box.bottom - rail.getBoundingClientRect().bottom) <= 1;
+    };
+    try {
+      const short = atBottom();
+      places.style.minHeight = '200vh';
+      return short && rail.scrollHeight > rail.clientHeight && atBottom();
+    } finally { places.style.minHeight = previous; }
+  })()`), true, frame);
+}
 
 it('keeps focus when archiving a pin and restores the solo header after grouping tabs', { skip: BROWSER_SKIP, timeout: 60000 }, async () => {
   const context = withAbortSignal(AbortSignal.timeout(55000), BACKGROUND_CONTEXT);
@@ -34,6 +53,7 @@ it('keeps focus when archiving a pin and restores the solo header after grouping
     const home = await browser.box('[data-coding-pi-mark]');
     const search = await browser.box('[data-command-menu-button]');
     assert.ok(home.y > search.y, 'footer links remain below the rail in tab order');
+    await checkArchive(browser, '[data-coding-sidebar]');
     // Simulate the focus guard that the open menu adds between trigger and input.
     assert.equal(await browser.evaluate(`(() => {
       const footer = document.createElement('div');
@@ -63,6 +83,30 @@ it('keeps focus when archiving a pin and restores the solo header after grouping
     await browser.click(row(other));
     const solo = `document.querySelector('[data-pane-solo="transcript"] [data-ctp-invite]')`;
     await browser.wait(solo);
+    // Reproduce Voice's slot without depending on Codex or a microphone. Both
+    // its idle button and the wider recording controls must fit beside usage.
+    await browser.wait(`document.querySelector('[data-main-foot] [data-figure="cost"]')`);
+    assert.ok(await browser.evaluate(`(() => {
+      const panel = document.querySelector('[data-main-foot] [data-composer]');
+      const attach = panel.querySelector('[data-composer-attach]');
+      const send = panel.querySelector('[data-composer-send]');
+      const cost = panel.querySelector('[data-figure="cost"]');
+      const slot = document.createElement('span');
+      slot.style.display = 'contents';
+      const mic = slot.appendChild(document.createElement('button'));
+      mic.dataset.voiceStart = '';
+      mic.style.height = '32px';
+      attach.after(slot);
+      try {
+        return [32, 90].every(width => {
+          mic.style.width = width + 'px';
+          const boxes = [attach, cost, mic, send].map(e => e.getBoundingClientRect());
+          const center = boxes[0].y + boxes[0].height / 2;
+          return boxes.every((r, i) => r.width > 0 && Math.abs(r.y + r.height / 2 - center) < 1 &&
+            (!i || boxes[i - 1].right <= r.left));
+        });
+      } finally { slot.remove(); }
+    })()`), 'the desktop toolbar shares one centerline without overlapping');
     const chip = `document.querySelector('[data-coding-here-share]')`;
     // A Private lock arriving on the same button must move Share back into the dock.
     await browser.evaluate(`${chip}.insertAdjacentHTML("afterbegin", '<span data-coding-here-glyph="lock"></span>')`);
@@ -79,6 +123,10 @@ it('keeps focus when archiving a pin and restores the solo header after grouping
     await browser.wait(`!document.querySelector('[data-ctp-path], [data-ctp-invite]')`);
     await browser.click('[data-pane-close]');
     await browser.wait(`${solo}?.checkVisibility() && document.querySelector('[data-ctp-path] bdi')?.textContent === 'Other'`);
+    await browser.size(PHONE);
+    await browser.click('[data-coding-rail-open]');
+    await browser.settled('[data-coding-drawer]');
+    await checkArchive(browser, '[data-coding-drawer]');
     assert.deepEqual(browser.errors, []);
     assert.deepEqual(server.errors, []);
   } finally {

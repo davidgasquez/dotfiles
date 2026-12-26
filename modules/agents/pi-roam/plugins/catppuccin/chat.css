@@ -42,28 +42,24 @@
   color: var(--ctp-text);
   font-weight: 500;
 }
-/* Let the root tree take the unused height above the sidebar footer. */
-:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-rail-scroll] > :has(> [data-coding-rail]) {
+/* Only the desktop scroller wraps the rail. Stretch Places so later sections
+   stay together above the footer in Coding's native order. */
+[data-coding-sidebar] [data-coding-rail-scroll] > :has(> [data-coding-rail]) {
   display: flex;
   flex-direction: column;
   min-block-size: 100%;
 }
 :is([data-coding-sidebar], [data-coding-drawer-kept]) :is(
-  [data-coding-rail], [data-coding-browse], [data-coding-section]:has(> [data-coding-places]),
-  [data-coding-places], [data-coding-places] > [data-coding-level]
+  [data-coding-rail], [data-coding-browse], [data-coding-section="pi.coding.places"]
 ) {
-  display: flex;
-  flex-direction: column;
   flex: 1 0 auto;
 }
-:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-archive] {
-  order: 1;
-  margin-block-start: auto;
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-section]:has(> [data-coding-archive]) {
   padding-block-start: .375rem;
   background: var(--semantic-color-background-canvas);
 }
 /* Keep the folded shortcut visible on long lists, but let expanded rows scroll normally. */
-:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-archive="folded"] {
+:is([data-coding-sidebar], [data-coding-drawer-kept]) [data-coding-section]:has(> [data-coding-archive="folded"]) {
   position: sticky;
   inset-block-end: 0;
   z-index: 2;
@@ -137,8 +133,8 @@
 }
 [data-composer-footer] {
   margin-inline: .5rem;
-  --semantic-color-text-primary: var(--ctp-subtext1);
-  --semantic-color-icon-primary: var(--ctp-subtext1);
+  --semantic-color-text-primary: var(--ctp-subtext0);
+  --semantic-color-icon-primary: var(--ctp-subtext0);
 }
 
 @media (min-width: 48rem) and (not (pointer: coarse)) {
@@ -152,5 +148,5 @@
     font-size: .875rem;
     line-height: 1.625;
   }
-  [data-composer-field] [data-message] { min-block-size: 3.375rem; }
+  [data-composer-field] [data-message] { min-block-size: 2rem; }
 }

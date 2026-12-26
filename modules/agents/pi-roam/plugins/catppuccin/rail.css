@@ -89,6 +89,12 @@
 @container ctp-rail (max-width: 16.99rem) {
   [data-coding-sidebar]:not([data-collapsed]) [data-coding-pi-mark]::after { content: none; }
 }
+@container ctp-rail (max-width: 13rem) {
+  [data-coding-sidebar]:not([data-collapsed]) [data-coding-rail-foot] {
+    padding-inline: .5rem;
+    gap: .125rem;
+  }
+}
 @container ctp-rail (max-width: 15.99rem) {
   [data-coding-sidebar] [data-coding-new-label] {
     position: absolute;
@@ -104,12 +110,7 @@
   display: inline-flex;
   align-items: center;
   inline-size: max-content;
-  gap: .3rem;
   color: var(--semantic-color-text-positive);
-  font: var(--semantic-typography-ui-tertiary);
-  font-weight: 500;
-  white-space: nowrap;
-  &::after { content: "Done"; }
   & > span {
     display: grid;
     place-items: center;
@@ -127,9 +128,6 @@
     border-bottom: .1rem solid var(--ctp-crust);
     transform: translateY(-.04rem) rotate(-45deg);
   }
-}
-@container ctp-rail (max-width: 14rem) {
-  [data-coding-rail] [data-coding-status] :is([data-session-mark="unread"], [data-ctp-first-done])::after { content: none; }
 }
 /* A native mark can arrive just before the summary update. */
 [data-coding-rail] [data-coding-status]:has([data-session-mark]) [data-ctp-first-done] { display: none; }
