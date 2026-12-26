@@ -155,6 +155,7 @@ in
 
   security.polkit.enablePkexecWrapper = true;
   services.speechd.enable = false;
+  services.gnome.at-spi2-core.enable = true;
   services.gnome.gnome-keyring.enable = true;
   xdg.portal.config.hyprland = {
     default = [

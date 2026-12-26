@@ -283,6 +283,7 @@ in
     flakePackages.gogcli
     (callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/wacli.nix" { })
     grokBot
+    inputs.hypruse.packages.${pkgs.stdenv.hostPlatform.system}.default
     proton-pass-cli
     discord
     seahorse

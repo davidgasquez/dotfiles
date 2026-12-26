@@ -29,7 +29,7 @@ func (d *doctor) tools(r *result) {
 		required = append(required, "jq", "rg", "gh", "git-lfs", "make", "file", "unzip", "pdftotext", "ffmpeg", "qmd")
 		required = append(required, agentCLIs...)
 		if d.policy.Desktop {
-			required = append(required, "google-chrome-stable", "t3code-desktop", "open-pi-roam-project", "open-t3-project")
+			required = append(required, "google-chrome-stable", "hypruse", "t3code-desktop", "open-pi-roam-project", "open-t3-project")
 			optional := map[string]bool{}
 			for _, name := range []string{"gog", "wacli", "slacrawl"} {
 				_, err := exec.LookPath(name)

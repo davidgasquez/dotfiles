@@ -158,6 +158,26 @@
         "type": "github"
       }
     },
+    "hypruse": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798114414,
+        "narHash": "sha256-pNfhqCsLUqgzz1v3nRddIhIAeLoQetOXbkfAnrfcW2g=",
+        "owner": "IlyasKhallouki",
+        "repo": "hypruse",
+        "rev": "781145398132da7f326882518331d2488efa71df",
+        "type": "github"
+      },
+      "original": {
+        "owner": "IlyasKhallouki",
+        "repo": "hypruse",
+        "type": "github"
+      }
+    },
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -307,6 +327,7 @@
         "disko": "disko",
         "hex": "hex",
         "home-manager": "home-manager",
+        "hypruse": "hypruse",
         "llm-agents": "llm-agents",
         "nix-openclaw-tools": "nix-openclaw-tools",
         "nix-t3code": "nix-t3code",

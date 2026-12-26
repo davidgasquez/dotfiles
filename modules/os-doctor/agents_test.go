@@ -26,7 +26,12 @@ func TestToolProfiles(t *testing.T) {
 		r := fresh()
 		d.tools(r)
 		missing := r.Metrics["missing"].([]string)
-		if slices.Contains(missing, "google-chrome-stable") != (tc.desktop && tc.agents) || slices.Contains(missing, "agy") != tc.agents || slices.Contains(missing, "qmd") != tc.agents || slices.Contains(missing, "node") || slices.Contains(missing, "gog") || slices.Contains(r.Gaps, "different_session_user") != tc.other {
+		for _, name := range []string{"google-chrome-stable", "hypruse"} {
+			if slices.Contains(missing, name) != (tc.desktop && tc.agents) {
+				t.Fatal(tc, name, r)
+			}
+		}
+		if slices.Contains(missing, "agy") != tc.agents || slices.Contains(missing, "qmd") != tc.agents || slices.Contains(missing, "node") || slices.Contains(missing, "gog") || slices.Contains(r.Gaps, "different_session_user") != tc.other {
 			t.Fatal(tc, r)
 		}
 		if !tc.agents {

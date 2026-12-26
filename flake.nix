@@ -11,6 +11,10 @@
       url = "github:anomalyco/hex/v3.9.1";
       flake = false;
     };
+    hypruse = {
+      url = "github:IlyasKhallouki/hypruse";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
