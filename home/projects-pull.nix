@@ -6,6 +6,37 @@
 }:
 
 let
+  fastForward = pkgs.writeShellScript "fast-forward-project" ''
+    set -eu
+    # Fetch the configured branch explicitly so a deleted upstream fails rather
+    # than looking like a successful fetch of a stale tracking ref.
+    branch=$(git symbolic-ref HEAD)
+    head=$(git rev-parse --verify HEAD)
+    tracking=$(git for-each-ref --format='%(upstream:remotename) %(upstream:remoteref) %(upstream)' "$branch")
+    read -r remote ref upstream <<< "$tracking"
+    [[ -n "$upstream" ]]
+    git fetch --no-all --no-prune --no-tags --no-recurse-submodules --no-write-fetch-head -- "$remote" "$ref"
+
+    tip=$(git rev-parse --verify "$upstream")
+    base=$(git merge-base "$head" "$tip") || {
+      echo "Could not establish a common ancestor with upstream" >&2
+      exit 1
+    }
+    if [[ "$base" == "$tip" ]]; then
+      echo "Already up to date"
+    elif [[ "$base" != "$head" ]]; then
+      echo "Skipping: diverged from upstream"
+    else
+      # The user may have switched branches or started editing during fetch.
+      changes=$(git status --porcelain --untracked-files=normal)
+      if [[ -n "$changes" || $(git symbolic-ref -q HEAD) != "$branch" || $(git rev-parse HEAD) != "$head" ]]; then
+        echo "Skipping: checkout changed during fetch"
+      else
+        git -c submodule.recurse=false merge --ff-only --no-autostash --no-overwrite-ignore "$tip"
+      fi
+    fi
+  '';
+
   pullRepo = pkgs.writeShellApplication {
     name = "pull-project";
     runtimeInputs = [
@@ -32,7 +63,7 @@ let
         result="Skipping: uncommitted changes"
       # Linked worktrees share remote refs and must not fetch concurrently.
       elif ! result=$(flock "$(git rev-parse --git-common-dir)" \
-        timeout 2m git pull --ff-only --no-rebase --no-autostash --no-all --no-recurse-submodules 2>&1); then
+        timeout 2m ${fastForward} 2>&1); then
         printf 'Could not update %s\n%s\n' "$1" "$result" >&2
         exit 1
       fi
