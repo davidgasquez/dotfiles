@@ -128,6 +128,13 @@ in
     enable = true;
     plugins = [ pkgs.thunar-archive-plugin ];
   };
+  systemd.user.services.thunar = {
+    wantedBy = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    serviceConfig.Slice = "app-graphical.slice";
+    enableDefaultPath = false;
+    restartIfChanged = false;
+  };
   services.gvfs.enable = true;
   services.tumbler.enable = true;
   services.blueman.enable = true;

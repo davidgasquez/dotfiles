@@ -208,7 +208,7 @@ hl.define_submap(powerSubmap, "reset", function()
   hl.bind("P", hl.dsp.exec_cmd("systemctl poweroff"), { description = "Power off" })
   hl.bind("catchall", hl.dsp.submap("reset"))
 end)
-hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("uwsm-app -- thunar"))
+hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd([[busctl --user call org.xfce.FileManager /org/xfce/FileManager org.xfce.FileManager DisplayFolder sss "$PWD" '' '']]))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 -- Start menus directly; only the selected applications need UWSM scopes.
