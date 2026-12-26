@@ -59,6 +59,17 @@ stdenvNoCC.mkDerivation {
     patch -d "$roam" -p1 --fuzz=0 < ${./composer-thinking.patch}
     cp "$roam/plugins/providers/thinking-mode.d.ts" "$roam/dist/plugins/providers/"
 
+    # pi-ai prices Codex from options, but streamSimple's payload hooks can set
+    # the tier. Use the final request for its native fallback, before SSE/WS split.
+    # The SDK imports pi-ai directly; the CLI and worker each bundle a copy.
+    pricing='if (body?.service_tier !== options?.serviceTier) options = { ...options, serviceTier: body?.service_tier };'
+    anchor='const websocketRequestId = codexSessionId || uuidv7();'
+    substituteInPlace "$roam/../pi-ai/dist/api/openai-codex-responses.js" --replace-fail "$anchor" "$pricing$anchor"
+    anchor='let websocketRequestId=codexSessionId||uuidv7()'
+    for chunk in "$roam"/dist/chunks/openai-codex-responses-*.js; do
+      substituteInPlace "$chunk" --replace-fail "$anchor" "$pricing$anchor"
+    done
+
     # Personal Pi: agents default to Viewer on live sessions only. Never undo an
     # explicit None. The CLI bundles AccessRules; the test server imports it directly.
     viewer='

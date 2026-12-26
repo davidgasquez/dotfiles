@@ -1,11 +1,14 @@
 import { type Context, defineFacet, type SessionId, sessionOf, Translations, until, withAbortSignal, withTicks } from "@earendil-works/pi-roam/v1";
 import {
   AutoAwesomeIcon, type Command, command, Components, componentOf, ConfirmSheet, ErrorLine,
-  useAction, useCommand, useHeld, useHost, useMessages,
+  namedContext, useAction, useCommand, useHeld, useHost, useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ThinkingMode, ThinkingScope } from "@earendil-works/pi-roam/v1/web/providers";
 import { useEffect, useState } from "react";
 import { ASTRA, messages, Mode, openai } from "./plugin.ts";
+
+// Share the picker's eligibility check with Voice, including on New.
+const CodexAstra = namedContext<boolean>(openai.id("codex-astra"), false);
 
 const enable: Command = {
   id: openai.id("persistent"), title: messages.message("enable"), icon: AutoAwesomeIcon,
@@ -24,15 +27,15 @@ function AstraMode({ workspace, conversation, models, value, busy, children }: T
   const row = value?.model === ASTRA ? models?.find(row => row.provider === value.provider) : undefined;
   // The provider's catalog name, not the user-editable account label. The
   // worker checks the actual provider type before it accepts a choice.
-  const offered = row?.providerName === "OpenAI" && row.models.some(m => m.model === ASTRA && m.reasoning);
-  const session = conversation && offered ? sessionOf(workspace) : undefined;
+  const isCodexAstra = row?.providerName === "OpenAI Codex" && row.models.some(m => m.model === ASTRA && m.reasoning);
+  const session = conversation && isCodexAstra ? sessionOf(workspace) : undefined;
   const hold = useHeld(Mode, session ? { session } : undefined, ["choice"] as const);
   const held = hold.kind === "ready" ? hold.held : undefined;
   const choice = held?.data.choice;
   const configure = held?.can.configure;
   const action = useAction(held);
   const [draft, setDraft] = useState<{ key: string; confirmed: boolean }>();
-  const key = offered && value ? `${workspace}:${conversation ?? "new"}:${value.provider}:${value.thinking}` : undefined;
+  const key = isCodexAstra && value ? `${workspace}:${conversation ?? "new"}:${value.provider}:${value.thinking}` : undefined;
   const current = key && draft?.key === key ? draft : undefined;
   const existing = choice && choice.target.conversation === conversation && choice.target.provider === value?.provider ? choice : undefined;
   const active = existing?.enabled ?? current?.confirmed ?? false;
@@ -72,7 +75,7 @@ function AstraMode({ workspace, conversation, models, value, busy, children }: T
   useCommand(disable, mode && !disabled && active ? () => mode.leave(() => {}) : undefined);
 
   return <>
-    {children(mode)}
+    <CodexAstra.Provider value={isCodexAstra}>{children(mode)}</CodexAstra.Provider>
     {mode && !disabled && !active && current && <ConfirmSheet title={t("confirm")}
       text={t("cost")} act={t("accept")} danger={false} onClose={() => setDraft(draft => draft?.confirmed ? draft : undefined)}
       onConfirm={async ctx => {

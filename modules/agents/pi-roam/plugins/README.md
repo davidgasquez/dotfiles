@@ -17,7 +17,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Inline Media](inline-media/README.md) | Previews images, audio and video in chat and the composer. | `local.inline-media` |
 | [Inline Widgets](inline-widgets/README.md) | Embeds interactive, themed HTML widgets in replies. | `david.inline-widgets` |
 | [Model Picker](model-picker/README.md) | Browse providers, search models and choose a thinking level in one menu. | `david.model-picker` |
-| [OpenAI](openai/README.md) | Request Fast processing and concise replies, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
+| [OpenAI Codex](openai/README.md) | Request Fast mode, with optional persistent reasoning for GPT-6.3 Astra. | `david.openai` |
 | [Project Icons](project-icons/README.md) | Shows icons across Coding. Agents with Rename can set a project default below personal choices. | `david.project-icons` |
 | [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |

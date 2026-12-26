@@ -14,16 +14,17 @@ import { ASTRA, Mode } from "../plugin.ts";
 // Installed only in a disposable copy of the test worker. Report the first actual
 // serialized request back through the normal stream rather than trusting the picker.
 async function mockResponses(_url: unknown, init: RequestInit) {
-  const body = JSON.parse(String(init.body));
-  const persistent = body.reasoning?.experimental?.persistent?.deadline === "24h" && !body.reasoning.effort &&
-    body.tools.some((tool: { type: string }) => tool.type === "clock");
-  const replayed = body.input.some((item: { type: string }) => item.type === "reasoning_deadline");
+  const bytes = typeof init.body === "string" ? init.body : process.getBuiltinModule("node:zlib").zstdDecompressSync(init.body as Uint8Array);
+  const body = JSON.parse(String(bytes));
+  const reminders = body.input.filter((item: { role: string; content: string }) =>
+    item.role === "developer" && typeof item.content === "string" && item.content.includes("<current_time_reminder>"));
+  const persistent = body.reasoning?.effort === "disabled" && reminders.length === 1;
   const turn = 1 + body.input.filter((item: { role: string }) => item.role === "assistant").length;
   // Give the harness time to try a mode change while the request is in flight.
   await new Promise(resolve => setTimeout(resolve, 500));
-  const text = replayed ? "Stale deadline." : persistent ? "Persistent request received." : "Fixed request received.";
+  const text = body.service_tier !== "priority" ? "Not fast." : persistent ? "Persistent request received." :
+    !reminders.length && body.reasoning?.effort === "high" ? "Fixed request received." : "Unexpected reasoning.";
   const output = [
-    { type: "reasoning_deadline", id: `rd_${turn}`, reason: "activated", deadline: "2027-01-02T00:00:00Z" },
     { type: "message", role: "assistant", id: `msg_${turn}`, phase: "final_answer", status: "completed",
       content: [{ type: "output_text", text, annotations: [] }] },
   ];
@@ -38,12 +39,14 @@ async function mockPlugin(t: TestContext) {
   const plugin = await mkdtemp(join(tmpdir(), "openai-picker-"));
   t.after(() => rm(plugin, { recursive: true, force: true }));
   await cp(join(import.meta.dirname, ".."), plugin, { recursive: true, filter: path => !path.endsWith("/node_modules") });
-  await appendFile(join(plugin, "worker.ts"), `\nglobalThis.fetch = ${mockResponses};\n`);
+  await appendFile(join(plugin, "worker.ts"), `\nglobalThis.WebSocket = undefined;\nglobalThis.fetch = ${mockResponses};\n`);
   return plugin;
 }
 
 async function makeAstra(server: TestServer, by: PagePerson, ctx: Context) {
-  await writeFile(join(server.userRoot, "..", "models.json"), JSON.stringify({ providers: { openai: { apiKey: "sk-dummy" } } }));
+  const claims = { "https://api.openai.com/auth": { chatgpt_account_id: "fixture" } };
+  const apiKey = "test." + btoa(JSON.stringify(claims)) + ".test";
+  await writeFile(join(server.userRoot, "..", "models.json"), JSON.stringify({ providers: { "openai-codex": { apiKey } } }));
   return server.host.root(async root => {
     const things = await root.get(Things, {});
     const workspace = await things.pi({}, root);
@@ -68,9 +71,10 @@ test("worker harness isolates persistent turns, rejects busy changes and clears 
     const choice = await until(mode.choice, choice => !!choice, root);
     assert.ok(choice && !choice.enabled);
     const { target } = choice;
-    await mode.set({ target, enabled: true }, root);
     const control = await root.get(SessionControl, { session });
-    for (const text of ["First", "Second"]) {
+    const answers: string[] = [];
+    for (const text of ["Fixed", "First", "Second", "Disabled"]) {
+      if (text === "First" || text === "Disabled") await mode.set({ target, enabled: text === "First" }, root);
       await control.send({ text, requestId: uuidv7(), author: by }, root);
       assert.equal((await control.answer({}, root)).state, "working");
       await assert.rejects(mode.set({ target, enabled: false }, root), /busy/);
@@ -79,15 +83,17 @@ test("worker harness isolates persistent turns, rejects busy changes and clears 
         await delay(30, undefined, { signal: ctx.abortSignal });
         result = await control.answer({ entries: 20 }, root);
       } while (result.state === "working");
-      assert.deepEqual(result.answers.map(a => a.text), Array(text === "First" ? 1 : 2).fill("Persistent request received."));
+      answers.push(text === "Fixed" || text === "Disabled" ? "Fixed request received." : "Persistent request received.");
+      assert.deepEqual(result.answers.map(a => a.text), answers);
     }
+    await mode.set({ target, enabled: true }, root);
     const access = await root.get(SessionAccess, { session, callerKey: callerKey(by) });
     const agent = withTicks(await root.get(AgentKind.contract, {
       workspace: session, thing: access.answer.value!.agentThing,
     }), "configure")!;
     const setModel = (id: string) => agent.setModel({ conversation: target.conversation,
       model: { provider: target.provider, model: ids.model(id), thinking: "high" } }, root);
-    await setModel("gpt-5.4");
+    await setModel("gpt-6.2-sol");
     await until(mode.choice, value => value === null, root);
     await setModel(ASTRA);
     const restored = await until(mode.choice, value => !!value, root);
@@ -159,7 +165,8 @@ test("New without a project applies persistent to the first Astra request and ca
   await browser.escape();
   await browser.click(`${start} [contenteditable=true]`);
   await palette("thinking level", "Thinking level…");
-  await browser.wait(`document.querySelector('[data-command-row="persistent"]')`);
+  // Changing command pages remounts the search input. Wait for focus before typing.
+  await browser.wait(`document.activeElement?.closest('[data-command-menu]')?.querySelector('[data-command-row="persistent"]')`);
   await browser.call("Input.insertText", { text: "pers" });
   await browser.wait(`!document.querySelector('[data-command-row="max"]')`);
   await browser.enter();
