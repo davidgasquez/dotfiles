@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { Readable, Writable } from "node:stream";
-import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
+import { brotliCompressSync, deflateSync, gzipSync, zstdDecompressSync } from "node:zlib";
 import { join } from "node:path";
 import test from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
@@ -12,24 +12,27 @@ import { read, markdown, publicAddress } from "../fetch.ts";
 import { search } from "../search.ts";
 
 test("search sends only the query through pi-ai and requires evidence from the hosted tool", async () => {
-  const provider = (await loadProvider("openai"))!;
-  const model = provider.getModels().find(m => m.api === "openai-responses")!;
+  const provider = (await loadProvider("openai-codex"))!;
+  const model = provider.getModels().find(m => m.id === "gpt-6.3-astra")!;
+  const claims = { "https://api.openai.com/auth": { chatgpt_account_id: "fixture" } };
   const url = "https://pi.dev/roam";
   const message = { type: "message", id: "msg_1", role: "assistant", status: "completed",
     content: [{ type: "output_text", text: "Pi Roam", annotations: [{ type: "url_citation", url }] }] };
   const item = { type: "web_search_call", status: "completed", id: "ws_1", action: { type: "search", sources: [{ url }] } };
   const run = (output: unknown[]) => search({
     completeSimple: (selected, transcript, options) => provider.streamSimple(selected, normalizeContext(transcript), {
-      ...options, apiKey: "sk-dummy",
+      ...options, transport: "sse", apiKey: "test." + btoa(JSON.stringify(claims)) + ".test",
       async fetch(_, init) {
-        const body = JSON.parse(String(init?.body));
+        const raw = init?.body;
+        assert.ok(typeof raw === "string" || raw instanceof Uint8Array);
+        const body = JSON.parse(typeof raw === "string" ? raw : zstdDecompressSync(raw).toString());
         assert.equal(body.store, false);
         assert.deepEqual(body.tools, [{ type: "web_search" }]);
         assert.equal(body.tool_choice, "required");
         assert.ok(body.include.includes("web_search_call.action.sources"));
         assert.equal(transcript.messages.length, 1);
         assert.equal(transcript.messages[0]?.content, "Pi Roam");
-        // Like ChatGPT sign-in, deliver items individually, not in the final event.
+        // Deliver items individually, not in the final event.
         const response = { id: "resp_1", status: "completed" };
         const events = [{ type: "response.created", response },
           ...output.map((item, output_index) => ({ type: "response.output_item.done", item, output_index })),
@@ -44,6 +47,20 @@ test("search sends only the query through pi-ai and requires evidence from the h
   await assert.rejects(run([{ ...item, status: "failed" }, message]), /no completed web search/);
 });
 
+test("search keeps provider diagnostics out of chat", async () => {
+  const provider = (await loadProvider("openai-codex"))!;
+  const model = provider.getModels().find(m => m.api === "openai-codex-responses")!;
+  const errorMessage = "private provider detail";
+  for (const throws of [true, false]) {
+    await assert.rejects(search({
+      async completeSimple() {
+        if (throws) throw new Error(errorMessage);
+        return { ...fauxAssistantMessage([], { stopReason: "error" }), errorMessage };
+      },
+    }, model, "example"), { message: "Codex search failed." });
+  }
+});
+
 test("even an empty child error is a failure, never a page", () => {
   assert.throws(() => parsePage('{"error":""}'), /extraction failed/);
 });
@@ -56,7 +73,9 @@ test("offsets reassemble one snapshot without markers or broken emoji; offset ze
   const fetch = pageReader(async () => ({ url, text: ++calls === 1 ? text : exact }));
   const first = await fetch(url);
   assert.equal(first.nextOffset, 40_000);
-  const second = await fetch(url, first.nextOffset);
+  let hits = 0;
+  const second = await fetch(url, first.nextOffset, undefined, () => hits++);
+  assert.equal(hits, 1);
   assert.equal(second.nextOffset, 79_999);
   const last = await fetch(url, second.nextOffset);
   assert.deepEqual(last, { url, text: "🌍 end" });
@@ -93,12 +112,17 @@ test("Roam offers both tools in Code Mode, without silently switching providers"
     try { await tools.local__web__search({query:"example"}); } catch (e) { text(String(e)); }
     try { await tools.local__web__fetch({url:"http://127.1/"}); } catch (e) { text(String(e)); }`;
   h.respond([fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Done")])]);
+  const stderr = t.mock.method(process.stderr, "write");
   assert.equal((await h.ask("Check Web", ctx)).status, "done");
+  const logs = stderr.mock.calls.map(call => String(call.arguments[0])).filter(line => line.startsWith("local.web:"));
+  assert.equal(logs.length, 2);
+  assert.match(logs[0]!, /^local\.web: task=search outcome=error ms=\d+\n$/);
+  assert.match(logs[1]!, /^local\.web: task=fetch outcome=error ms=\d+\n$/);
   const result = h.results()[0]!.text;
   assert.match(result, /local__web__search/);
   assert.match(result, /local__web__fetch/);
   assert.match(result, /local__web__tools__switch/);
-  assert.match(result, /direct OpenAI conversation/);
+  assert.match(result, /OpenAI Codex conversation/);
   assert.match(result, /public Internet addresses/);
   assert.deepEqual(h.errors, []);
 });
@@ -113,6 +137,8 @@ test("Codex search respects model limits, accepts a trailing slash and checks th
   const provider = (await loadProvider("openai-codex"))!;
   const model = provider.getModels().find(m => m.api === "openai-codex-responses")!;
   const url = "https://example.org/";
+  await assert.rejects(search({ completeSimple: async () => assert.fail("unexpected request") },
+    { ...model, api: "openai-responses", baseUrl: "https://api.openai.com/v1" }, "example"), /OpenAI Codex/);
   const result = await search({
     async completeSimple(_, __, options) {
       assert.equal(options?.maxTokens, 1024);

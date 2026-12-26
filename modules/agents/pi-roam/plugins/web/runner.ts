@@ -37,7 +37,7 @@ function chunk({ url, text }: Page, offset: number): Page & { nextOffset?: numbe
 // for interleaved reads, without extending their expiry on a cache hit.
 export function pageReader(fetch = load) {
   const pages = new Map<string, { page: Page; until: number }>();
-  return async (input: string, offset = 0, signal?: AbortSignal) => {
+  return async (input: string, offset = 0, signal?: AbortSignal, cacheHit?: () => void) => {
     signal?.throwIfAborted();
     const now = Date.now();
     for (const [key, entry] of pages) if (entry.until <= now) pages.delete(key);
@@ -45,6 +45,7 @@ export function pageReader(fetch = load) {
     if (offset > 0 && cached) {
       pages.delete(input);
       pages.set(input, cached);
+      cacheHit?.();
       return chunk(cached.page, offset);
     }
     const page = await fetch(input, signal);

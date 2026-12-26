@@ -3,7 +3,7 @@
   "name": "local.web",
   "version": "0.1.0",
   "title": "Web",
-  "description": "Search with the current OpenAI account and read public pages as Markdown.",
+  "description": "Search with the current OpenAI Codex account and read public pages as Markdown.",
   "icon": "public",
   "requires": ["pi.harness"]
 }

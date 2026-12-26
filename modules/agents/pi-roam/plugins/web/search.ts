@@ -9,17 +9,12 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
 }
 
-function directProvider(model: Model<Api>) {
-  const base = model.baseUrl.replace(/\/+$/, "");
-  if (model.api === "openai-responses" && base === "https://api.openai.com/v1") return "openai";
-  if (model.api === "openai-codex-responses" && base === "https://chatgpt.com/backend-api") return "openai-codex";
+function codex(model: Model<Api>) {
+  return model.api === "openai-codex-responses" && /^https:\/\/chatgpt\.com\/backend-api(\/codex)?\/?$/.test(model.baseUrl);
 }
 
 export async function search(models: Pick<Models, "completeSimple">, model: Model<Api>, query: string, abort?: AbortSignal) {
-  const provider = directProvider(model);
-  if (!provider) {
-    throw new Error("Web search requires a direct OpenAI conversation.");
-  }
+  if (!codex(model)) throw new Error("Web search requires an OpenAI Codex conversation.");
   if (!query.trim()) throw new Error("Enter a search query.");
   const signal = AbortSignal.any([AbortSignal.timeout(60_000), ...(abort ? [abort] : [])]);
   const sources = new Set<string>();
@@ -41,14 +36,14 @@ export async function search(models: Pick<Models, "completeSimple">, model: Mode
     maxTokens: model.maxTokens > 0 ? Math.min(model.maxTokens, 8192) : 8192,
     onPayload(body, sent) {
       // The selected provider is a held thing; only at dispatch do we see the built-in ID.
-      if (!record(body) || sent.provider !== provider || directProvider(sent) !== provider) {
-        throw new Error("Web search requires the built-in OpenAI provider.");
+      if (!record(body) || sent.provider !== "openai-codex" || !codex(sent)) {
+        throw new Error("Web search requires the built-in OpenAI Codex provider.");
       }
       return { ...body, store: false, tools: [{ type: "web_search" }], tool_choice: "required",
         include: [...(Array.isArray(body.include) ? body.include : []), "web_search_call.action.sources"] };
     },
     onProviderStreamEvent(event) {
-      // ChatGPT sign-in can omit the output array from response.completed.
+      // Codex can omit the output array from response.completed.
       if (!record(event) || event.type !== "response.output_item.done" || !record(event.item)) return;
       const item = event.item;
       if (item.type === "web_search_call" && item.status === "completed") {
@@ -59,12 +54,16 @@ export async function search(models: Pick<Models, "completeSimple">, model: Mode
         for (const part of item.content) if (record(part)) collect(part.annotations, citations);
       }
     },
+  }).catch(() => {
+    // Tool errors become part of the chat. Keep provider diagnostics private.
+    signal.throwIfAborted();
+    throw new Error("Codex search failed.");
   });
   signal.throwIfAborted();
   const truncated = reply.stopReason === "length";
-  if (!truncated && reply.stopReason !== "stop") throw new Error(reply.errorMessage || `OpenAI search stopped: ${reply.stopReason}`);
+  if (!truncated && reply.stopReason !== "stop") throw new Error("Codex search failed.");
   for (const source of sources) citations.add(source);
-  if (!searched || !citations.size) throw new Error("OpenAI returned no completed web search with sources.");
+  if (!searched || !citations.size) throw new Error("Codex returned no completed web search with sources.");
   const answer = reply.content.flatMap(p => p.type === "text" ? [p.text] : []).join("\n");
   return { answer: truncated ? `${answer}\n[Search answer cut off at the token limit.]` : answer,
     sources: [...citations].slice(0, 10) };
