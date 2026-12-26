@@ -23,6 +23,8 @@ hl.config({
     blur = { enabled = false },
   },
 
+  binds = { scroll_event_delay = 50 },
+
   dwindle = {
     preserve_split = true,
     force_split = 2,
@@ -40,6 +42,8 @@ hl.config({
   input = {
     kb_layout = "es",
     numlock_by_default = true,
+    repeat_delay = 225,
+    repeat_rate = 35,
   },
 })
 
