@@ -390,6 +390,14 @@ in
   programs.google-chrome = {
     enable = true;
     package = pkgs.google-chrome.overrideAttrs (previous: {
+      # makeWrapper emits shell code per path, even for nonexistent lib64 and bin directories.
+      preInstall = (previous.preInstall or "") + ''
+        for var in rpath binpath; do
+          IFS=: read -ra dirs <<< "''${!var}"
+          unset "$var"
+          for dir in "''${dirs[@]}"; do addToSearchPath "$var" "$dir"; done
+        done
+      '';
       postInstall =
         (previous.postInstall or "")
         + ''
