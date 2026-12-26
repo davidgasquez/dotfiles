@@ -1,5 +1,6 @@
 {
   config,
+  flakePackages,
   inputs,
   lib,
   pkgs,
@@ -15,7 +16,7 @@ let
     name = "file-hex-meetings";
     runtimeInputs = [
       pkgs.coreutils
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.gogcli
+      flakePackages.gogcli
       config.programs.pi-coding-agent.package
     ];
     text = ''
@@ -46,21 +47,10 @@ in
     enable = true;
     package =
       let
-        inherit ((lib.importTOML "${inputs.hex}/Cargo.toml").package) version;
-
-        runtimeLibraries = with pkgs; [
-          vulkan-loader
-          alsa-lib
-          wayland
-          libxkbcommon
-          fontconfig
-          libxcb
-          libx11
-          libxcursor
-          libxi
-          pipewire
-          libva
-        ];
+        # Reuse the pinned Linux runtime without compiling Hex and its Vulkan backend.
+        upstream = pkgs.callPackage "${inputs.hex}/nix/package.nix" { openblas = pkgs.openblasCompat; };
+        inherit (upstream) version;
+        inherit (upstream.devShell) LD_LIBRARY_PATH ALSA_PLUGIN_DIR;
         runtimeTools = with pkgs; [
           curl
           wl-clipboard
@@ -69,13 +59,6 @@ in
           pipewire
           pulseaudio
         ];
-        alsaPlugins = pkgs.symlinkJoin {
-          name = "hex-alsa-plugins";
-          paths = [
-            "${pkgs.pipewire}/lib/alsa-lib"
-            "${pkgs.alsa-plugins}/lib/alsa-lib"
-          ];
-        };
       in
       pkgs.stdenvNoCC.mkDerivation {
         pname = "hex-bin";
@@ -92,9 +75,12 @@ in
           dpkg
           makeWrapper
         ];
-        buildInputs = runtimeLibraries ++ [
-          pkgs.openssl
-          pkgs.stdenv.cc.cc.lib
+        buildInputs = with pkgs; [
+          alsa-lib
+          libxkbcommon
+          openssl
+          stdenv.cc.cc.lib
+          vulkan-loader
         ];
         dontUnpack = true;
         dontConfigure = true;
@@ -114,15 +100,17 @@ in
         postFixup = ''
           wrapProgram "$out/bin/hex" \
             --prefix PATH : ${lib.makeBinPath runtimeTools} \
-            --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibraries} \
-            --set ALSA_PLUGIN_DIR ${alsaPlugins}
+            --prefix LD_LIBRARY_PATH : ${LD_LIBRARY_PATH} \
+            --set ALSA_PLUGIN_DIR ${ALSA_PLUGIN_DIR}
         '';
 
         meta = {
-          description = "Local-first voice dictation";
-          homepage = "https://anoma.ly/hex/";
-          license = lib.licenses.mit;
-          mainProgram = "hex";
+          inherit (upstream.meta)
+            description
+            homepage
+            license
+            mainProgram
+            ;
           platforms = [ "x86_64-linux" ];
         };
       };
