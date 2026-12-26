@@ -14,6 +14,11 @@
   _module.args = {
     flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
     llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+    networkReady =
+      if osConfig.networking.networkmanager.enable then
+        "${pkgs.networkmanager}/bin/nm-online --quiet --timeout=60"
+      else
+        "${pkgs.systemd}/bin/systemctl --system is-active --quiet network-online.target";
   };
 
   manual.manpages.enable = osConfig.documentation.enable;

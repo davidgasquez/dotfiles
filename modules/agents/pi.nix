@@ -2,7 +2,7 @@
   config,
   lib,
   llmAgents,
-  osConfig,
+  networkReady,
   pkgs,
   ...
 }:
@@ -53,11 +53,7 @@ in
     Unit.Description = "Update Pi extensions";
     Service = {
       Type = "oneshot";
-      ExecCondition =
-        if osConfig.networking.networkmanager.enable then
-          "${pkgs.networkmanager}/bin/nm-online --quiet --timeout=60"
-        else
-          "${pkgs.systemd}/bin/systemctl --system is-active --quiet network-online.target";
+      ExecCondition = networkReady;
       ExecStart = "${lib.getExe config.programs.pi-coding-agent.package} update --extensions --no-approve";
       TimeoutStartSec = "5min";
     };

@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  networkReady,
   pkgs,
   ...
 }:
@@ -75,9 +76,21 @@ let
     name = "projects-pull";
     runtimeInputs = [ pkgs.findutils ];
     text = ''
-      [[ -d "$HOME/projects" ]] || exit 0
-      find "$HOME/projects" -name .git -prune -printf '%h\0' |
-        xargs -0 -r -n1 -P4 ${lib.getExe pullRepo}
+      # Stop at the checkout, including linked worktrees. Never enter submodules,
+      # nested fixtures or symlinks such as ~/projects/nixos.
+      shopt -s dotglob nullglob
+      repositories() {
+        local dir
+        [[ -d $1 && ! -L $1 ]] || return 0
+        if [[ -e $1/.git ]]; then
+          printf '%s\0' "$1"
+          return
+        fi
+        for dir in "$1"/*; do
+          repositories "$dir"
+        done
+      }
+      repositories "$HOME/projects" | xargs -0 -r -n1 -P4 ${lib.getExe pullRepo}
     '';
   };
 in
@@ -91,6 +104,7 @@ in
     };
     Service = {
       Type = "oneshot";
+      ExecCondition = networkReady;
       ExecStart = lib.getExe pull;
       TimeoutStartSec = "30min";
     };
