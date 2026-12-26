@@ -1,5 +1,6 @@
 {
   config,
+  flakePackages,
   inputs,
   lib,
   llmAgents,
@@ -10,7 +11,6 @@
 
 let
   inherit (llmAgents) chatgpt;
-  flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
   grokBot = llmAgents.grok-bot;
   t3code = config.programs.t3code.package;
   chrome = "${config.programs.google-chrome.finalPackage}/bin/google-chrome-stable";
@@ -283,7 +283,7 @@ in
   home.packages = with pkgs; [
     chatgpt
     flakePackages.gogcli
-    (callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/wacli.nix" { })
+    flakePackages.wacli
     grokBot
     inputs.hypruse.packages.${pkgs.stdenv.hostPlatform.system}.default
     proton-pass-cli

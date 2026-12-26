@@ -1,4 +1,5 @@
 {
+  flakePackages,
   lib,
   llmAgents,
   pkgs,
@@ -6,7 +7,6 @@
 }:
 
 let
-  inherit (llmAgents) qmd;
   agentSkills = pkgs.runCommand "agent-skills" { } ''
     cp -r ${./skills} "$out"
     chmod -R u+w "$out"
@@ -35,15 +35,7 @@ in
     pkgs.file
     pkgs.poppler-utils
     pkgs.unzip
-    (pkgs.symlinkJoin {
-      inherit (qmd) name meta;
-      paths = [ qmd ];
-      nativeBuildInputs = [ pkgs.makeWrapper ];
-      postBuild = ''
-        wrapProgram "$out/bin/qmd" \
-          --set-default QMD_SKILLS_DIR "${qmd}/share/skills/qmd"
-      '';
-    })
+    flakePackages.qmd
   ];
 
   home.file =

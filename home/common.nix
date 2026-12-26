@@ -11,7 +11,10 @@
     ./zsh.nix
   ];
 
-  _module.args.llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  _module.args = {
+    flakePackages = inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
+    llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  };
 
   manual.manpages.enable = osConfig.documentation.enable;
 

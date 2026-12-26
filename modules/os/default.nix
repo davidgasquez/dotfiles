@@ -44,6 +44,7 @@ let
         owner.programs.codex.package
         owner.programs.pi-coding-agent.package
         llmAgents.antigravity-cli
+        flakePackages.qmd
       ]
       ++ optionals desktop [
         llmAgents.chatgpt
@@ -54,7 +55,10 @@ let
     // lib.optionalAttrs desktop (
       from "hex" [ owner.programs.hex.package ]
       // from "hypruse" [ inputs.hypruse.packages.${system}.default ]
-      // from "nix-openclaw-tools" [ flakePackages.gogcli ]
+      // from "nix-openclaw-tools" [
+        flakePackages.gogcli
+        flakePackages.wacli
+      ]
     );
   timers = units: map (name: "${name}.timer") (builtins.attrNames units);
   automatic = targets: builtins.elem "timers.target" targets;
@@ -141,7 +145,7 @@ let
     ]
     ++ timers (lib.filterAttrs (_: unit: automatic (unit.Install.WantedBy or [ ])) home.timers);
   };
-  os = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.os;
+  inherit (flakePackages) os;
   host = config.networking.hostName;
   runtime = "nixos-upgrade";
 in

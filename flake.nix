@@ -44,9 +44,14 @@
   outputs =
     inputs@{ nixpkgs, ... }:
     let
+      inherit (nixpkgs) lib;
+      forAllSystems = lib.genAttrs [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
       mkHost =
         name:
-        nixpkgs.lib.nixosSystem {
+        lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
             inputs.home-manager.nixosModules.home-manager
@@ -56,23 +61,32 @@
         };
     in
     {
-      formatter = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
-        system: nixpkgs.legacyPackages.${system}.nixfmt
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
+
+      packages = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          openclaw = "${inputs.nix-openclaw-tools}/nix/pkgs";
+          inherit (inputs.llm-agents.packages.${system}) qmd;
+        in
+        {
+          gogcli = pkgs.callPackage "${openclaw}/gogcli.nix" { };
+          wacli = pkgs.callPackage "${openclaw}/wacli.nix" { };
+          os = pkgs.callPackage ./modules/os/package.nix { };
+          pi-roam = pkgs.callPackage ./modules/agents/pi-roam/package.nix { };
+          slacrawl = pkgs.callPackage ./modules/desktop/slacrawl.nix { };
+          qmd = pkgs.symlinkJoin {
+            inherit (qmd) name meta;
+            paths = [ qmd ];
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            postBuild = ''
+              wrapProgram "$out/bin/qmd" --set-default QMD_SKILLS_DIR "${qmd}/share/skills/qmd"
+            '';
+          };
+        }
       );
 
-      packages = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (system: {
-        gogcli =
-          nixpkgs.legacyPackages.${system}.callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/gogcli.nix"
-            { };
-        os = nixpkgs.legacyPackages.${system}.callPackage ./modules/os/package.nix { };
-        pi-roam = nixpkgs.legacyPackages.${system}.callPackage ./modules/agents/pi-roam/package.nix { };
-        slacrawl = nixpkgs.legacyPackages.${system}.callPackage ./modules/desktop/slacrawl.nix { };
-      });
-
-      nixosConfigurations = {
-        helix = mkHost "helix";
-        tau = mkHost "tau";
-        zephyr = mkHost "zephyr";
-      };
+      nixosConfigurations = lib.genAttrs [ "helix" "tau" "zephyr" ] mkHost;
     };
 }
