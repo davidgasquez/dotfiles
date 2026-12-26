@@ -29,6 +29,8 @@
     bat
     gnumake
     jq
+    nodejs_26
+    python3
     (if osConfig.programs.hyprland.enable then ffmpeg else ffmpeg-headless)
     yt-dlp
     ripgrep

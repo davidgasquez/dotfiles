@@ -3,26 +3,13 @@
   lib,
   llmAgents,
   networkReady,
-  pkgs,
   ...
 }:
 
-let
-  inherit (llmAgents) pi;
-  piPackage = pkgs.symlinkJoin {
-    inherit (pi) name meta;
-    paths = [ pi ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram "$out/bin/pi" \
-        --suffix PATH : "${lib.makeBinPath [ pkgs.nodejs_26 ]}"
-    '';
-  };
-in
 {
   programs.pi-coding-agent = {
     enable = true;
-    package = piPackage;
+    package = llmAgents.pi;
     mutableSettings = true;
     settings = {
       defaultProvider = "openai";
