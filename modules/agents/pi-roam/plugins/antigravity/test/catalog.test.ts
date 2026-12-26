@@ -6,8 +6,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { BACKGROUND_CONTEXT as context, until, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { ids, kindServer, refused } from "@earendil-works/pi-roam/v1/testing";
+import { createModels } from "@earendil-works/pi-roam/v1/worker";
 import { agyPlugin, AntigravityModels } from "../plugin.ts";
 import server, { parseModels } from "../server.ts";
+import { type Dispatch, provider } from "../stream.ts";
 
 test("groups effort variants under one stock model and thinking selector", () => {
   const rows = parseModels("Fetching available models...\r\ngemini-4-neon-high\tGemini Neon (High)\r\n" +
@@ -34,14 +36,36 @@ test("ignores diagnostics, malformed rows and duplicate ids", () => {
 });
 
 test("a base slug before or after its variants keeps its label and all valid efforts", () => {
-  const lines = ["a\tBase", "a-low\tVariant (Low)", "a-high\tVariant (High)", "b-high\t(High)"];
+  const lines = ["a\tBase", "a-low\tVariant (Low)", "a-max\tVariant (Max)", "a-high\tVariant (High)", "b-high\t(High)"];
   const rows = parseModels(lines.join("\n"));
   assert.deepEqual(parseModels(lines.reverse().join("\n")), rows);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].name, "Base");
   assert.equal(rows[0].reasoning, true);
   assert.equal(rows[0].thinkingLevelMap?.low, "low");
+  assert.equal(rows[0].thinkingLevelMap?.max, "max");
   assert.equal(rows[0].thinkingLevelMap?.high, "high");
+});
+
+const catalog = "one\tFirst\ntwo-xhigh\tSecond (XHigh)\ntwo-low\tSecond (Low)\ntwo-low\tSecond (Low)";
+
+test("dispatch clamps to the next available effort or the highest, and omits effort for plain models", async () => {
+  const [plain, reasoning] = parseModels(catalog);
+  const agent = createModels();
+  const tickets = new WeakMap<object, Dispatch>();
+  agent.setProvider(provider(tickets));
+  const efforts: (string | undefined)[] = [];
+  for (const [model, level] of [[reasoning, "low"], [reasoning, "medium"], [reasoning, "max"], [plain, "high"]] as const) {
+    const reply = await agent.streamSimple(model!, { messages: [] }, {
+      reasoning: level,
+      onPayload(token) {
+        tickets.set(token as object, async (_, __, effort) => { efforts.push(effort); });
+        return token;
+      },
+    }).result();
+    assert.equal(reply.stopReason, "stop");
+  }
+  assert.deepEqual(efforts, ["low", "xhigh", "xhigh", undefined]);
 });
 
 test("authorization waits for startup; superseded, cancelled and failed refreshes never report stale success", async t => {
@@ -63,7 +87,7 @@ test("authorization waits for startup; superseded, cancelled and failed refreshe
       const timer = setInterval(() => {
         if (!existsSync(dir + "/release")) return;
         clearInterval(timer);
-        console.log("one\\tFirst");
+        console.log(${JSON.stringify(catalog)});
       }, 10);
     }
     else if (mode === "ready") console.log("two\\tSecond");
@@ -87,7 +111,11 @@ test("authorization waits for startup; superseded, cancelled and failed refreshe
       writeFileSync(join(dir, "release"), "");
       await authorization;
     });
-    await until(ref.models, m => m.rows[0]?.model === "one", ctx);
+    const { rows } = await until(ref.models, m => m.rows.length > 0, ctx);
+    assert.deepEqual(rows.map(({ model, reasoning, thinkingLevels }) => [model, reasoning, thinkingLevels]), [
+      ["one", false, ["off"]],
+      ["two", true, ["low", "xhigh"]],
+    ]);
     mode("old");
     const old = assert.rejects(ref.refreshModels!({}, ctx), { code: agyPlugin.id("superseded") });
     await wait("old");
@@ -95,7 +123,8 @@ test("authorization waits for startup; superseded, cancelled and failed refreshe
     await ref.refreshModels!({}, ctx);
     await old;
     await wait("old-stopped");
-    await until(ref.models, m => m.rows[0]?.model === "two", ctx);
+    const refreshed = await until(ref.models, m => m.rows[0]?.model === "two", ctx);
+    assert.deepEqual(refreshed.rows[0]?.thinkingLevels, ["off"]);
     const stamp = ref.modelsRefreshedAt.value;
     assert.equal(stamp.kind, "refreshed");
 

@@ -4,7 +4,7 @@ import {
   type Agent, CODEMODE_TOOL_NAME, type Harness, hook, type HookApi, type JsonObject, namespacesOf,
   NestedCallDoc, type NestedCallState, ToolTask,
 } from "@earendil-works/pi-roam/v1/worker";
-import type { listenMcp, McpResult } from "./mcp.ts";
+import type { Invoke, McpResult, McpTool } from "./mcp.ts";
 
 // Durable bounds plain tool text, but not a plugin's structured JSON output.
 function bounded(value: string) {
@@ -15,11 +15,12 @@ function text(value: string, isError = false): McpResult {
   return { content: [{ type: "text", text: bounded(value) }], isError };
 }
 
-// A script may reach enabled, nested-callable tools, but only if this conversation
-// actually gets Code Mode. With it off, offer just the direct, callable intersection.
+// Do not offer a second, unsandboxed path to native coding operations.
+const local = new Set(["bash", "read", "write", "edit"]);
 function available(agent: Agent) {
   const direct = new Set(agent.tools.map(t => t.name));
-  return agent.callable.filter(t => !t.name.startsWith("pi.codemode.") &&
+  return agent.callable.filter(t => !local.has(t.name) && !t.name.startsWith("pi__terminals__") &&
+    !t.name.startsWith("pi.codemode.") &&
     (direct.has(CODEMODE_TOOL_NAME) || direct.has(t.name)));
 }
 
@@ -34,53 +35,13 @@ export const bridgeGate = hook(ToolTask, {
   },
 });
 
-// Use the same permission-filtered index for the prompt and live discovery.
-export function toolOverview(agent: Agent) {
+// Let agy discover tools lazily. Include the namespace guidance a script would get from api().
+export function catalog(agent: Agent): McpTool[] {
   const spaces = namespacesOf(agent.extensions);
-  const namespaces = new Map<string, string>();
-  const other = [];
-  for (const tool of available(agent)) {
-    const space = spaces.get(tool.name);
-    if (space) namespaces.set(space.name, space.description);
-    else other.push(tool.name);
-  }
-  return { namespaces: Object.fromEntries(namespaces), other };
-}
-
-function search(agent: Agent, query: string): McpResult {
-  if (query.length > 1024) return text("Use a shorter tool search query.", true);
-  const normalized = query.toLowerCase().trim();
-  if (!normalized) return text(JSON.stringify(toolOverview(agent)));
-  const tools = available(agent);
-  const spaces = namespacesOf(agent.extensions);
-  const terms = normalized.split(/\s+/);
-  const matches = tools.flatMap(tool => {
-    const name = tool.name.toLowerCase();
-    const description = tool.description.toLowerCase();
-    const space = spaces.get(tool.name)?.name.toLowerCase();
-    if (!terms.every(term => name.includes(term) || description.includes(term) || space === term)) return [];
-    const rank = name === normalized ? 3 : space === terms[0] ? 2 :
-      terms.every(term => name.includes(term)) ? 1 : 0;
-    return [{ tool, rank }];
-  }).sort((a, b) => b.rank - a.rank);
-  if (!matches.length) return text("No matching tools. Search with fewer keywords or omit query for namespaces.");
-  const results = [];
-  let budget = 16_000;
-  for (const { tool: { name, description, parameters }, rank } of matches) {
-    const item = { name, description, inputSchema: parameters };
-    const size = JSON.stringify(item).length;
-    if (size > budget && results.length) break;
-    results.push(item);
-    budget -= size;
-    if (rank === 3) return text(JSON.stringify({ tools: results, instructions: spaces.get(name)?.instructions }));
-  }
-  const more = matches.slice(results.length);
-  // A namespace (optionally followed by keywords) ranks ahead of substring hits.
-  const instructions = matches[0].rank === 2 ? spaces.get(matches[0].tool.name)?.instructions : undefined;
-  return text(JSON.stringify({ tools: results, instructions, ...(more.length ? {
-    otherMatches: more.slice(0, 60).map(m => m.tool.name),
-    hint: "Search by exact name for its schema, or narrow the query.",
-  } : {}) }));
+  return available(agent).map(({ name, description, parameters }) => ({
+    name, description: [description, spaces.get(name)?.instructions].filter(Boolean).join("\n"),
+    inputSchema: parameters,
+  }));
 }
 
 // Only the value visible to a nested caller and its diagnostics, never UI details,
@@ -139,22 +100,11 @@ export function delegatedSession(
 export function roamTools(
   durable: Harness,
   api: HookApi,
-  activity: (name: string) => void,
   onDelegated?: (session: SessionId) => Promise<void>,
-): Parameters<typeof listenMcp>[1] {
-  return async (method, args, signal) => {
+): Invoke {
+  return async (name, input, signal) => {
     const ctx = withAbortSignal(signal, BACKGROUND_CONTEXT);
-    const conversation = await durable.conversation(api.conversationId, ctx);
-    const agent = await conversation?.agent(ctx);
-    if (!agent) return text("Conversation unavailable", true);
-    if (method === "tool_search") return search(agent, String(args.query ?? ""));
-    const { name, arguments: input } = args;
-    if (typeof name !== "string" || !available(agent).some(t => t.name === name)) {
-      return text("Unavailable in this conversation. Use tool_search for current names.", true);
-    }
-    if (!input || typeof input !== "object" || Array.isArray(input)) return text("Expected an arguments object", true);
     signal.throwIfAborted();
-    activity(name);
     const parent = api.taskId;
     const parentCallId = `antigravity-${parent}`;
     const key = randomUUID();

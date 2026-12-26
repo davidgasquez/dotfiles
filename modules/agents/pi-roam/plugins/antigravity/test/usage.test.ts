@@ -4,17 +4,20 @@ import { createModels, type Message } from "@earendil-works/pi-roam/v1/worker";
 import { parseModels } from "../server.ts";
 import { type Dispatch, provider } from "../stream.ts";
 
-async function measure(dispatch: Dispatch, id = "gemini-4-neon") {
-  const [model] = parseModels(`${id}-high\tAgent (High)`);
+async function measure(dispatch: Dispatch) {
+  const [model] = parseModels("gemini-4-neon-high\tAgent (High)");
   const message: Message = { role: "user", content: "test", timestamp: 1 };
   const agent = createModels();
-  agent.setProvider(provider(new WeakMap([[message, dispatch]])));
-  const reply = await agent.streamSimple(model!, { messages: [message] }).result();
+  const tickets = new WeakMap<object, Dispatch>();
+  agent.setProvider(provider(tickets));
+  const reply = await agent.streamSimple(model!, { messages: [message] }, {
+    onPayload(token) { tickets.set(token as object, dispatch); return token; },
+  }).result();
   assert.equal(reply.stopReason, "stop");
   return reply.usage;
 }
 
-test("Neon prices the whole turn once, while the context meter uses the last step", async () => {
+test("Neon counts the whole turn once, while the context meter uses the last step", async () => {
   const final = { inputTokens: 4324, outputTokens: 96, cachedReadTokens: 19313, cachedWriteTokens: 0,
     thoughtTokens: 58, totalTokens: 23733 };
   const usage = await measure(async ({ onUsage }) => {
@@ -27,20 +30,16 @@ test("Neon prices the whole turn once, while the context meter uses the last ste
   assert.equal(usage.output, 96);
   assert.equal(usage.reasoning, 58);
   assert.equal(usage.cacheRead, 19313);
-  assert(Math.abs(usage.cost.total - 0.01730895) < 1e-12);
-  assert.equal(usage.cost.totalFromProvider, false);
+  assert.equal(usage.cost.total, 0);
 });
 
-test("counters from just the final reply work, including cache writes; unpriced models keep tokens", async () => {
+test("counters from just the final reply work, including cache writes", async () => {
   const send: Dispatch = async ({ onUsage }) => onUsage({ inputTokens: 1000, cachedReadTokens: 3000,
     cachedWriteTokens: 2000, outputTokens: 500 });
-  const usage = await measure(send, "claude-sonnet-5-5");
+  const usage = await measure(send);
   assert.equal(usage.totalTokens, 6500);
-  assert.equal(usage.cost.cacheWrite, 0.005);
-  assert(Math.abs(usage.cost.total - 0.0123) < 1e-12);
-  const unknown = await measure(send, "unpriced");
-  assert.equal(unknown.totalTokens, 6500);
-  assert.equal(unknown.cost.total, 0);
+  assert.equal(usage.cacheWrite, 2000);
+  assert.equal(usage.cost.total, 0);
 });
 
 test("context alone has no price; bad counters never poison the ledger or erase a valid snapshot", async () => {
@@ -53,5 +52,5 @@ test("context alone has no price; bad counters never poison the ledger or erase 
     onUsage({ inputTokens: 1, outputTokens: Infinity });
   });
   assert.equal(usage.totalTokens, 1100);
-  assert(Math.abs(usage.cost.total - 0.0045) < 1e-12);
+  assert.equal(usage.input, 1000);
 });

@@ -1,12 +1,12 @@
 import {
-  type Api, type AssistantMessage, calculateCost, clampThinkingLevel, createAssistantMessageEventStream, createProvider,
-  type Message, type Model, type SimpleStreamOptions, type TranscriptContext,
+  type Api, type AssistantMessage, clampThinkingLevel, createAssistantMessageEventStream, createProvider,
+  type Model, type SimpleStreamOptions, type TranscriptContext,
 } from "@earendil-works/pi-roam/v1/worker";
 import type { turn } from "./acp.ts";
 
 type Input = Parameters<typeof turn>[0];
 type Output = Pick<Input, "onText" | "onThought" | "onActivity" | "onUsage" | "signal">;
-export type Dispatch = (output: Output, model: string, effort?: string) => Promise<void>;
+export type Dispatch = (output: Output, context: TranscriptContext, effort?: string) => Promise<void>;
 
 function count(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -15,7 +15,7 @@ function count(value: unknown): value is number {
 // Both usage_update and the final reply can carry the same snapshot. Replace, never add.
 // agy excludes cache hits from input and includes thinking in output. Pi also uses totalTokens
 // for context/compaction: use the last context size there, not the sum of repeated prompts.
-function trackUsage(model: Model<Api>, usage: AssistantMessage["usage"]): Input["onUsage"] {
+function trackUsage(usage: AssistantMessage["usage"]): Input["onUsage"] {
   let contextUsed = 0;
   return (snapshot, used) => {
     if (count(used) && used > 0) usage.totalTokens = contextUsed = used;
@@ -28,13 +28,11 @@ function trackUsage(model: Model<Api>, usage: AssistantMessage["usage"]): Input[
     Object.assign(usage, { input, output, cacheRead, cacheWrite, totalTokens: contextUsed || sum });
     if (count(thoughtTokens) && thoughtTokens <= output) usage.reasoning = thoughtTokens;
     else delete usage.reasoning;
-    calculateCost(model, usage);
   };
 }
 
-// A fresh marker object binds one authorized interactive send to one stream. Other
-// consumers (titles, cache warming, compaction, etc.) cannot start an agy turn.
-export function provider(tickets: WeakMap<Message, Dispatch>) {
+// Only a generation's beforeProviderRequest can authorize this opaque payload.
+export function provider(tickets: WeakMap<object, Dispatch>) {
   function stream(model: Model<Api>, context: TranscriptContext, options?: SimpleStreamOptions) {
     const events = createAssistantMessageEventStream();
     const signal = options?.signal ?? new AbortController().signal;
@@ -66,24 +64,20 @@ export function provider(tickets: WeakMap<Message, Dispatch>) {
     }
     void (async () => {
       try {
-        const last = context.messages.at(-1);
-        const dispatch = last && tickets.get(last);
-        if (!last || !dispatch) throw new Error("Antigravity requires a local Pi conversation or a registered subagent task.");
-        tickets.delete(last);
+        const ticket = Object.freeze({});
+        const body = await options?.onPayload?.(ticket, model);
+        const dispatch = body === ticket && tickets.get(ticket);
+        if (!dispatch) throw new Error("Antigravity requires a local Pi conversation or a registered subagent task.");
+        tickets.delete(ticket);
         signal.throwIfAborted();
         events.push({ type: "start", partial: reply });
-        let activity = "";
         await dispatch({
           signal,
           onText: text => append("text", text),
           onThought: text => append("thinking", text),
-          onUsage: trackUsage(model, reply.usage),
-          // ACP tool activity has already happened. Never return an executable Pi tool call.
-          onActivity: label => {
-            if (label && label !== activity) append("thinking", `\n${label}\n`);
-            activity = label;
-          },
-        }, model.id, model.reasoning ? clampThinkingLevel(model, options?.reasoning ?? "off") : undefined);
+          onUsage: trackUsage(reply.usage),
+          onActivity: label => append("thinking", `\n${label}\n`),
+        }, context, model.reasoning ? clampThinkingLevel(model, options?.reasoning ?? "off") : undefined);
         signal.throwIfAborted();
         endBlock();
         events.push({ type: "done", reason: "stop", message: reply });

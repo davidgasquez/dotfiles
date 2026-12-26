@@ -7,67 +7,50 @@ import {
 import {
   ModelId, type ModelProviderInfo, ModelsRefreshedAt, type ProviderTypeId,
 } from "@earendil-works/pi-roam/v1/providers";
-import { callerKey, OwnerAccess, RolePersons, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { callerKey, OwnerAccess, RolePersons, serveRequestTypes, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { modelDefinition, ModelDefinitions, modelInfo, ModelRows, modelRows } from "@earendil-works/pi-roam/v1/server/providers";
-import { agyPlugin, AntigravityModels, CliStatus, messages, Owner } from "./plugin.ts";
+import { agy } from "./cli.ts";
+import { agyPlugin, AntigravityModels, Approval, CliStatus, messages, Owner } from "./plugin.ts";
 
 const provider = "antigravity" as ProviderTypeId;
 type AgyModel = Model<"antigravity-acp">;
 
-// Standard API USD per million tokens, not the price of an Antigravity subscription.
-// https://ai.google.dev/gemini-api/docs/pricing (implicit cache); https://platform.claude.com/docs/en/about-claude/pricing (5m writes).
-// Orchestrators use their named base model as a proxy; never guess prices for new model IDs.
-function rates(id: string): AgyModel["cost"] {
-  switch (id) {
-    case "gemini-pro-orchestrator-neon":
-    case "gemini-4-neon": return { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 };
-    case "gemini-pro-orchestrator":
-    case "gemini-4-carbon": return { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 0 };
-    case "gemini-helium":
-    case "gemini-4-hydrogen": return { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 };
-    case "claude-opus-5-5": return { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 };
-    case "claude-sonnet-5-5": return { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 };
-    default: return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-  }
-}
-
 // agy models prints effort variants, but ACP and Roam both select effort separately.
 export function parseModels(output: string): AgyModel[] {
-  type Effort = "low" | "medium" | "high" | "xhigh";
-  const groups = new Map<string, { label: string; slug: string; efforts: Set<Effort> }>();
+  type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+  const models = new Map<string, AgyModel>();
   for (const line of stripVTControlCharacters(output).split(/\r?\n/)) {
     const [slug, label, extra] = line.split("\t");
     const name = label?.trim();
     if (!slug || !/^[a-z0-9][a-z0-9._-]*$/.test(slug) || !name || extra !== undefined) continue;
-    const variant = /^(.*)-(low|medium|high|xhigh)$/.exec(slug);
+    const variant = /^(.*)-(low|medium|high|xhigh|max)$/.exec(slug);
     const id = variant?.[1] ?? slug;
-    const modelName = variant ? name.replace(/\s*\((low|medium|high|xhigh)\)$/i, "") : name;
+    const modelName = variant ? name.replace(/\s*\((low|medium|high|xhigh|max)\)$/i, "") : name;
     if (!modelName || !id) continue;
-    const group = groups.get(id) ?? { label: modelName, slug, efforts: new Set<Effort>() };
-    // Prefer a base row's label, regardless of which variant was listed first.
-    if (slug < group.slug) Object.assign(group, { label: modelName, slug });
-    if (variant) group.efforts.add(variant[2] as Effort);
-    groups.set(id, group);
+    const model: AgyModel = models.get(id) ?? {
+      id, name: modelName, provider, api: "antigravity-acp", baseUrl: "acp://antigravity", input: ["text"],
+      reasoning: false, contextWindow: id.startsWith("gemini-") ? 1_048_576 : 1_000_000, maxTokens: 64_000,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    };
+    if (variant) {
+      const effort = variant[2] as Effort;
+      model.reasoning = true;
+      model.thinkingLevelMap ??= { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null };
+      model.thinkingLevelMap[effort] = effort;
+    } else if (model.reasoning) model.name = name;
+    models.set(id, model);
   }
-  return [...groups].map(([id, { label, efforts }]): AgyModel => {
-    const levels: NonNullable<AgyModel["thinkingLevelMap"]> = {
-      off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null,
-    };
-    for (const effort of efforts) levels[effort] = effort;
-    return {
-      id, name: label, provider, api: "antigravity-acp", baseUrl: "acp://antigravity", input: ["text"],
-      reasoning: efforts.size > 0, ...(efforts.size > 0 && { thinkingLevelMap: levels }),
-      contextWindow: id.startsWith("gemini-") ? 1_048_576 : 1_000_000, maxTokens: 64_000,
-      cost: rates(id),
-    };
-  });
+  return [...models.values()];
 }
 
-function discover(signal: AbortSignal): Promise<AgyModel[]> {
+function discover(signal: AbortSignal): Promise<AgyModel[] | "missing" | "signedOut" | "unavailable"> {
+  let binary: string;
+  try { binary = agy(); } catch { return Promise.resolve("missing"); }
   return new Promise(resolve => {
     // Never pass CLI diagnostics (potentially containing account details) to the page.
-    execFile("agy", ["models"], { timeout: 20_000, signal }, (error, stdout) => {
-      resolve(error ? [] : parseModels(stdout));
+    execFile(binary, ["models"], { timeout: 20_000, signal }, (error, stdout, stderr) => {
+      const models = error ? [] : parseModels(stdout);
+      resolve(models.length ? models : /sign in|not signed in|authentication required/i.test(stdout + stderr) ? "signedOut" : "unavailable");
     }).stdin?.end();
   });
 }
@@ -86,7 +69,7 @@ async function requireOwner(ctx: Ctx<PiRoamPrincipal>, caller?: { kind: string; 
 }
 
 const Catalog = agyPlugin.local("catalog", {
-  version: 1, params: {},
+  version: 2, params: {},
   members: {
     status: CliStatus, rows: ModelRows, refreshed: ModelsRefreshedAt,
     refresh: method(obj({})), definition: method(obj({ model: ModelId }), unknown()),
@@ -100,6 +83,7 @@ function requireReady(status: Listing["status"] | "superseded") {
 }
 
 export default defineFacet((host, self) => {
+  serveRequestTypes(self, [Approval]);
   host.serve(Owner, () => ({ require: (_, ctx) => requireOwner(ctx) }), {
     admit: (_, caller) => constant(caller.kind === "worker" ? allow({}) : deny("Session worker required")),
   });
@@ -125,10 +109,11 @@ export default defineFacet((host, self) => {
       if (run.signal.aborted) return "superseded";
       active = undefined;
       if (persons.value.length !== 1) return block();
-      if (signal.aborted || !models.length) {
+      if (signal.aborted || !Array.isArray(models)) {
+        const status = Array.isArray(models) ? "unavailable" : models;
         // Preserve the last successful list and timestamp, but fail this particular refresh.
-        if (!listing.value.models.length) listing.set({ status: "unavailable", models: [], refreshed: { kind: "never" } });
-        return "unavailable";
+        if (!listing.value.models.length) listing.set({ status, models: [], refreshed: { kind: "never" } });
+        return status;
       }
       listing.set({ status: "ready", models, refreshed: { kind: "refreshed", at: epochNow() } });
       return "ready";
@@ -183,7 +168,7 @@ export default defineFacet((host, self) => {
           return { auth: { baseUrl: "acp://antigravity" }, source: "Antigravity CLI" };
         },
         signInAgain: async () => {
-          throw invalid("args", "Run agy", { message: messages.message("unavailable") });
+          throw invalid("args", "Run agy", { message: messages.message("signedOut") });
         },
         // Never replay a turn for cache warming.
         promptCache: constant({ retention: "short" as const, warm: false }),

@@ -1,37 +1,27 @@
 # Antigravity
 
-This provider connects the standard Roam composer to the official `agy acp` agent on This device. Sign in with `agy` in a terminal and check `agy models`, then add **Antigravity** in the project's Settings and select Gemini Neon in a new conversation. Single-owner installations only.
+Sign in with `agy` in a terminal on **This device** and check `agy models`. Add **Antigravity** in Settings, then choose a model and thinking level in the standard Pi Roam composer. The owner must be the only person with access to this Pi.
 
-Antigravity receives your new text and Roam’s text snapshots of mentioned local files and folders. A folder mention lists entries, not recursive file contents. Roam’s size limits and truncation notices apply. Remote and unavailable mentions, images and other mention types aren’t supported.
+Pi starts one official `agy acp --sandbox` process per turn. Antigravity runs the agent loop, manages login and resumes its own history. Pi records the session ID before sending and never retries a prompt or reconstructs history. Start a fresh conversation if the native session is missing or you switch folders or providers.
 
-**Full access:** this plugin launches `agy acp --dangerously-skip-permissions` for both main conversations and subagents. File access, edits, commands and MCP calls are automatically approved under your account. Use only in trusted folders. Roam tool restrictions do not sandbox agy. Stop cancels that conversation’s turn; it cannot undo completed actions.
+## Permissions and activity
 
-When reported by the CLI, activity shows retries and warns once per turn at 90% context usage. The plugin never automatically resends a prompt after an error.
+Antigravity uses its own rules and **Auto** mode when available, otherwise **Default**. It can act without asking. For actions that need confirmation, review the warning and arguments in Pi’s request card and choose **Allow once** or **Deny**. Requests expire after five minutes. Pi won’t grant permanent permissions or answer interactive questions.
 
-## Instructions
+**Use trusted projects only.** Google’s terminal sandbox does not cover Pi tools. Stop cancels the turn and withdraws pending requests, but cannot undo completed actions. Losing access to the provider, working folder or single-owner Pi also interrupts the turn.
 
-Use Roam's **Instructions** in Settings at the session, project or global level, just as for other models. The plugin sends the current named prompt sections to Antigravity on each turn, including workspace instructions, enabled `AGENTS.md` files, skill listings and plugin guidance. Edits and removals take effect on the next turn, including in an existing session. They don't erase anything already sent to Google or remembered in the agent's history.
+Expand **Antigravity** in the transcript for the first 64 tool steps and short edit previews. Check Changes for full diffs. The provider reports native token counts, including cache and reasoning, not estimated API prices. The context meter tracks occupancy rather than the sum of internal tool rounds. For account limits run `agy usage`.
 
-This uses the CLI's `systemPrompt.append` capability (tested with `agy` 1.6.2), not a message in the chat. Roam's tool, history and peer-agent guidance is adapted for MCP and Antigravity's labelled inputs; raw sender tags don't apply to these text-only turns. A CLI that doesn't advertise this capability receives no Roam prompt extension.
+## What reaches Antigravity
 
-## Pi Roam tools
+- Your new text and Pi’s bounded snapshots of mentioned local files and folders. A folder lists entries, not recursive contents. Images, remote files and other mention types aren’t supported.
+- Current Pi instructions, enabled `AGENTS.md` files, skill listings and plugin guidance via `systemPrompt.append`. Changes take effect next turn and don’t erase earlier history.
+- Enabled Pi tools through a temporary, authenticated loopback MCP server. Antigravity discovers their schemas lazily. Descriptions, arguments and results can enter its history. Each call goes through Pi’s validation, hooks and access checks. Disabling Code Mode hides the tools behind it. The bridge excludes the script runner, terminal tools and duplicate local read, write, edit and shell tools.
 
-Ask e.g. “Which Pi Roam workspaces can you see?” Antigravity can discover tools with `tool_search` and invoke them with `tool_call`. Any remaining ACP tool permission requests are answered with `allow_once`, never a persistent grant. Tool descriptions, arguments and results can become part of the Antigravity conversation.
+## Delegation
 
-The plugin passes an authenticated, loopback-only MCP server to `agy` on new and resumed sessions. Its address and bearer are temporary; only the current prompt can call tools. No global MCP configuration is needed. Each call uses the conversation's enabled tools, normal Roam validation, hooks and access checks. Switching off Code Mode hides tools behind it. Model-only operations such as `handoff` and the Code Mode script runner are not exported.
+Give subagents self-contained text tasks without a reply schema. Each has its own native history, working folder and enabled tools. A fork doesn’t import the parent’s history. Waiting calls return an answer or MCP error; otherwise Pi delivers a labelled report to the existing conversation.
 
-## Subagents and peer sessions
+Each successful new message from the main conversation to another session allows that session one reply. The last 64 outstanding replies survive restarts. Acknowledging a report does not grant another reply. Unsolicited peer messages, plugin notifications and background model requests cannot start Antigravity turns.
 
-The main agent can delegate self-contained text tasks to Neon. Each Pi subagent starts its own Antigravity history, uses its own working folder and enabled Pi tools, and resumes independently on follow-ups. A fork does not import the parent’s history into agy. Use plain text replies, not a structured `schema`.
-
-A waiting call gets the answer or an MCP error. Otherwise Roam delivers a labelled report (answered, failed or stopped) back to the existing conversation.
-
-When the main conversation delegates to another session with `pi__agent_to_agent__messages__send` (a new `"message"`, not a `"reply"`), the contacted session can report back once per successful send. The main conversation remembers the last 64 outstanding replies across worker restarts. Replying back to a peer during its reply turn does not grant another reply. Unsolicited messages from other sessions, extra replies, plugin notifications and background model requests cannot start or continue Antigravity turns.
-
-No copied login, model proxy, Pi inference loop, history import, auxiliary inference or remote agent host. Start a fresh conversation when changing folders or switching agents.
-
-## Cost and context
-
-The composer shows **estimated API cost in USD**, not your Antigravity bill or remaining quota. Click the amount for the breakdown. Each conversation (including each subagent) has its own total, starting with turns recorded after this feature was enabled. `agy usage` shows actual account quota.
-
-We use agy’s per-turn token counts, including internal tool rounds. Cache reads are separate from input; output already includes thinking. The context meter uses the last reported context size, not the sum of tool rounds. Rates are the standard [Gemini](https://ai.google.dev/gemini-api/docs/pricing) and [Claude](https://platform.claude.com/docs/en/about-claude/pricing) API prices, assuming five-minute Claude cache writes and the named base model for Gemini orchestrators. Unknown models or missing turn counts add no estimated cost.
+Tested with `agy` 1.6.4. See Google’s [ACP documentation](https://antigravity.google/docs/cli/acp/), [FAQ](https://antigravity.google/docs/faq/) and [terms](https://antigravity.google/terms/).

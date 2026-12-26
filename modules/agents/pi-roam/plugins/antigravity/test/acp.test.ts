@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { permission, turn } from "../acp.ts";
+import { fakeAgy } from "./fixture.ts";
 
 function fixture(t: TestContext) {
-  const cwd = mkdtempSync(join(tmpdir(), "agy-test-"));
-  const script = readFileSync(new URL("./fake-agy.mjs", import.meta.url), "utf8");
-  writeFileSync(join(cwd, "agy"), `#!${process.execPath}\n${script}`, { mode: 0o700 });
-  const path = process.env.PATH;
-  process.env.PATH = cwd; // Never fall through to a real CLI.
-  t.after(() => {
-    process.env.PATH = path;
-    rmSync(cwd, { force: true, recursive: true });
-  });
-  const frames = () => readFileSync(join(cwd, "frames"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+  const { dir: cwd, log: frames } = fakeAgy(t);
   const events: string[] = [];
   const controller = new AbortController();
   const input: Parameters<typeof turn>[0] = {
@@ -26,6 +17,7 @@ function fixture(t: TestContext) {
       events.push(`session:${id}`);
       writeFileSync(join(cwd, "saved"), id);
     },
+    approve: async () => true,
     onActivity: label => events.push(`activity:${label}`),
     onThought: text => events.push(`thought:${text}`),
     onUsage() {},
@@ -49,16 +41,21 @@ test("one native prompt after persisting the session, with client tools disabled
   assert.deepEqual(log[6].result.outcome, { outcome: "selected", optionId: ":allow_once" });
 });
 
-test("a CLI without systemPrompt.append never gets the instructions as a user message", async t => {
+test("fail before opening a session when required ACP capabilities are missing", async t => {
   const { frames, input } = fixture(t);
   writeFileSync(join(input.cwd, "legacy-cli"), "");
-  await turn({ ...input, systemPrompt: "Only in ACP metadata" });
-  assert.equal(frames()[1].params._meta, undefined);
-  assert(!JSON.stringify(frames()).includes("Only in ACP metadata"));
-  assert.deepEqual(frames()[4].params.prompt, [{ type: "text", text: input.text }]);
+  await assert.rejects(turn({ ...input, systemPrompt: "Only in ACP metadata" }), /Update agy/);
+  assert.equal(frames().length, 1);
 });
 
-test("resume without replay; auto-approve tools on resumed sessions", async t => {
+test("use Auto only when the CLI offers it", async t => {
+  const { input, frames } = fixture(t);
+  writeFileSync(join(input.cwd, "auto"), "");
+  await turn(input);
+  assert(frames().some(f => f.params?.configId === "mode" && f.params.value === "auto"));
+});
+
+test("resume without replay; ask for permission again", async t => {
   const { frames, events, input } = fixture(t);
   await turn({ ...input, sessionId: "native" });
   assert.equal(frames()[1].method, "session/resume");
@@ -114,6 +111,20 @@ test("errors give actionable guidance without persisting upstream diagnostics or
   assert.equal(frames().filter(f => f.method === "session/prompt").length, cases.length);
 });
 
+test("emit only one fixed diagnostic per ACP turn, including failures and cancellations", async t => {
+  const { input, controller } = fixture(t);
+  const lines: string[] = [];
+  t.mock.method(process.stderr, "write", (line: string) => { lines.push(line); return true; });
+  await turn(input);
+  await assert.rejects(turn({ ...input, model: "private" }), /Unsupported agy model/);
+  writeFileSync(join(input.cwd, "diagnostics"), JSON.stringify({ stopReason: "cancelled" }));
+  await assert.rejects(turn(input), /Antigravity cancelled the turn/);
+  controller.abort();
+  await assert.rejects(turn(input), { name: "AbortError" });
+  assert.deepEqual(lines.map(line => line.replace(/ms=\d+\n$/, "ms=N\n")),
+    ["success", "error", "cancelled", "cancelled"].map(outcome => `david.antigravity: task=acp_turn outcome=${outcome} ms=N\n`));
+});
+
 test("never grant persistent permissions", async t => {
   const { frames, events, input } = fixture(t);
   writeFileSync(join(input.cwd, "persistent-only"), "");
@@ -122,23 +133,22 @@ test("never grant persistent permissions", async t => {
   assert(!events.some(e => e.startsWith("Execute?")));
 });
 
-test("auto-approve a burst of file reads without a UI or queue limit", async t => {
-  const { frames, input } = fixture(t);
-  writeFileSync(join(input.cwd, "burst"), "");
-  await turn(input);
-  const approvals = frames().filter(f => f.result?.outcome);
-  assert.equal(approvals.length, 251);
-  assert(approvals.every(f => f.result.outcome.optionId === ":allow_once"));
-});
-
-test("allow tool operations once, not interactive questions or ambiguous choices", () => {
-  const options = [{ kind: "allow_always", optionId: "always" }, { kind: "allow_once", optionId: "once" }];
-  const request = { sessionId: "native", options, toolCall: { kind: "execute" } };
-  for (const kind of ["read", "edit", "execute", "other"]) {
-    assert.deepEqual(permission({ ...request, toolCall: { kind } }).outcome, { outcome: "selected", optionId: "once" });
-  }
-  assert.equal(permission({ ...request, toolCall: { kind: "interaction_question" } }).outcome.outcome, "cancelled");
-  assert.equal(permission({ ...request, options: [...options, { kind: "reject_once", optionId: "once" }] }).outcome.outcome, "cancelled");
+test("pass warnings through, refuse ambiguous grants and never approve questions", async () => {
+  const allow = { kind: "allow_once", optionId: "once", _meta: { "agy.security.warning": { message: "Warning!" } } };
+  const options = [allow, { kind: "reject_once", optionId: "no" }];
+  const toolCall = { kind: "execute", toolCallId: "cmd", rawInput: { command: "echo hello" } };
+  const request = { sessionId: "native", options, toolCall };
+  const signal = new AbortController().signal;
+  assert.deepEqual(await permission(request, async detail => {
+    assert.match(detail, /Warning!.*echo hello/s);
+    return false;
+  }, signal), { outcome: "selected", optionId: "no" });
+  assert.equal((await permission(request, async () => undefined, signal)).outcome, "cancelled");
+  for (const malformed of [
+    { toolCall: { ...toolCall, rawInput: {} } }, { toolCall: { ...toolCall, toolCallId: "interaction_123" } },
+    { toolCall: { ...toolCall, kind: "interaction_question" } }, { options: [...options, allow] },
+    { options: [...options, { ...allow, optionId: "another" }] }, { options: [allow] },
+  ]) assert.equal((await permission({ ...request, ...malformed }, async () => assert.fail(), signal)).outcome, "cancelled");
 });
 
 test("reject malformed ACP envelopes and non-object results before using them", async t => {
@@ -166,7 +176,7 @@ test("bound both complete and unfinished ACP lines by UTF-8 bytes", async t => {
 test("missing CLI rejects cleanly", async t => {
   const { input } = fixture(t);
   rmSync(join(input.cwd, "agy"));
-  await assert.rejects(turn(input), /ENOENT/);
+  await assert.rejects(turn(input), /CLI not found/);
 });
 
 test("no fallback or prompt after missing or mismatched resume", async t => {
@@ -189,4 +199,16 @@ test("Stop never approves a later request in the same ACP chunk", async t => {
   await assert.rejects(turn({ ...input, onActivity() { controller.abort(); } }), { name: "AbortError" });
   assert.equal(frames().at(-1).method, "session/cancel");
   assert(!frames().some(f => f.result));
+});
+
+test("cancel a silent prompt, but don't count time waiting for permission", async t => {
+  const { frames, input } = fixture(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await turn({ ...input, async approve() {
+    await Promise.resolve(); // The approval is now tracked.
+    t.mock.timers.tick(900_001);
+    return false;
+  } });
+  await assert.rejects(turn({ ...input, onActivity() { t.mock.timers.tick(900_001); } }), /prompt timed out/);
+  assert.equal(frames().at(-1).method, "session/cancel");
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fakeAgy } from "./fixture.ts";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -12,18 +12,12 @@ import { AgentConversation, AgentKind, SessionControl, SessionWorkspace } from "
 import { ids, owner, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { AntigravityModels } from "../plugin.ts";
 
-test("folder and file snapshots, automatic parallel child approvals, independent resume and failed subagent reports", async t => {
-  const dir = await mkdtemp(join(tmpdir(), "roam-delegate-"));
-  const env = process.env.PATH;
-  t.after(async () => { process.env.PATH = env; await rm(dir, { recursive: true, force: true }); });
-  const cli = await readFile(new URL("./fake-agy.mjs", import.meta.url), "utf8");
-  await writeFile(join(dir, "agy"), `#!${process.execPath}\n${cli}`, { mode: 0o700 });
-  for (const flag of ["saved", "delegation"]) await writeFile(join(dir, flag), "");
+test("folder and file snapshots, parallel child tasks, independent resume and failed subagent reports", async t => {
+  const { dir, log } = fakeAgy(t, "saved", "delegation");
   const folder = join(dir, "sample dir");
   await mkdir(folder);
   await writeFile(join(folder, "item.ts"), "file snapshot");
   await writeFile(join(folder, "other.ts"), "not included recursively");
-  process.env.PATH = `${dir}:${env}`;
   const ctx = withAbortSignal(AbortSignal.timeout(60_000), BACKGROUND_CONTEXT);
   const server = await testServer({ plugins: [join(import.meta.dirname, "..")] }, ctx);
   t.after(() => server.close(BACKGROUND_CONTEXT));
@@ -59,7 +53,7 @@ test("folder and file snapshots, automatic parallel child approvals, independent
       await delay(30, undefined, { signal: ctx.abortSignal });
     }
   }, ctx);
-  const frames = (await readFile(join(dir, "frames"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  const frames = log();
   const prompts = frames.filter(f => f.method === "session/prompt").map(f => f.params);
   const main = prompts[0];
   const text = main.prompt[0].text;
@@ -75,8 +69,8 @@ test("folder and file snapshots, automatic parallel child approvals, independent
   assert.equal(report.sessionId, main.sessionId);
   assert.match(report.prompt[0].text, /Pi subagent "async" \(failed\):.*Request rate exceeded/s);
   const { a, b, follow, failure, status } = JSON.parse(await readFile(join(dir, "reports"), "utf8"));
-  assert.deepEqual(a, { failed: false, value: { text: `${alpha} :allow_once` } });
-  assert.deepEqual(b, { failed: false, value: { text: `${beta} :allow_once` } });
+  assert.deepEqual(a, { failed: false, value: { text: `Answer from ${alpha}` } });
+  assert.deepEqual(b, { failed: false, value: { text: `Answer from ${beta}` } });
   assert.deepEqual(follow, { failed: false, value: { text: `Answer from ${alpha}` } });
   assert.equal(failure.failed, true);
   assert.match(failure.value.error, /Request rate exceeded/);
@@ -87,13 +81,7 @@ test("folder and file snapshots, automatic parallel child approvals, independent
 });
 
 test("five contacted peer sessions can each report back after a worker restart without loops or unsolicited turns", async t => {
-  const dir = await mkdtemp(join(tmpdir(), "roam-a2a-"));
-  const env = process.env.PATH;
-  t.after(async () => { process.env.PATH = env; await rm(dir, { recursive: true, force: true }); });
-  const cli = await readFile(new URL("./fake-agy.mjs", import.meta.url), "utf8");
-  await writeFile(join(dir, "agy"), `#!${process.execPath}\n${cli}`, { mode: 0o700 });
-  await writeFile(join(dir, "saved"), "");
-  process.env.PATH = `${dir}:${env}`;
+  const { dir, log } = fakeAgy(t, "saved");
   const ctx = withAbortSignal(AbortSignal.timeout(90_000), BACKGROUND_CONTEXT);
   let server = await testServer({ plugins: [join(import.meta.dirname, "..")] }, ctx);
   t.after(() => server.close(BACKGROUND_CONTEXT));
@@ -173,15 +161,15 @@ test("five contacted peer sessions can each report back after a worker restart w
     await sendRejected(fresh, { kind: "agent", session: peers[0], name: "Worker 1" }, "unsolicited new turn", 0);
   }, ctx);
 
-  const [{ sent, refused }] = (await readFile(join(dir, "a2a-sent"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  const [{ sent, refused }] = log("a2a-sent");
   assert.equal(sent.length, 5);
   assert.ok(sent.every((s: { failed: boolean; text: string }) => !s.failed && JSON.parse(s.text).as === "message"));
   assert.equal(refused.failed, true);
-  const [ack] = (await readFile(join(dir, "a2a-ack"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  const [ack] = log("a2a-ack");
   assert.equal(ack.failed, false);
   assert.equal(JSON.parse(ack.text).as, "message");
 
-  const frames = (await readFile(join(dir, "frames"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+  const frames = log();
   const prompts = frames.filter(f => f.method === "session/prompt").map(f => f.params);
   const mainStart = prompts.find(p => p.prompt[0].text === "delegate to peers");
   assert.ok(mainStart);

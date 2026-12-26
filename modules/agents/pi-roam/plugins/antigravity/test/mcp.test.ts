@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { test, type TestContext } from "node:test";
-import { listenMcp, type McpResult } from "../mcp.ts";
+import { listenMcp, type Invoke, type McpResult } from "../mcp.ts";
 
-async function fixture(t: TestContext, call: Parameters<typeof listenMcp>[1] = async () => ({ content: [] })) {
+const catalog = ["pi__test__search", "pi__test__draw"].map(name => ({ name, description: "Test", inputSchema: { type: "object" } }));
+async function fixture(t: TestContext, call: Invoke = async () => ({ content: [] })) {
   const turn = new AbortController();
   t.after(() => turn.abort());
-  const server = await listenMcp(turn.signal, call);
+  const server = await listenMcp(turn.signal, catalog, call);
   const auth = server.headers[0].value;
   const headers = { Authorization: auth, "Content-Type": "application/json" };
   async function send(frame: object, signal?: AbortSignal) {
@@ -24,9 +25,9 @@ async function fixture(t: TestContext, call: Parameters<typeof listenMcp>[1] = a
   return { server, turn, headers, send, rpc };
 }
 
-const search = { id: "search", method: "tools/call", params: { name: "tool_search" } };
+const search = { id: "search", method: "tools/call", params: { name: "pi__test__search" } };
 
-test("stateless JSON discovery and exactly two Pi Roam tools", async t => {
+test("stateless JSON discovery and the current Pi Roam schemas", async t => {
   const { server, send, rpc } = await fixture(t);
   assert.equal(server.type, "http");
   assert.equal(server.name, "pi-roam");
@@ -42,9 +43,7 @@ test("stateless JSON discovery and exactly two Pi Roam tools", async t => {
   assert.equal(ack.headers.get("content-type"), null);
   assert.equal(await ack.text(), "");
   const tools = (await rpc("tools/list")).result.tools;
-  assert.deepEqual(tools.map((tool: { name: string }) => tool.name), ["tool_search", "tool_call"]);
-  assert.deepEqual(tools[0].inputSchema.properties, { query: { type: "string" } });
-  assert.deepEqual(tools[1].inputSchema.required, ["name", "arguments"]);
+  assert.deepEqual(tools, catalog);
 });
 
 test("pass exact arguments, text, images and tool errors; hide exceptions", async t => {
@@ -53,13 +52,13 @@ test("pass exact arguments, text, images and tool errors; hide exceptions", asyn
   const { rpc } = await fixture(t, async (name, args) => {
     calls.push([name, args]);
     if (args.query === "fail") throw new Error("private");
-    return name === "tool_call" ? output : { content: [], isError: true };
+    return name === "pi__test__draw" ? output : { content: [], isError: true };
   });
-  const args = { name: "pi__test__draw", arguments: { shapes: [1, 2] } };
+  const args = { shapes: [1, 2] };
   assert.deepEqual((await rpc("tools/call", search.params)).result, { content: [], isError: true });
-  assert.deepEqual((await rpc("tools/call", { name: "tool_call", arguments: args })).result, output);
-  assert.deepEqual(calls, [["tool_search", {}], ["tool_call", args]]);
-  const failure = await rpc("tools/call", { name: "tool_search", arguments: { query: "fail" } });
+  assert.deepEqual((await rpc("tools/call", { name: "pi__test__draw", arguments: args })).result, output);
+  assert.deepEqual(calls, [["pi__test__search", {}], ["pi__test__draw", args]]);
+  const failure = await rpc("tools/call", { name: "pi__test__search", arguments: { query: "fail" } });
   assert.equal(failure.error.code, -32603);
   assert(!JSON.stringify(failure).includes("private"));
 });
@@ -72,9 +71,7 @@ test("reject invalid frames and tool inputs before dispatch", async t => {
   assert.equal((await (await send({ ...search, id: null })).json()).error.code, -32600);
   assert.equal((await send({ method: "tools/call", params: search.params })).status, 202);
   for (const params of [
-    { name: "other" }, { name: "tool_search", arguments: { query: 42 } },
-    { name: "tool_search", arguments: { other: true } }, { name: "tool_call", arguments: { name: "x" } },
-    { name: "tool_call", arguments: { name: "x", arguments: [] } },
+    { name: "other" }, { name: 7 }, { name: "pi__test__draw", arguments: [] }, { name: "pi__test__draw", arguments: null },
   ]) assert.equal((await rpc("tools/call", params)).error.code, -32602);
   assert.equal(calls, 0);
 });

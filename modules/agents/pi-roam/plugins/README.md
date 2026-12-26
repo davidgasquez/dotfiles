@@ -5,7 +5,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | Plugin | What it does | Plugin ID |
 | --- | --- | --- |
 | [Annotations](annotations/README.md) | Select text in a reply and add it to the draft with a note. | `david.annotations` |
-| [Antigravity](antigravity/README.md) | Use the official `agy acp` agent from the stock model picker, with native history, Pi tools via MCP and automatic tool approvals. | `david.antigravity` |
+| [Antigravity](antigravity/README.md) | Use the official `agy acp` agent from the stock model picker, with native history, sandboxed commands, Pi tools via MCP and one-time approvals. | `david.antigravity` |
 | [Auto-commit](auto-commit/README.md) | Ask a subagent to review, commit and push changes from a sidebar thread, `/commit` or Ctrl+Shift+G. | `david.auto-commit` |
 | [Background Tasks](next-prompt/README.md) | Auto Title and Next Prompt share a model and thinking level independent of chat. | `david.next-prompt` |
 | [Catppuccin Frappé](catppuccin/README.md) | Styles the dark UI, sidebar, composer and activity summaries. | `david.catppuccin` |

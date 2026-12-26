@@ -8,24 +8,8 @@ export type McpResult = {
   isError?: boolean;
 };
 
-const tools = [
-  {
-    name: "tool_search",
-    description: "Discover tools available in this Pi Roam session for workspaces, things (documents, settings and more), " +
-      "plugins, memory and other agents. Leave query empty for a namespace overview, search by keywords, " +
-      "or give an exact tool name or namespace for input schemas.",
-    inputSchema: { type: "object", properties: { query: { type: "string" } }, additionalProperties: false },
-  },
-  {
-    name: "tool_call",
-    description: "Run a Pi Roam tool in this session. Use the exact name from tool_search and pass arguments " +
-      "matching its schema, or {} for no arguments.",
-    inputSchema: {
-      type: "object", properties: { name: { type: "string", minLength: 1 }, arguments: { type: "object" } },
-      required: ["name", "arguments"], additionalProperties: false,
-    },
-  },
-];
+export type McpTool = { name: string; description: string; inputSchema: object };
+export type Invoke = (name: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<McpResult>;
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -35,20 +19,12 @@ function validId(id: unknown): id is string | number {
   return typeof id === "string" || Number.isSafeInteger(id);
 }
 
-function validArgs(name: unknown, args: Record<string, unknown>): name is "tool_search" | "tool_call" {
-  if (name === "tool_search") {
-    return Object.keys(args).every(key => key === "query") && (args.query === undefined || typeof args.query === "string");
-  }
-  return name === "tool_call" && Object.keys(args).length === 2 &&
-    typeof args.name === "string" && !!args.name.trim() && object(args.arguments);
-}
-
 const maxBytes = 1024 * 1024;
 const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
 export async function listenMcp(
   signal: AbortSignal,
-  call: (name: "tool_search" | "tool_call", args: Record<string, unknown>, signal: AbortSignal) => Promise<McpResult>,
+  tools: McpTool[], call: Invoke,
 ): Promise<McpServer> {
   signal.throwIfAborted();
   const auth = Buffer.from(`Bearer ${randomBytes(32).toString("base64url")}`);
@@ -110,7 +86,7 @@ export async function listenMcp(
     }
 
     const { name, arguments: args = {} } = params;
-    if (!object(args) || !validArgs(name, args)) return error(-32602, "Invalid tool name or arguments");
+    if (!object(args) || typeof name !== "string" || !tools.some(tool => tool.name === name)) return error(-32602, "Invalid tool name or arguments");
     if (pending.has(id)) return error(-32600, "Duplicate request ID");
     const controller = new AbortController();
     // Acknowledge protocol cancellation even if the tool takes time to stop.
@@ -130,17 +106,9 @@ export async function listenMcp(
   });
   server.maxConnections = 32;
   server.maxHeadersCount = 0; // Keep the HTTP byte limit, but never silently drop an Origin or duplicate Host.
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const close = () => {
-    server.close();
-    server.closeAllConnections();
-  };
-  if (signal.aborted) {
-    close();
-    signal.throwIfAborted();
-  }
-  signal.addEventListener("abort", close, { once: true });
+  server.listen({ port: 0, host: "127.0.0.1", signal });
+  signal.addEventListener("abort", () => server.closeAllConnections(), { once: true });
+  await once(server, "listening", { signal });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing MCP listener address");
   host = `${address.address}:${address.port}`;

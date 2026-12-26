@@ -1,5 +1,9 @@
 import { spawn } from "node:child_process";
-import { listenMcp, type McpResult } from "./mcp.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import { diff } from "node:util";
+import type { Step } from "./plugin.ts";
+import { agy } from "./cli.ts";
+import { listenMcp, type McpTool, type Invoke } from "./mcp.ts";
 
 interface Turn {
   cwd: string;
@@ -9,7 +13,8 @@ interface Turn {
   text: string;
   systemPrompt?: string;
   signal: AbortSignal;
-  tools?: Parameters<typeof listenMcp>[1];
+  tools?: { list: McpTool[]; invoke: Invoke };
+  approve(detail: string, signal: AbortSignal): Promise<boolean | undefined>;
   onSession(id: string): Promise<void>;
   onText(text: string): void;
   onThought(text: string): void;
@@ -26,36 +31,38 @@ type TurnUsage = {
 type Config = { id: string; currentValue: string; options: { value: string }[] };
 type Result = {
   protocolVersion?: number;
-  agentCapabilities?: { _meta?: { antigravity?: { systemPrompt?: { append?: boolean } } } };
+  agentCapabilities?: { sessionCapabilities?: { resume?: object }; mcpCapabilities?: { http?: boolean };
+    _meta?: { antigravity?: { systemPrompt?: { append?: boolean } } } };
   sessionId?: string;
   configOptions?: Config[];
   stopReason?: string;
   usage?: TurnUsage;
 };
+type Edit = { type: "diff"; oldText?: string; newText: string };
 type Params = {
   sessionId: string;
   attempt?: number;
   maxAttempts?: number;
   max_attempts?: number;
   update?: {
-    sessionUpdate: string; content?: { type: string; text?: string }; title?: string; kind?: string;
-    used?: number; size?: number;
+    sessionUpdate: string; content?: { type: string; text?: string } | Edit[]; title?: string; kind?: string;
+    toolCallId?: string; status?: string; used?: number; size?: number;
     _meta?: { antigravity?: { turnUsage?: TurnUsage } };
   };
-  toolCall?: { kind?: string; toolCallId?: string };
-  options?: { kind: string; optionId: string }[];
+  toolCall?: { kind?: string; toolCallId?: string; title?: string; rawInput?: object; content?: unknown };
+  options?: { kind: string; optionId: string; _meta?: { "agy.security.warning"?: object } }[];
 };
 
 // Only report known codes and counters. ACP diagnostic text can contain login URLs or credentials.
 // Roam retries errors matching e.g. "rate limited" or "overloaded". A committed ACP turn cannot be replayed.
-function failureReason(method: string, code: unknown) {
+function failureReason(code: unknown) {
   switch (code) {
     case -31001: return "Request rate exceeded. Wait before sending another message.";
-    case -32003: return "Quota exceeded. Check your Antigravity usage or wait for the quota to reset.";
+    case -32002: return "Could not resume. The Antigravity session is missing. Start a new conversation.";
+    case -32003: return "Quota exceeded. Run agy usage or wait for the quota to reset.";
     case -32004: return "Antigravity is busy. Try again later.";
     case -32000: return "Authentication required. Run agy in a terminal to sign in.";
   }
-  if (method === "session/resume") return "Could not resume. Start a new conversation.";
   return `Request failed${Number.isSafeInteger(code) ? ` (${code})` : ""}. Check agy in a terminal.`;
 }
 
@@ -65,7 +72,15 @@ function retryLabel({ attempt, max_attempts, maxAttempts = max_attempts }: Param
   return `Antigravity is retrying (attempt ${attempt}${total})`;
 }
 
-function sessionUpdates(input: Turn) {
+// ACP sends complete before/after texts. Store only a small preview of changed lines.
+function preview({ oldText = "", newText }: Edit) {
+  if (typeof oldText !== "string" || typeof newText !== "string") return "";
+  const before = oldText.split("\n", 2001), after = newText.split("\n", 2001);
+  if (before.length + after.length > 2000 || oldText.length + newText.length > 128_000) return "See Changes for this edit.";
+  return diff(before, after).flatMap(([op, line]) => op ? [(op === 1 ? "- " : "+ ") + line] : []).join("\n").slice(0, 4096);
+}
+
+function sessionUpdates(input: Turn, steps: Map<string, Step>) {
   let warnedContext = false;
   return (update: Params["update"]) => {
     if (!update) return;
@@ -79,31 +94,70 @@ function sessionUpdates(input: Turn) {
         input.onActivity(`Antigravity context nearly full (${used} of ${size} tokens)`);
       }
     } else if (sessionUpdate === "tool_call" || sessionUpdate === "tool_call_update") {
-      const label = title || kind;
-      if (typeof label === "string") input.onActivity(label.replace(/\s+/g, " ").trim().slice(0, 100));
-    } else if (content?.type === "text" && typeof content.text === "string") {
+      const { toolCallId: id, status } = update;
+      if (!id || typeof id !== "string") return;
+      const previous = steps.get(id);
+      if (!previous && steps.size >= 64) return;
+      // agy labels both a read and a write "File <path>".
+      const name = kind === "read" ? title?.replace(/^File /, "Read ") : kind === "edit" ? title?.replace(/^File /, "Edit ") : title;
+      const label = (name || previous?.title || kind || "Tool").replace(/\s+/g, " ").trim().slice(0, 180);
+      if (!previous) input.onActivity(label);
+      const change = Array.isArray(content) && content.find(block => block?.type === "diff");
+      steps.set(id, {
+        title: label, status: status?.slice(0, 24) ?? previous?.status ?? "started",
+        changes: change ? preview(change) : previous?.changes ?? "",
+      });
+    } else if (!Array.isArray(content) && content?.type === "text" && typeof content.text === "string") {
       if (sessionUpdate === "agent_message_chunk") input.onText(content.text);
       if (sessionUpdate === "agent_thought_chunk") input.onThought(content.text);
     }
   };
 }
 
-// Full-access agy normally handles approvals itself. If it still asks over ACP,
-// approve only this operation, never a permanent rule or an interactive answer.
-export function permission({ toolCall, options }: Params) {
-  const cancelled = { outcome: { outcome: "cancelled" } };
-  if (!toolCall || toolCall.kind?.startsWith("interaction_") || toolCall.toolCallId?.startsWith("interaction_") ||
-      !Array.isArray(options) || options.some(o => o.optionId?.startsWith("interaction_"))) return cancelled;
-  const id = options.find(o => o.kind === "allow_once")?.optionId;
-  if (!id?.trim() || options.filter(o => o.optionId === id).length !== 1) return cancelled;
-  return { outcome: { outcome: "selected", optionId: id } };
+// Only explicit, unambiguous single-use grants. Never answer a question as permission.
+export async function permission({ toolCall, options }: Params, approve: Turn["approve"], signal: AbortSignal) {
+  const cancelled = { outcome: "cancelled" };
+  const validId = (id: unknown) => typeof id === "string" && id.trim() && !id.startsWith("interaction_");
+  if (!toolCall || !validId(toolCall.toolCallId) || (toolCall.kind !== undefined && !validId(toolCall.kind)) ||
+      !Array.isArray(options) || options.some(o => !validId(o?.optionId)) ||
+      new Set(options.map(o => o.optionId)).size !== options.length) return cancelled;
+  const allow = options.filter(o => o.kind === "allow_once");
+  const deny = options.filter(o => o.kind === "reject_once");
+  const args = toolCall.rawInput ?? toolCall.content;
+  if (allow.length !== 1 || deny.length !== 1 || !args || typeof args !== "object" || !Object.keys(args).length) return cancelled;
+  const warning = allow[0]._meta?.["agy.security.warning"];
+  const detail = [warning && JSON.stringify(warning), toolCall.title, JSON.stringify(args, null, 2)].filter(Boolean).join("\n");
+  if (detail.length > 16_384 || /\p{Cf}/u.test(detail) || signal.aborted) return cancelled;
+  const allowed = await approve(detail, signal);
+  if (allowed === undefined || signal.aborted) return cancelled;
+  return { outcome: "selected", optionId: (allowed ? allow : deny)[0].optionId };
+}
+
+export async function turn(input: Turn): Promise<Step[]> {
+  const started = performance.now();
+  let outcome: "success" | "cancelled" | "error" = "error";
+  try {
+    const steps = await runTurn(input);
+    if (steps === "cancelled") {
+      outcome = "cancelled";
+      throw new Error("Antigravity cancelled the turn.");
+    }
+    outcome = "success";
+    return steps;
+  } finally {
+    if (input.signal.aborted) outcome = "cancelled";
+    const ms = Math.round(performance.now() - started);
+    process.stderr.write(`david.antigravity: task=acp_turn outcome=${outcome} ms=${ms}\n`);
+  }
 }
 
 // One child, one outstanding client request at a time. Server requests have their own ID space.
-export async function turn(input: Turn): Promise<void> {
-  const { cwd, signal } = input;
+async function runTurn(input: Turn): Promise<Step[] | "cancelled"> {
+  const { cwd } = input;
+  const bridge = new AbortController();
+  const signal = AbortSignal.any([input.signal, bridge.signal]);
   signal.throwIfAborted();
-  const child = spawn("agy", ["acp", "--dangerously-skip-permissions"], { cwd, stdio: ["pipe", "pipe", "ignore"], detached: true });
+  const child = spawn(agy(), ["acp", "--sandbox"], { cwd, stdio: ["pipe", "pipe", "ignore"], detached: true });
   const { promise: failure, reject: fail } = Promise.withResolvers<never>();
   const exited = new Promise<void>(resolve => child.once("close", (code, sig) => {
     resolve();
@@ -116,10 +170,17 @@ export async function turn(input: Turn): Promise<void> {
   const abort = () => fail(signal.reason);
   signal.addEventListener("abort", abort, { once: true });
 
-  const observe = sessionUpdates(input);
+  const steps = new Map<string, Step>();
+  const observe = sessionUpdates(input, steps);
   let sessionId = input.sessionId;
   let id = 0;
   let pending: { method: string; resolve(result: Result): void } | undefined;
+  const calls = new Set<Promise<unknown>>();
+  let timer: NodeJS.Timeout;
+  async function track<T>(call: Promise<T>) {
+    calls.add(call);
+    try { return await call; } finally { calls.delete(call); if (pending) timer.refresh(); }
+  }
   function send(frame: object) {
     child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...frame })}\n`);
   }
@@ -128,11 +189,14 @@ export async function turn(input: Turn): Promise<void> {
     const { promise, resolve } = Promise.withResolvers<Result>();
     pending = { method, resolve };
     send({ id: ++id, method, params });
-    const timer = method !== "session/prompt" && setTimeout(() => fail(new Error(`agy ${method} timed out`)), 30_000);
+    timer = setTimeout(() => {
+      if (calls.size) return timer.refresh(); // Waiting on Pi tools or a person, not a stalled CLI.
+      fail(new Error(`agy ${method} timed out`));
+    }, method === "session/prompt" ? 900_000 : 30_000);
     try {
       return await Promise.race([promise, failure]);
     } finally {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
     }
   }
 
@@ -146,7 +210,7 @@ export async function turn(input: Turn): Promise<void> {
       if (!pending || frame.id !== id) return;
       const { method, resolve } = pending;
       pending = undefined;
-      if (frame.error) throw new Error(`agy ${method}: ${failureReason(method, frame.error.code)}`);
+      if (frame.error) throw new Error(`agy ${method}: ${failureReason(frame.error.code)}`);
       if (!frame.result || typeof frame.result !== "object" || Array.isArray(frame.result)) {
         throw new Error("Invalid agy ACP result");
       }
@@ -155,12 +219,15 @@ export async function turn(input: Turn): Promise<void> {
     }
     const params: Params = frame.params;
     const active = pending?.method === "session/prompt" && params?.sessionId === sessionId && !signal.aborted;
+    if (active) timer.refresh();
     if (frame.id == null) {
       if (!active) return;
       if (frame.method === "_session/retrying") input.onActivity(retryLabel(params));
       if (frame.method === "session/update") observe(params.update);
     } else if (active && frame.method === "session/request_permission") {
-      send({ id: frame.id, result: permission(params) });
+      void track(permission(params, input.approve, signal)).then(outcome => {
+        if (!signal.aborted && pending?.method === "session/prompt") send({ id: frame.id, result: { outcome } });
+      }).catch(fail);
     } else {
       send({ id: frame.id, error: { code: -32601, message: "Unsupported client request" } });
     }
@@ -186,33 +253,24 @@ export async function turn(input: Turn): Promise<void> {
     } catch (error) { fail(error); }
   });
 
-  const bridge = new AbortController();
-  const calls = new Set<Promise<McpResult>>();
   try {
     const init = await request("initialize", {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
     });
-    if (init.protocolVersion !== 1) throw new Error("Unsupported agy ACP protocol");
-    // Advertise the server on both setup paths, but only admit tools during
-    // this turn's prompt, after the session checkpoint has committed.
-    const { tools } = input;
-    const server = tools && await listenMcp(AbortSignal.any([signal, bridge.signal]), async (...args) => {
+    const caps = init.agentCapabilities;
+    const { tools, systemPrompt: append } = input;
+    if (init.protocolVersion !== 1 || !caps?.sessionCapabilities?.resume ||
+        (tools && !caps.mcpCapabilities?.http) || (append && !caps._meta?.antigravity?.systemPrompt?.append)) {
+      throw new Error("Update agy: ACP resume, HTTP MCP and prompt extensions are required.");
+    }
+    const server = tools?.list.length && await listenMcp(signal, tools.list, (...args) => {
       if (pending?.method !== "session/prompt") throw new Error("No active prompt");
-      const call = tools(...args);
-      calls.add(call);
-      try { return await call; } finally { calls.delete(call); }
+      return track(tools.invoke(...args));
     });
-    // Replace the client-provided extension on resume. Never substitute a user
-    // message for system instructions on a CLI without append support.
-    const append = init.agentCapabilities?._meta?.antigravity?.systemPrompt?.append === true ? input.systemPrompt : undefined;
-    const antigravity = {
-      ...(server && { eagerMcpServers: [server.name] }),
-      ...(append && { systemPrompt: { append } }),
-    };
     const session = await request(sessionId === undefined ? "session/new" : "session/resume", {
       cwd, sessionId, mcpServers: server ? [server] : [],
-      ...((server || append) && { _meta: { antigravity } }),
+      ...(append && { _meta: { antigravity: { systemPrompt: { append } } } }),
     });
     if (sessionId !== undefined && session.sessionId !== undefined && sessionId !== session.sessionId) {
       throw new Error("agy resumed a different session");
@@ -222,9 +280,11 @@ export async function turn(input: Turn): Promise<void> {
 
     // The effort choices depend on the model. Never reuse the previous model's list.
     let config = session.configOptions;
-    for (const [configId, value] of [["model", input.model], ["thought_level", input.effort]]) {
-      if (!value) continue;
+    for (const configId of ["model", "thought_level", "mode"]) {
       const option = config?.find(c => c.id === configId);
+      const value = configId === "model" ? input.model : configId === "thought_level" ? input.effort :
+        option?.options.some(o => o.value === "auto") ? "auto" : "default";
+      if (!value) continue;
       if (!option?.options.some(o => o.value === value)) throw new Error(`Unsupported agy ${configId}: ${value}`);
       if (option.currentValue === value) continue;
       config = (await request("session/set_config_option", { sessionId, configId, value })).configOptions;
@@ -236,16 +296,16 @@ export async function turn(input: Turn): Promise<void> {
     const response = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: input.text }] });
     if (response.usage) input.onUsage(response.usage);
     switch (response.stopReason) {
-      case "end_turn": break;
+      case "end_turn": return [...steps.values()];
       case "max_tokens": throw new Error("Antigravity reached its response token limit.");
       case "max_turn_requests": throw new Error("Antigravity reached the request limit for this turn.");
       case "refusal": throw new Error("Antigravity declined the request.");
-      case "cancelled": throw new Error("Antigravity cancelled the turn.");
+      case "cancelled": return "cancelled";
       default: throw new Error("Antigravity stopped unexpectedly. Check agy in a terminal.");
     }
   } finally {
-    bridge.abort();
     signal.removeEventListener("abort", abort);
+    bridge.abort();
     if (pending?.method === "session/prompt" && child.stdin.writable) {
       send({ method: "session/cancel", params: { sessionId } });
     }
@@ -266,6 +326,6 @@ export async function turn(input: Turn): Promise<void> {
     await exited;
     clearTimeout(term);
     clearTimeout(force);
-    await Promise.allSettled(calls);
+    if (calls.size) await Promise.race([Promise.allSettled(calls), delay(2_000, undefined, { ref: false })]);
   }
 }

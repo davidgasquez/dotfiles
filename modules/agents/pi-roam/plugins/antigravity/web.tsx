@@ -1,9 +1,10 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
-  ErrorLine, RowList, TerminalIcon, type ThingSettingsProps, thingPage, useAction, useMessages,
+  ErrorLine, RowList, requestForm, TerminalIcon, type ThingSettingsProps, thingPage, useAction, useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelsRefreshedRow, ModelsRow } from "@earendil-works/pi-roam/v1/web/providers";
-import { AntigravityModels, messages } from "./plugin.ts";
+import { entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
+import { AntigravityModels, Approval, messages, Steps } from "./plugin.ts";
 
 const read = ["cli", "info", "models", "modelsRefreshedAt"] as const;
 
@@ -26,13 +27,22 @@ function Settings({ held, readOnly }: ThingSettingsProps<typeof AntigravityModel
 }
 
 export default defineFacet((_host, self) => {
+  requestForm(self, Approval);
+  entryRenderer(self, Steps, ({ entry: { data } }) => <details>
+    <summary>Antigravity · {data.length} {data.length === 1 ? "step" : "steps"}</summary>
+    {data.map(({ title, status, changes }, index) => <div key={index}>
+      <strong>{title}</strong> · {status}
+      {changes && <pre style={{ overflow: "auto", maxHeight: 320 }}>{changes}</pre>}
+    </div>)}
+  </details>);
   self.contribute(Translations, messages.translations);
   thingPage(self, AntigravityModels, {
     title: messages.message("title"), icon: TerminalIcon, views: [], configuration: true,
     settings: { component: Settings, read },
     status: { read: ["cli"], component: ({ held }) => {
       const { cli } = held.data;
-      return <span>{useMessages(messages).t(cli === "blocked" || cli === "unavailable" ? `${cli}Status` : cli)}</span>;
+      const { t } = useMessages(messages);
+      return <span>{t(cli === "blocked" ? "blockedStatus" : cli === "ready" || cli === "checking" ? cli : "unavailableStatus")}</span>;
     } },
   });
 });
