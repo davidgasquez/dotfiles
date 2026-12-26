@@ -107,16 +107,11 @@ local function parked_app(workspace, app)
     workspace = "special:" .. workspace .. " silent",
     no_initial_focus = true,
   })
-  if app.key then
-    hl.bind(mainMod .. " + SHIFT + " .. app.key, function()
-      show_parked_app(workspace, app.launch)
-    end, { description = "Open " .. app.name })
-  end
+  hl.bind(mainMod .. " + SHIFT + " .. app.key, function()
+    show_parked_app(workspace, app.launch)
+  end, { description = "Open " .. app.name })
 end
 
-parked_app("pi-roam", {
-  match = { initial_class = "^chrome-127[.]0[.]0[.]1__-Default$", initial_title = "^127[.]0[.]0[.]1_/$" },
-})
 parked_app("grok", {
   name = "Grok Bot", key = "G", launch = "uwsm-app -- grok-bot.desktop",
   match = { initial_class = "^grok-bot$", initial_title = "^Grok Bot$" },
@@ -125,17 +120,6 @@ parked_app("todoist", {
   name = "Todoist", key = "T", launch = "uwsm-app -- todoist.desktop",
   match = { initial_class = "^chrome-app[.]todoist[.]com__.*$" },
 })
-function pi_roam_shortcut(key)
-  local window = hl.get_active_window()
-  if not window then error("Pi Roam isn't focused") end
-  for _, tag in ipairs(window.tags) do
-    if tag == "park-pi-roam*" then
-      hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL ALT", key = key }))
-      return
-    end
-  end
-  error("Pi Roam isn't focused")
-end
 
 -- The main window maps as “T3 Code (Nightly)” at startup, but can remap
 -- as “project / thread” from the tray. Thread pop-outs use neither title.

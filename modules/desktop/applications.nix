@@ -17,39 +17,12 @@ let
   chromeVaapi =
     if osConfig.networking.hostName == "helix" then pkgs.callPackage ./chrome-vaapi { } else null;
 
-  roamUrl = "http://127.0.0.1:8799/";
-
   # Give Wi-Fi a chance to connect at login, then let the apps handle offline mode.
   waitForNetwork = "-${pkgs.networkmanager}/bin/nm-online --quiet --timeout=10";
   backgroundApps = {
     grok-bot = {
       name = "Grok Bot";
       exec = lib.getExe grokBot;
-    };
-    pi-roam = {
-      name = "Pi Roam";
-      autostart = false;
-      exec = "${lib.getExe flakePackages.pi-roam} server";
-      service = {
-        # Keep the one-time owner link on stdout out of the journal.
-        StandardOutput = "null";
-        StandardError = "journal";
-        Restart = "on-failure";
-        RestartSec = 5;
-        KillMode = "mixed";
-      };
-    };
-    pi-roam-window = {
-      name = "Pi Roam window";
-      autostart = false;
-      exec = "${chrome} --app=${roamUrl}?app=pi.coding.app";
-      after = [
-        "chrome-background.service"
-        "pi-roam.service"
-      ];
-      unit.Wants = [ "pi-roam.service" ];
-      # The server process starts before its HTTP listener is ready.
-      service.ExecStartPre = "${lib.getExe pkgs.curl} -fsS --retry-connrefused --retry 20 --retry-delay 1 --max-time 2 -o /dev/null ${roamUrl}";
     };
     t3code = {
       name = "T3 Code";
@@ -123,45 +96,6 @@ let
   todoistLauncher = parkedAppLauncher {
     name = "todoist-show";
     workspace = "todoist";
-  };
-  roamLauncher = parkedAppLauncher {
-    name = "pi-roam-show";
-    workspace = "pi-roam";
-    service = "pi-roam-window";
-  };
-  openRoamProject = pkgs.writeShellApplication {
-    name = "open-pi-roam-project";
-    runtimeInputs = with pkgs; [
-      coreutils
-      hyprland
-      libnotify
-      util-linux
-    ];
-    text = ''
-      project=$(realpath -e -- "''${1:-.}")
-      [[ -d $project ]]
-      request=$XDG_RUNTIME_DIR/pi-roam-project
-      exec 9>"$request.lock"
-      flock -w 15 9
-      ${lib.getExe roamLauncher}
-      # Session Keys reads just this symlink. Don't type paths or touch the clipboard.
-      trap 'rm -f -- "$request" "$request.missing"' EXIT
-      rm -f -- "$request.missing"
-      ln -sfnT -- "$project" "$request"
-      # Chrome can appear before the page is ready to handle shortcuts.
-      for ((i=0; i<40; i++)); do
-        [[ -L $request ]] || break
-        hyprctl -q eval 'pi_roam_shortcut("P")'
-        sleep 0.25
-      done
-      if [[ -L $request.missing ]]; then
-        notify-send 'Pi Roam' 'No unique matching project. Add or select the project in Pi Roam.'
-        exit 1
-      elif [[ -L $request ]]; then
-        notify-send 'Pi Roam' 'Project shortcut not received. Check that Session Keys is enabled.'
-        exit 1
-      fi
-    '';
   };
   # Electron registers a tray item per process. Only rely on it when a host
   # is present: without one, closing T3 quits the app.
@@ -298,9 +232,7 @@ in
     spotify
     slack
     flakePackages.slacrawl
-    roamLauncher
     showT3
-    openRoamProject
     openT3Project
     file-roller
     xfce4-settings
@@ -438,13 +370,6 @@ in
     settings.StartupWMClass = "grok-bot";
   };
 
-  xdg.desktopEntries.pi-roam = {
-    name = "Pi Roam";
-    exec = lib.getExe roamLauncher;
-    icon = "pi-roam";
-    categories = [ "Development" ];
-  };
-
   xdg.desktopEntries.t3code = {
     name = "T3 Code";
     exec = "${lib.getExe showT3} %U";
@@ -510,9 +435,7 @@ in
     Wants=${
       lib.concatStringsSep " " (
         [ "app-com.mitchellh.ghostty.service" ]
-        ++ lib.mapAttrsToList (name: _: "${name}.service") (
-          lib.filterAttrs (_: app: app.autostart or true) backgroundApps
-        )
+        ++ lib.mapAttrsToList (name: _: "${name}.service") backgroundApps
       )
     }
   '';
@@ -523,8 +446,7 @@ in
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ] ++ (app.after or [ ]);
       Requisite = [ "graphical-session.target" ];
-    }
-    // (app.unit or { });
+    };
     Service = {
       Type = "exec";
       ExecStart = app.exec;

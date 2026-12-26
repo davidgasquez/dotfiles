@@ -46,12 +46,6 @@ let
       working_directory = "";
       shell_commands = [
         {
-          id = "open-pi-roam-project";
-          alias = "Open Project in Pi Roam";
-          platform_specific_commands.default = "open-pi-roam-project";
-          shells.linux = "nixos-sh";
-        }
-        {
           id = "open-t3-project";
           alias = "Open Project in T3 Code";
           platform_specific_commands.default = "open-t3-project";

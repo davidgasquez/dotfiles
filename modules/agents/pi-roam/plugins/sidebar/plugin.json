@@ -1,9 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "david.sidebar",
-  "title": "Sidebar Chevron",
-  "version": "0.1.0",
-  "description": "Drag to reorder projects locally, start sessions from their rows and keep workspace icons visible.",
-  "icon": "chevron_right",
-  "requires": ["pi.coding", "pi.sessions"]
-}

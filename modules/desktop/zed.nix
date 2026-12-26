@@ -92,15 +92,6 @@
         save = "all";
       }
       {
-        label = "Open Project in Pi Roam";
-        command = "open-pi-roam-project";
-        cwd = "$ZED_WORKTREE_ROOT";
-        reveal = "never";
-        hide = "on_success";
-        show_summary = false;
-        show_command = false;
-      }
-      {
         label = "Open Project in T3 Code";
         command = "open-t3-project";
         shell.program = "/bin/sh";

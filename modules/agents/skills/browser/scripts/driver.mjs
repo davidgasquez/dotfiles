@@ -81,33 +81,16 @@ function* lines(nodes, clean, editable, inlined) {
   }
 }
 
-export function createDriver(context, { port, hosts = [] } = {}) {
-  const canonical = name => name.replace(/\.$/, '');
-  const piHosts = new Set(hosts.map(host => canonical(new URL('https://' + host).hostname)));
-  function isPi(url) {
-    const parsed = URL.parse(url);
-    if (!parsed || parsed.origin === 'null') return false;
-    const origin = new URL(parsed.origin);
-    const host = canonical(origin.hostname);
-    if (piHosts.has(host)) return true;
-    if (origin.port) return Number(origin.port) === port;
-    // URL drops default ports. Don't block the whole Web if Pi listens on one.
-    const local = /^(?:127\.|\[::1\]$|0\.0\.0\.0$|localhost$)/.test(host);
-    return local && port === (origin.protocol === 'https:' ? 443 : 80);
-  }
-  function allowed(url) {
-    if (!isPi(url)) return webUrl(url);
-  }
+export function createDriver(context) {
   function clean(text) {
     return text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim()
-      .replace(/https?:\/\/[^\s]+/gi, url => allowed(url)?.origin ?? '[URL]')
+      .replace(/https?:\/\/[^\s]+/gi, url => webUrl(url)?.origin ?? '[URL]')
       .replace(/\b(token|password|secret|api[_-]?key|authorization)\s*[:=]\s*\S+/gi, '$1=[hidden]')
       .replace(/[\w-]{32,}/g, '[hidden]');
   }
   function check(url) {
-    if (!allowed(url)) throw new DriverError('Use a regular HTTP(S) page or about:blank, not a private browser or Pi page.');
+    if (!webUrl(url)) throw new DriverError('Use a regular HTTP(S) page or about:blank.');
   }
-  const hasPiFrame = page => page.frames().some(frame => isPi(frame.url()));
 
   const pages = new WeakMap();
   // Playwright’s closeTabsOnDisconnect also closes personal tabs dragged into
@@ -133,13 +116,12 @@ export function createDriver(context, { port, hosts = [] } = {}) {
     const page = id && context.pages().find(p => pages.get(p)?.id === id);
     if (!page || page.isClosed()) throw new DriverError('Tab no longer shared. Refresh the tab list.');
     check(page.url());
-    if (hasPiFrame(page)) throw new DriverError('This tab contains a Pi frame.');
     return page;
   }
 
   async function tabs() {
     const rows = await Promise.all(context.pages().map(async page => {
-      if (!allowed(page.url()) || hasPiFrame(page)) return;
+      if (!webUrl(page.url())) return;
       if (!pages.has(page)) {
         const state = { id: randomUUID(), generation: 0 };
         pages.set(page, state);
@@ -149,8 +131,8 @@ export function createDriver(context, { port, hosts = [] } = {}) {
         page.on('close', invalidate);
       }
       const title = await bounded(page.title(), 1000).catch(() => '');
-      const url = allowed(page.url());
-      if (url && context.pages().includes(page) && !hasPiFrame(page)) {
+      const url = webUrl(page.url());
+      if (url && context.pages().includes(page)) {
         return { page: pages.get(page).id, title: clean(title).slice(0, 160), url: url.origin === 'null' ? 'about:blank' : url.origin.slice(0, 320) };
       }
     }));
@@ -225,7 +207,6 @@ export function createDriver(context, { port, hosts = [] } = {}) {
           live(id);
           await tab.goto(url, navigation);
           check(tab.url());
-          if (hasPiFrame(tab)) throw new DriverError('This tab contains a Pi frame.');
         } catch (error) {
           if (context.pages().includes(tab) && !tab.isClosed()) {
             try { await bounded(tab.close()); }

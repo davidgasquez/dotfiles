@@ -1,9 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "local.memory",
-  "version": "0.1.0",
-  "title": "Thread Memory",
-  "description": "All agents can search every indexed thread, including private and archived threads. Trusted personal Pi only.",
-  "icon": "memory",
-  "requires": ["pi.harness", "pi.search", "pi.coding", "pi.sessions"]
-}

@@ -1,9 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "david.openai",
-  "version": "0.1.0",
-  "title": "OpenAI Codex",
-  "description": "Request Fast processing on supported OpenAI Codex models. Opt into persistent reasoning in GPT-6.3 Astra chats.",
-  "icon": "smart_toy",
-  "requires": ["pi.providers", "pi.harness", "pi.sessions"]
-}

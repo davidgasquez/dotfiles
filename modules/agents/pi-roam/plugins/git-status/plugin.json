@@ -1,9 +1,0 @@
-{
-  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-  "name": "david.git-status",
-  "title": "Git Status",
-  "version": "0.1.0",
-  "description": "Show uncommitted additions and deletions beside local projects in the Coding sidebar.",
-  "icon": "published_with_changes",
-  "requires": ["david.project-icons", "pi.coding", "pi.sessions", "pi.environments", "pi.git", "pi.vcs"]
-}

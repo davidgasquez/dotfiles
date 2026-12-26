@@ -2,11 +2,11 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { createDriver, DriverError } from '../../../pi-roam/plugins/browser/driver/browser.mjs';
+import { chromium } from 'playwright-core';
+import { createDriver, DriverError } from './driver.mjs';
 
 const help = `tabs | inspect [tab] | find TEXT | more | screenshot | disconnect
 navigate URL | new URL | back | click REF | hover REF | fill REF TEXT
@@ -23,8 +23,6 @@ async function connect() {
   if (!existsSync(join(profile, 'Default/Extensions', extension)))
     throw new DriverError(`Install the Playwright Extension in Chrome Default: https://chromewebstore.google.com/detail/playwright-extension/${extension}`);
   if (!existsSync(join(profile, 'SingletonSocket'))) throw new DriverError('Open Google Chrome first.');
-  const data = process.env.XDG_DATA_HOME || join(home, '.local/share');
-  const { chromium } = createRequire(import.meta.url)(join(data, 'pi-roam/playwright-core'));
   const saved = spawnSync(secretTool, ['lookup', ...key], { encoding: 'utf8', timeout: 5000 });
   const token = saved.stdout?.trim().replace(/^PLAYWRIGHT_MCP_EXTENSION_TOKEN=/, '');
   if (token && !/^[\w-]{43}$/.test(token)) throw new DriverError('Invalid pairing. Run browser.mjs pair again.');
@@ -63,7 +61,7 @@ function action(kind, arg) {
 }
 
 async function session(browser) {
-  const driver = createDriver(browser.contexts()[0], { port: 8799 });
+  const driver = createDriver(browser.contexts()[0]);
   const input = createInterface({ input: process.stdin, terminal: false });
   // Keep tab numbers stable even when the owner removes a tab from the group.
   const pages = [];
