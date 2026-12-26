@@ -5,6 +5,7 @@ This shared NixOS flake configures `helix` and `zephyr` (`x86_64-linux`, desktop
 ## Principles
 
 - Keep the running system in sync when making changes
+- Start local diagnostics as the session user with `os-doctor`. Read the text and coverage even on exits 1–3. Use `os-doctor ID...` for evidence, `os-doctor list` for checks and fields, and `os-doctor share` instead of posting local reports. For browser or provider issues, verify the actual integration; installed binaries alone do not prove access.
 - Avoid adding unrequested Markdown files
 - Make missing tools available autonomously with `nix run` or `nix shell`
   - If unavailable in Nix, use the official runner with a Nix-provided runtime or a temporary build environment

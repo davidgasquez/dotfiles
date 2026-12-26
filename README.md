@@ -29,6 +29,8 @@ GitHub Actions refreshes and checks `flake.lock` every six hours. Each machine b
 
 Only a clean checkout can fast-forward. If both sides advance the same GitHub input without changing its source or dependencies, the newer timestamp wins in the temporary merge. Unresolved conflicts stop the update before activation.
 
+Run `os-doctor` to check system health and see what to fix.
+
 ## 📜 License
 
 MIT © David Gasquez

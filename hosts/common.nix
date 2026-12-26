@@ -8,6 +8,7 @@
 
 {
   imports = [
+    ../modules/os-doctor
     ../modules/os-update
   ];
 
