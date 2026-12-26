@@ -10,7 +10,7 @@ Use responsive, self-contained HTML with natural body height. Sliders and other 
 
 Pi Roam discovers this folder at `~/.config/pi/plugins/inline-widgets/`. No separate installation is needed. After editing, review pending changes and choose **Apply** on the Plugins page. See the [plugin directory guide](../README.md).
 
-On Pi Roam 1.11 this uses AnswerFoot (so the preview appears after streaming finishes), Elanor’s Markdown parser, and React portals in existing code snippets. Only top-level widget fences are supported. Disabling the plugin restores ordinary code blocks. If a Pi update changes the relevant HTML attributes, the original code remains visible.
+The plugin uses Pi Roam’s `AnswerFoot` (so the preview appears after streaming finishes), Elanor’s Markdown parser, and React portals in existing code snippets. Only top-level widget fences are supported. Disabling the plugin restores ordinary code blocks. If a Pi update changes the relevant HTML attributes, the original code remains visible.
 
 Previews wait until the snippet is within 420 CSS pixels of the visible transcript. Until then a placeholder reserves the default frame height; no frame URL is requested. Scrolling away from an already loaded widget does not unload it or reset its interactive state. URLs are never cached across mounts.
 

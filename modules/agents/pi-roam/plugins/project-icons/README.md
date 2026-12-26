@@ -13,4 +13,4 @@ In Coding, click the project name to open it, or the chevron on the right to fol
 
 `icon` also accepts an SVG or PNG path on the conversation machine (relative to its working folder or absolute, regular file up to 2 MiB). Only a PNG thumbnail up to 64×64 is saved, not the path or source. SVG rendering uses Home Manager's `rsvg-convert` link in `$XDG_DATA_HOME/pi-roam/`; PNGs use Pi's image processor.
 
-Inspired by [T3 Code’s project headers](https://github.com/pingdotgg/t3code/blob/d1e5dbfbf2/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx). Run `modules/agents/pi-roam/check-plugins.sh` from the repository root against Pi Roam 1.11. Set `PI_ROAM_BROWSER_TESTS=1` to include the desktop-to-phone test. Requires Coding.
+Inspired by [T3 Code’s project headers](https://github.com/pingdotgg/t3code/blob/d1e5dbfbf2/apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx). Run `modules/agents/pi-roam/check-plugins.sh` from the repository root to test against the flake’s Pi Roam package. Set `PI_ROAM_BROWSER_TESTS=1` to include the desktop-to-phone test. Requires Coding.

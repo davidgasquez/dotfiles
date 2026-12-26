@@ -112,7 +112,7 @@ function Extras() {
   let projects: ReturnType<typeof visibleProjects> | undefined;
   return nodes.map(({ node, key, where: id, label }) => {
     if (id) return createPortal(<Where id={id as WorkspaceId} />, node, key);
-    if (!label || label === t("noProject") || label === t("newProject") || label === t("chooseAFolder")) return null;
+    if (!label || label === t("noProject") || label === t("newProject")) return null;
     const group = node.closest("[data-command-group]");
     if (group?.firstElementChild?.textContent !== t("whereTitle")) return null;
     const project = (projects ??= visibleProjects()).get(label);

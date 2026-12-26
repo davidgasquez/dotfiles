@@ -5,7 +5,7 @@ While an owner has Pi Roam open, keep every accessible, unarchived session's mai
 ## What stays warm
 
 - The location, workspace activity, feed and conversation choice. Each is held through Pi, under the signed-in viewer's permissions.
-- The transcript plugin's **own** live conversation model. A separate plugin's `useHeld` by itself doesn't pin this page snapshot. On Pi 1.11, `keep.tsx` uses the registered, keep-mounted Steps side part inside `PaneShown=false` and a detached document fragment. Its synthetic key selects no real run. After upgrades, check for `[data-transcript-loading]` on a first visit and after 35 seconds idle. If the part is unavailable, the lighter feed holds remain.
+- The transcript plugin's **own** live conversation model. A separate plugin's `useHeld` by itself doesn't pin this page snapshot. `keep.tsx` uses the registered, keep-mounted Steps side part inside `PaneShown=false` and a detached document fragment. Its synthetic key selects no real run. After upgrades, check for `[data-transcript-loading]` on a first visit and after 35 seconds idle. If the part is unavailable, the lighter feed holds remain.
 - No background session frame, editor, transcript list, presence hold, read marking, automatic sends or agent runs. The foreground still owns draft handling, focus, scroll, and navigation. The visible DOM is rebuilt on switch. Old history still pages in on scroll and media loads on demand. No saved copy of the conversation outside Pi.
 
 ## Rendering

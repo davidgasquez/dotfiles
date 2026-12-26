@@ -23,7 +23,7 @@ export async function discover(files: PlainAccess<typeof Files>, root: string, c
       // Even if listing is denied, entry may allow a known name.
     }
     if (listed && listed.folder !== folder) continue;
-    // Pi Files 1.11 returns at most 20 completions even when partial is false.
+    // Pi Files returns at most 20 completions even when partial is false.
     // Skip absent names only on a short, complete listing; entry never follows the final link.
     const entries = !listed || listed.partial || listed.entries.length >= 20 ? undefined : listed.entries.filter(e => !e.placed);
     for (const name of filesOf) {

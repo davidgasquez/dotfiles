@@ -1,5 +1,5 @@
 import { Tooltip } from "@earendil-works/elanor-react";
-import { THINKING_LEVELS, type ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelInfo, ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import { AddIcon, CheckIcon, SearchIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ModelPickerProps } from "@earendil-works/pi-roam/v1/web/providers";
@@ -11,7 +11,9 @@ import styles from "./picker.module.css";
 type PanelProps = Pick<ModelPickerProps, "value" | "mode" | "onChange" | "onNone"> & {
   input: RefObject<HTMLInputElement | null>;
   rows: ProviderRows[];
-  selected?: ModelInfo;
+  name: string;
+  offered: readonly ModelChoice["thinking"][];
+  shown: ModelChoice["thinking"] | undefined;
   close: (after?: () => void) => void;
   add?: () => void;
 };
@@ -43,7 +45,7 @@ function Brand({ provider, model }: { provider: string; model: string }) {
   return <Logo name={name} size={16} />;
 }
 
-export function Panel({ input, rows, value, selected, mode, onChange, onNone, close, add }: PanelProps) {
+export function Panel({ input, rows, value, name, offered, shown, mode, onChange, onNone, close, add }: PanelProps) {
   const { t } = useMessages(messages);
   const [browse, setBrowse] = useState(value?.provider);
   const [search, setSearch] = useState("");
@@ -72,7 +74,7 @@ export function Panel({ input, rows, value, selected, mode, onChange, onNone, cl
   function think(thinking: ModelChoice["thinking"]) {
     if (!value) return;
     const commit = () => {
-      if (value.thinking !== thinking) onChange?.({ ...value, thinking });
+      if (shown !== thinking) onChange?.({ ...value, thinking });
     };
     if (mode?.active) mode.leave(commit);
     else commit();
@@ -80,7 +82,9 @@ export function Panel({ input, rows, value, selected, mode, onChange, onNone, cl
   }
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const { isComposing, keyCode } = event.nativeEvent;
+    if (event.defaultPrevented || isComposing || keyCode === 229) return;
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
     const { key, target } = event;
     if (!(target instanceof HTMLElement)) return;
     const typing = target === input.current;
@@ -147,11 +151,11 @@ export function Panel({ input, rows, value, selected, mode, onChange, onNone, cl
         {!hits.length && <div className={styles.caption}>{query ? t("noMatch") : t("empty")}</div>}
       </div>
     </div>
-    {value && selected?.reasoning && <div className={styles.levels} data-column="levels" ref={levels}
+    {shown && <div className={styles.levels} data-column="levels" ref={levels}
       role="group" aria-label={t("thinking")}>
-      <div className={styles.heading}>{t("thinking")}<small title={selected.name}>{selected.name}</small></div>
-      {THINKING_LEVELS.map(level => {
-        const active = !mode?.active && value.thinking === level;
+      <div className={styles.heading}>{t("thinking")}<small title={name}>{name}</small></div>
+      {offered.map(level => {
+        const active = !mode?.active && shown === level;
         return <button type="button" key={level} data-providers-level={level} aria-pressed={active}
           disabled={mode?.active && mode.disabled} onClick={() => think(level)}>
           <span>{t(level)}</span>{active && <CheckIcon />}

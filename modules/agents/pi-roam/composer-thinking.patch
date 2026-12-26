@@ -1,5 +1,5 @@
 diff --git a/dist/plugins/providers/contract.web.d.ts b/dist/plugins/providers/contract.web.d.ts
-index f7568d4..111d4fd 100644
+index 0414d84..44cc8b1 100644
 --- a/dist/plugins/providers/contract.web.d.ts
 +++ b/dist/plugins/providers/contract.web.d.ts
 @@ -4,4 +4,6 @@ import { type CommandResult, type PreHold } from "@earendil-works/pi-roam/v1/web
@@ -9,42 +9,42 @@ index f7568d4..111d4fd 100644
 +export type { ThinkingMode, ThinkingScope } from "./thinking-mode.js";
  /** The model a new session uses while Session defaults name none: the first offered, at the medium level. */
  export { firstOffered } from "./first-offered.ts";
-@@ -18,4 +20,5 @@ export type ModelPickerVariant = "field" | "ghost" | "rows";
+@@ -20,4 +22,5 @@ export type ModelPickerVariant = "field" | "ghost" | "rows";
   */
  export type ModelPickerProps = {
 +    readonly mode?: ThinkingMode | undefined;
      readonly models: readonly ProviderRows[] | undefined;
      readonly value: ModelChoice | null;
-@@ -86,4 +89,5 @@ export declare const ProviderMark: import("@earendil-works/pi-roam/v1/web/kit").
+@@ -90,4 +93,5 @@ export declare const ProviderMark: import("@earendil-works/pi-roam/v1/web/kit").
   */
  export type ModelCommandsProps = {
 +    readonly mode?: ThinkingMode | undefined;
      readonly models: readonly ProviderRows[] | undefined;
      readonly value: ModelChoice | null;
-@@ -118,4 +122,5 @@ export declare const ModelChoices: import("@earendil-works/pi-roam/v1/web/kit").
+@@ -122,4 +126,5 @@ export declare const ModelChoices: import("@earendil-works/pi-roam/v1/web/kit").
   */
  export type ThinkingChoicesProps = {
 +    readonly mode?: ThinkingMode | undefined;
      readonly models: readonly ProviderRows[] | undefined;
      readonly value: ModelChoice | null;
 diff --git a/plugins/coding/start-composer.tsx b/plugins/coding/start-composer.tsx
-index 830aff7..32b6854 100644
+index 6d35f1e..e7909ef 100644
 --- a/plugins/coding/start-composer.tsx
 +++ b/plugins/coding/start-composer.tsx
-@@ -50,4 +50,5 @@ import {
+@@ -51,4 +51,5 @@ import {
  	type Hold,
  	PiMark,
 +	useComponent,
  	useHost,
  	useLinks,
-@@ -61,4 +62,6 @@ import {
+@@ -63,4 +64,6 @@ import {
  	ModelCommands,
  	ModelPicker,
 +	type ThinkingMode,
 +	type ThinkingScope,
  	type SessionModelsHold,
  	useSessionModels,
-@@ -159,5 +162,6 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
+@@ -164,5 +167,6 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
  	// A session not made yet has no run to steer or wait for, nor people to chat with: `how` means nothing here. The
  	// composer hands the message itself over (`handOver`, always given outside a session): `parts` go unread.
 -	const send = async (_parts: readonly SendPart[], _how: SendHow, context: Context, handOver?: HandOver) => {
@@ -52,13 +52,13 @@ index 830aff7..32b6854 100644
 +	const send = (mode?: ThinkingMode) => async (_parts: readonly SendPart[], _how: SendHow, context: Context, handOver?: HandOver) => {
  		// The place of this send, as the person saw it when sending; the screen it was sent from.
  		const asked = where;
-@@ -195,4 +199,5 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
+@@ -200,4 +204,5 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
  		// The message goes into it whether the screen still shows or not; the session opens only while it does.
  		const session = sessionOf(workspace);
 +		if (mode?.active) await mode.beforeFirstSend?.(session, context);
  		handOver?.(session);
  		if (closing.aborted) return;
-@@ -238,6 +243,6 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
+@@ -243,6 +248,6 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
  					setPicked(undefined);
  				};
 -	const footer = (
@@ -67,7 +67,7 @@ index 830aff7..32b6854 100644
 +		<ModelPicker mode={mode} addProvidersAt={where} models={models} onChange={setModel} value={shownModel} variant="ghost" />
  	);
  	// Where the composer writes: the chosen place, its completions' files where the session would work there.
-@@ -251,9 +256,9 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
+@@ -256,9 +261,9 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
  			</TranscriptColumn>
  		);
 -	return (
@@ -79,7 +79,7 @@ index 830aff7..32b6854 100644
 +					<ModelCommands mode={mode} models={models} onChange={setModel} value={shownModel ?? null} />
  					<MakeDefaultCommand models={models} value={shownModel} workspace={where} />
  					<div className={styles.startHead}>
-@@ -275,8 +280,8 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
+@@ -280,8 +285,8 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
  					<Composer
  						draft={`start/${place}`}
 -						footer={footer}
@@ -90,14 +90,14 @@ index 830aff7..32b6854 100644
 +						send={send(mode)}
  						where={writes}
  					/>
-@@ -285,4 +290,5 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
+@@ -290,4 +295,5 @@ function StartComposerAt({ place, onStarted }: StartComposerProps) {
  		</AttachDrop>
  	);
 +	return Scope ? <Scope workspace={where} models={models} value={shownModel ?? null}>{render}</Scope> : render();
  }
  
 diff --git a/plugins/providers/contract.web.ts b/plugins/providers/contract.web.ts
-index b902b74..616fac6 100644
+index 72221a4..3a8169c 100644
 --- a/plugins/providers/contract.web.ts
 +++ b/plugins/providers/contract.web.ts
 @@ -31,4 +31,6 @@ import { modelOffer } from "./model-offer.ts";
@@ -107,26 +107,26 @@ index b902b74..616fac6 100644
 +export type { ThinkingMode, ThinkingScope } from "./thinking-mode.js";
  /** The model a new session uses while Session defaults name none: the first offered, at the medium level. */
  export { firstOffered } from "./first-offered.ts";
-@@ -50,4 +52,5 @@ export type ModelPickerVariant = "field" | "ghost" | "rows";
+@@ -52,4 +54,5 @@ export type ModelPickerVariant = "field" | "ghost" | "rows";
   */
  export type ModelPickerProps = {
 +	readonly mode?: ThinkingMode | undefined;
  	readonly models: readonly ProviderRows[] | undefined;
  	readonly value: ModelChoice | null;
-@@ -123,4 +126,5 @@ export const ProviderMark = providersWeb.component<ProviderMarkProps>("provider-
+@@ -127,4 +130,5 @@ export const ProviderMark = providersWeb.component<ProviderMarkProps>("provider-
   */
  export type ModelCommandsProps = {
 +	readonly mode?: ThinkingMode | undefined;
  	readonly models: readonly ProviderRows[] | undefined;
  	readonly value: ModelChoice | null;
-@@ -159,4 +163,5 @@ export const ModelChoices = providersWeb.component<ModelChoicesProps>("model-cho
+@@ -163,4 +167,5 @@ export const ModelChoices = providersWeb.component<ModelChoicesProps>("model-cho
   */
  export type ThinkingChoicesProps = {
 +	readonly mode?: ThinkingMode | undefined;
  	readonly models: readonly ProviderRows[] | undefined;
  	readonly value: ModelChoice | null;
 diff --git a/plugins/providers/model-commands.tsx b/plugins/providers/model-commands.tsx
-index 9826139..de0e6e6 100644
+index c687ba4..b44d0d9 100644
 --- a/plugins/providers/model-commands.tsx
 +++ b/plugins/providers/model-commands.tsx
 @@ -57,6 +57,6 @@ export function modelCommands(self: FacetSelf): void {
@@ -136,9 +136,9 @@ index 9826139..de0e6e6 100644
 -	const live = useLive(useMemo<ModelCommandsProps>(() => ({ models, value, onChange }), [models, value, onChange]));
 +export function ModelCommandsView({ models, value, onChange, mode }: ModelCommandsProps) {
 +	const live = useLive(useMemo<ModelCommandsProps>(() => ({ models, value, onChange, mode }), [models, value, onChange, mode]));
- 	const chosen = models === undefined || value === null ? undefined : offeredModel(models, value);
+ 	const chosen = value === null ? undefined : offeredModel(models, value);
  	useCommand(ChangeModel, () => ({ page: <ModelsPage live={live} /> }));
-@@ -108,10 +108,10 @@ function ModelsPage({ live }: { readonly live: Live<ModelCommandsProps> }) {
+@@ -108,6 +108,6 @@ function ModelsPage({ live }: { readonly live: Live<ModelCommandsProps> }) {
  /** Thinking level…'s page: the levels (`ThinkingChoices`), a pick going to the holder. */
  function LevelsPage({ live }: { readonly live: Live<ModelCommandsProps> }) {
 -	const { models, value, onChange } = useSyncExternalStore(live.subscribe, live.get);
@@ -147,28 +147,30 @@ index 9826139..de0e6e6 100644
 +	return <ThinkingChoicesView mode={mode} models={models} onPick={onChange} value={value} />;
  }
  
- /** `ThinkingChoices`' implementation: the levels matching the query, the current one checked (see the token). */
+@@ -116,5 +116,5 @@ function LevelsPage({ live }: { readonly live: Live<ModelCommandsProps> }) {
+  * token).
+  */
 -export function ThinkingChoicesView({ models, value, onPick }: ThinkingChoicesProps) {
 +export function ThinkingChoicesView({ models, value, onPick, mode }: ThinkingChoicesProps) {
  	const query = useCommandMenuQuery();
  	if (value === null) return <CommandGroup title={messages.message("noModelChosen")}>{null}</CommandGroup>;
-@@ -122,13 +122,20 @@ export function ThinkingChoicesView({ models, value, onPick }: ThinkingChoicesPr
- 			{THINKING_LEVELS.filter((level) => rankLabel(query, level) > 0).map((level) => (
- 				<CommandItem
--					icon={level === value.thinking ? CheckIcon : undefined}
-+					icon={!mode?.active && level === value.thinking ? CheckIcon : undefined}
-+					disabled={mode?.active && mode.disabled}
- 					key={level}
- 					onPick={() => {
- 						// The level chosen already, picked again, changes nothing.
--						if (level !== value.thinking) return onPick({ ...value, thinking: level });
-+						const pick = () => level !== value.thinking ? onPick({ ...value, thinking: level }) : undefined;
-+						if (mode?.active) return mode.leave(pick);
-+						return pick();
- 					}}
- 					title={level}
- 				/>
- 			))}
+@@ -128,13 +128,20 @@ export function ThinkingChoicesView({ models, value, onPick }: ThinkingChoicesPr
+ 				.map((level) => (
+ 					<CommandItem
+-						icon={level === shown ? CheckIcon : undefined}
++						icon={!mode?.active && level === shown ? CheckIcon : undefined}
++						disabled={mode?.active && mode.disabled}
+ 						key={level}
+ 						onPick={() => {
+ 							// The level shown, picked again, changes nothing.
+-							if (level !== shown) return onPick({ ...value, thinking: level });
++							const pick = () => level !== shown ? onPick({ ...value, thinking: level }) : undefined;
++							if (mode?.active) return mode.leave(pick);
++							return pick();
+ 						}}
+ 						title={level}
+ 					/>
+ 				))}
 +			{mode && rankLabel(query, mode.label) > 0 ? (
 +				<CommandItem title={mode.label} icon={mode.active ? CheckIcon : undefined}
 +					disabled={mode.disabled} onPick={() => { if (!mode.active) mode.enable(); }} />
@@ -176,84 +178,86 @@ index 9826139..de0e6e6 100644
  		</CommandGroup>
  	);
 diff --git a/plugins/providers/model-picker.tsx b/plugins/providers/model-picker.tsx
-index 8ba4156..73885c9 100644
+index a2354eb..aec26c5 100644
 --- a/plugins/providers/model-picker.tsx
 +++ b/plugins/providers/model-picker.tsx
-@@ -58,4 +58,5 @@ export const DEFAULT_LEVEL: ThinkingLevel = "medium";
+@@ -56,4 +56,5 @@ export const DEFAULT_LEVEL: ThinkingLevel = "medium";
  /** The picker: see the file's head (the component behind `ModelPicker`'s token). */
  export function ModelPickerView({
 +	mode,
  	models,
  	value,
-@@ -92,5 +93,5 @@ export function ModelPickerView({
+@@ -90,5 +91,5 @@ export function ModelPickerView({
  				{value !== null && levelsShown(chosen) ? (
  					<span className={`${partClass("thinking", variant)} ${styles.text}`} data-providers-picker="read">
--						<LevelText level={value.thinking} />
-+						{mode?.active ? mode.label : <LevelText level={value.thinking} />}
+-						<LevelText level={levelRunAt(value.thinking, chosen)} />
++						{mode?.active ? mode.label : <LevelText level={levelRunAt(value.thinking, chosen)} />}
  					</span>
  				) : null}
-@@ -112,5 +113,5 @@ export function ModelPickerView({
+@@ -110,5 +111,5 @@ export function ModelPickerView({
  			/>
  			{value !== null && levelsShown(chosen) ? (
--				<PickLevel onChange={onChange} returnFocus={returnFocus} value={value} variant={variant} />
-+				<PickLevel mode={mode} onChange={onChange} returnFocus={returnFocus} value={value} variant={variant} />
+-				<PickLevel chosen={chosen} onChange={onChange} returnFocus={returnFocus} value={value} variant={variant} />
++				<PickLevel mode={mode} chosen={chosen} onChange={onChange} returnFocus={returnFocus} value={value} variant={variant} />
  			) : null}
  		</Group>
-@@ -727,4 +728,5 @@ const ModelRow = memo(function ModelRow({ model }: { readonly model: ListedModel
+@@ -724,4 +725,5 @@ const ModelRow = memo(function ModelRow({ model }: { readonly model: ListedModel
   */
  function PickLevel({
 +	mode,
+ 	chosen,
  	value,
- 	onChange,
-@@ -732,4 +734,5 @@ function PickLevel({
+@@ -730,4 +732,5 @@ function PickLevel({
  	variant,
  }: {
 +	readonly mode?: ModelPickerProps["mode"];
+ 	readonly chosen: OfferedModel | undefined;
  	readonly value: ModelChoice;
- 	readonly onChange: (choice: ModelChoice) => void;
-@@ -741,6 +744,7 @@ function PickLevel({
+@@ -740,7 +743,9 @@ function PickLevel({
  	const focus = useReturnFocus(returnFocus);
+ 	const shown = levelRunAt(value.thinking, chosen);
++	const levels = offeredLevels(chosen);
  	return (
 -		<Dropdown.Root
--			value={value.thinking}
+-			value={shown}
 +		<Dropdown.Root<string>
 +			disabled={mode?.active && mode.disabled}
-+			value={mode?.active ? mode.label : value.thinking}
++			value={mode?.active ? mode.label : shown}
  			open={popup.open}
  			onOpenChange={(open, details) => {
-@@ -749,7 +753,16 @@ function PickLevel({
+@@ -749,7 +754,16 @@ function PickLevel({
  			}}
  			onValueChange={(next) => {
--				if (next === null || next === value.thinking) return;
+-				if (next === null || next === shown) return;
 -				onChange({ ...value, thinking: next });
 -				focus.picked(t("pickedLevel", next));
 +				if (mode && next === mode.label) {
 +					if (!mode.active && !mode.disabled) mode.enable();
 +					return;
 +				}
-+				const thinking = THINKING_LEVELS.find(level => level === next);
-+				if (!thinking || (!mode?.active && thinking === value.thinking)) return;
++				const thinking = levels.find(level => level === next);
++				if (!thinking || (!mode?.active && thinking === shown)) return;
 +				const pick = () => {
-+					if (thinking !== value.thinking) onChange({ ...value, thinking });
++					if (thinking !== shown) onChange({ ...value, thinking });
 +					focus.picked(t("pickedLevel", thinking));
 +				};
 +				if (mode?.active) mode.leave(pick);
 +				else pick();
  			}}
  		>
-@@ -761,5 +774,5 @@ function PickLevel({
+@@ -761,5 +775,5 @@ function PickLevel({
  				variant={variant}
  			>
 -				<Dropdown.Value>{(level: ThinkingLevel) => <LevelText level={level} />}</Dropdown.Value>
-+				<Dropdown.Value>{() => mode?.active ? mode.label : <LevelText level={value.thinking} />}</Dropdown.Value>
++				<Dropdown.Value>{() => mode?.active ? mode.label : <LevelText level={shown} />}</Dropdown.Value>
  			</LevelTrigger>
  			<Dropdown.Portal>
-@@ -767,6 +780,6 @@ function PickLevel({
+@@ -767,6 +781,6 @@ function PickLevel({
  					<Dropdown.Popup data-providers-levels="" finalFocus={focus.finalFocus} ref={focus.popup}>
  						<Dropdown.List>
--							{THINKING_LEVELS.map((level) => (
+-							{offeredLevels(chosen).map((level) => (
 -								<Dropdown.Item data-providers-level={level} key={level} value={level}>
-+							{(mode ? [...THINKING_LEVELS, mode.label] : THINKING_LEVELS).map((level) => (
++							{(mode ? [...levels, mode.label] : levels).map((level) => (
 +								<Dropdown.Item data-providers-level={level} key={level} value={level} disabled={mode?.label === level && mode.disabled}>
  									<Dropdown.ItemText>{level}</Dropdown.ItemText>
  									<Dropdown.ItemIndicator data-providers-check="" />
@@ -288,7 +292,7 @@ index 0000000..90399d7
 +	readonly children: (mode?: ThinkingMode) => ReactNode;
 +};
 diff --git a/plugins/transcript/session-composer.tsx b/plugins/transcript/session-composer.tsx
-index b4ed992..3b990c7 100644
+index 4735558..d3e4725 100644
 --- a/plugins/transcript/session-composer.tsx
 +++ b/plugins/transcript/session-composer.tsx
 @@ -34,4 +34,5 @@ import {

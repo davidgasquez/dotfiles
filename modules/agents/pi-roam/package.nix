@@ -2,11 +2,10 @@
   lib,
   stdenv,
   stdenvNoCC,
-  fetchurl,
   fetchzip,
   importNpmLock,
   makeWrapper,
-  patchelf,
+  nodejs_26,
 }:
 
 let
@@ -17,28 +16,17 @@ let
   packageLock = lib.importJSON ./package-lock.json;
   package = packageLock.packages."";
 
-  # Roam requires >=26.15.1; the flake's nodejs_26 is still 26.15.0.
-  nodeVersion = "26.15.1";
-  node =
+  arch =
     {
-      x86_64-linux = {
-        arch = "x64";
-        sha256 = "382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae";
-      };
-      aarch64-linux = {
-        arch = "arm64";
-        sha256 = "47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420";
-      };
+      x86_64-linux = "x64";
+      aarch64-linux = "arm64";
     }
     .${stdenv.hostPlatform.system};
 in
 stdenvNoCC.mkDerivation {
   pname = "pi-roam";
   version = package.dependencies."@earendil-works/pi-roam";
-  src = fetchurl {
-    url = "https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-linux-${node.arch}.tar.xz";
-    inherit (node) sha256;
-  };
+  dontUnpack = true;
   npmDeps = importNpmLock { inherit package packageLock; };
 
   # The Chrome helper runs outside Roam's bundler. Share the same core-only
@@ -50,21 +38,19 @@ stdenvNoCC.mkDerivation {
 
   nativeBuildInputs = [
     makeWrapper
-    patchelf
+    nodejs_26
   ];
   # Keep the foreign daemons intact.
   dontFixup = true;
 
   installPhase = ''
     root=$out/lib/pi-roam
-    mkdir -p $out/bin "$root/node"
-    mv bin lib LICENSE "$root/node/"
-    patchelf --set-interpreter '${stdenv.cc.bintools.dynamicLinker}' \
-      --set-rpath '${lib.makeLibraryPath [ stdenv.cc.cc.lib ]}' "$root/node/bin/node"
+    mkdir -p $out/bin "$root"
+    ln -s ${nodejs_26} "$root/node"
 
     export HOME=$TMPDIR
     cp "$npmDeps"/package*.json .
-    "$root/node/bin/node" "$root/node/lib/node_modules/npm/bin/npm-cli.js" ci \
+    npm ci \
       --offline --ignore-scripts --no-audit --no-fund --no-bin-links
     rm -f node_modules/.package-lock.json
     mv node_modules "$root/"
@@ -96,7 +82,7 @@ stdenvNoCC.mkDerivation {
   installCheckPhase = ''
     test "$("$out/bin/pi-roam" --version)" = "$version"
     cd "$out/lib/pi-roam"
-    test "$(node_modules/@earendil-works/pi-env/bin/pi-env-linux-${node.arch}/pi-env --version)" = "pi-env $version"
+    test "$(node_modules/@earendil-works/pi-env/bin/pi-env-linux-${arch}/pi-env --version)" = "pi-env $version"
     node/bin/node -e 'require("esbuild").transformSync("const x: number = 1", { loader: "ts" })'
   '';
 

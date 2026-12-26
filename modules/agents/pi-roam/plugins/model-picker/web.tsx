@@ -1,10 +1,11 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
+import { THINKING_LEVELS } from "@earendil-works/pi-roam/v1/harness";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import {
   AddThing, componentOf, Components, ExpandLessIcon, ExpandMoreIcon, Popover, RowSheet,
   SmartToyIcon, useMessages, useNarrowViewport, usePopup, ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
-import { ModelPicker, type ModelPickerProps } from "@earendil-works/pi-roam/v1/web/providers";
+import { ModelPicker, type ModelPickerProps, shownChoice } from "@earendil-works/pi-roam/v1/web/providers";
 import { useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Logo } from "./logo.tsx";
 import { Panel } from "./panel.tsx";
@@ -27,8 +28,11 @@ function Picker(props: ModelPickerProps) {
   const open = () => narrow ? setSheet(true) : popup.onOpenChange(true);
   useImperativeHandle(props.ref, () => ({ open: () => { if (editable) open(); } }));
 
-  const name = !models ? t("loading") : selected?.name ?? value?.model ?? (editable ? t("choose") : t("none"));
-  const level = selected?.reasoning && value ? (mode?.active ? mode.label : t(value.thinking)) : null;
+  const choice = models && value ? shownChoice(models, value) : undefined;
+  const name = !models ? t("loading") : choice?.name ?? (editable ? t("choose") : t("none"));
+  // An unavailable model still has a preference; only a known non-reasoning model hides it.
+  const shown = selected?.reasoning === false ? undefined : choice?.thinking;
+  const level = shown ? (mode?.active ? mode.label : t(shown)) : null;
   const title = [provider?.name, name, models && value && !selected && t("missing"), level].filter(Boolean).join(" · ");
   const label = <>
     {provider && <Logo name={provider.providerName} size={16} />}
@@ -45,7 +49,8 @@ function Picker(props: ModelPickerProps) {
   const button = <button type="button" className={styles.trigger} data-variant={variant} data-providers-picker="pick"
     data-providers-model-trigger="" aria-label={t("model") + ": " + title} title={title}
     onClick={narrow ? open : undefined} aria-haspopup="dialog">{label}</button>;
-  const panel = (close: () => void) => <Panel input={input} rows={rows} selected={selected}
+  const panel = (close: () => void) => <Panel input={input} rows={rows} name={name}
+    offered={selected?.thinkingLevels ?? THINKING_LEVELS} shown={shown}
     value={value} onChange={onChange} onNone={props.onNone} mode={mode}
     add={addProvidersAt ? () => setAdding(true) : undefined}
     close={after => {

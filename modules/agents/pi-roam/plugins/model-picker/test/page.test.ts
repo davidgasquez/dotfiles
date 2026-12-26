@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BACKGROUND_CONTEXT, sessionOf, until, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { THINKING_LEVELS } from "@earendil-works/pi-roam/v1/harness";
 import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -29,7 +30,7 @@ test("browse without switching, search across providers and change effort on des
     const { provider } = (await models.list!({}, root)).find(row => row.providerName === "OpenAI Codex")!;
     const session = await makeWorkspace(things, SessionWorkspace, {
       workspace, name: "Picker", by: { kind: "person", person: page.as.person },
-      input: { model: { provider, model: ids.model(astra), thinking: "high" } },
+      input: { model: { provider, model: ids.model(astra), thinking: "off" } },
     }, root);
     return sessionOf(session.workspace);
   }, ctx);
@@ -40,18 +41,27 @@ test("browse without switching, search across providers and change effort on des
   const title = `document.querySelector('${trigger}')?.title`;
   const panel = "document.querySelector('[data-model-panel]')";
   const level = (id: string) => `[data-providers-level="${id}"]`;
-  await browser.wait(`${title}?.includes("Astra")`);
+  await browser.wait(`${title}?.includes("Astra") && ${title}.includes("Minimal")`);
   await browser.click(trigger);
   await browser.wait(`document.querySelector('${level("persistent")}')`);
+  // Astra requires reasoning. Adding Persistent must not reintroduce unsupported levels.
+  assert.equal(await browser.evaluate(`document.querySelectorAll('${level("off")}').length`), 0);
+  // Re-picking the displayed level must not overwrite Off. Terra can run at Off.
+  await browser.click(level("minimal"));
+  await browser.wait(`!${panel}`);
+  await browser.click(trigger);
   await browser.wait("document.activeElement?.matches('[data-providers-search]')");
   await browser.click('[data-column="providers"] [aria-label="Anthropic"]');
   assert.match(await browser.evaluate<string>(title), /Astra/);
-  await browser.type("[data-model-panel] input", "6.2 sol");
-  await browser.wait(`document.querySelector('[data-providers-model="gpt-6.2-sol"]')`);
+  await browser.type("[data-model-panel] input", "6.1 terra");
+  await browser.wait(`document.querySelector('[data-providers-model="gpt-6.1-terra"]')`);
+  // WebKit can deliver the IME's confirming Enter after composition ends.
+  assert.ok(await browser.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
+    { key: "Enter", keyCode: 229, bubbles: true, cancelable: true }))`));
   await browser.enter();
-  await browser.wait(`${title}.includes("Sol") && ${title}.includes("High")`);
+  await browser.wait(`${title}.includes("Terra") && ${title}.includes("Off")`);
   assert.ok(!await browser.evaluate(`document.querySelector('${level("persistent")}')`));
-  await browser.wait("document.activeElement?.matches('[data-providers-level=high]')");
+  await browser.wait("document.activeElement?.matches('[data-providers-level=off]')");
   await browser.click(level("medium"));
   await browser.wait(`!${panel} && ${title}.includes("Medium")`);
   await browser.wait("document.activeElement?.matches('[contenteditable=true]')");
@@ -95,7 +105,13 @@ test("browse without switching, search across providers and change effort on des
   await browser.click(trigger);
   await browser.click(level("max"));
   await browser.wait(`!${panel} && ${title}.includes("Max")`);
+  // Removing the provider leaves the choice intact, with every fixed level available.
+  await writeFile(config, JSON.stringify({ providers: { anthropic: { apiKey: "fixture" } } }));
+  await browser.wait(`${title}?.includes("${astra} · Unavailable · Max")`);
   await browser.click(trigger);
+  await browser.wait(`document.querySelector('${level("max")}[aria-pressed="true"]')`);
+  assert.deepEqual(await browser.evaluate(`Array.from(document.querySelectorAll('[data-providers-level]'),
+    button => button.dataset.providersLevel)`), THINKING_LEVELS);
   await browser.click('[data-column="providers"] [aria-label="Faux"]');
   await browser.click('[data-providers-model="faux-1"]');
   await browser.wait(`!${panel} && ${title}.includes("faux-1")`);
