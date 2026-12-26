@@ -1,4 +1,4 @@
-use super::{Row, probes::*};
+use super::Row;
 use crate::Status::Warn;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -36,7 +36,7 @@ pub fn tools(r: &mut Row) -> Result<()> {
         names.push("os");
     }
     if p["user"].is_string() {
-        if !owner() {
+        if !r.owner() {
             r.gap("different session user");
         } else {
             names.extend([
@@ -146,9 +146,15 @@ fn plugin_name(v: &Value) -> Option<&str> {
 }
 
 pub(super) fn deployed_lock(r: &mut Row) {
-    match metadata(Path::new("/etc/nixos/flake.lock"), 1 << 20) {
-        Ok(bytes) if serde_json::from_slice::<Value>(&bytes).is_ok() => {
-            let same = r.policy["lockSha256"] == format!("{:x}", Sha256::digest(bytes));
+    let lock = r.context.lock.get_or_init(|| {
+        let bytes = metadata(Path::new("/etc/nixos/flake.lock"), 1 << 20)?;
+        Ok(serde_json::from_slice::<Value>(&bytes)
+            .ok()
+            .map(|_| format!("{:x}", Sha256::digest(bytes))))
+    });
+    match lock {
+        Ok(Some(hash)) => {
+            let same = r.policy["lockSha256"] == *hash;
             r.data["lock_matches_deployment"] = json!(same);
             r.fact(if same {
                 "deployed lock matches"
@@ -156,7 +162,7 @@ pub(super) fn deployed_lock(r: &mut Row) {
                 "local lock differs (allowed)"
             });
         }
-        Ok(_) => r.issue(
+        Ok(None) => r.issue(
             Warn,
             "lock",
             "invalid flake.lock",
@@ -169,7 +175,7 @@ pub(super) fn deployed_lock(r: &mut Row) {
 pub fn manifest(r: &mut Row) -> Result<()> {
     let p = r.policy.clone();
     ensure!(
-        p["user"].is_string() && owner(),
+        p["user"].is_string() && r.owner(),
         "requires david session and local policy"
     );
     let root = Path::new("/etc/nixos");
@@ -257,7 +263,7 @@ pub fn manifest(r: &mut Row) -> Result<()> {
 
 pub fn tailscale(r: &mut Row) -> Result<()> {
     let v: Value =
-        serde_json::from_str(&query("tailscale", &["status", "--json", "--peers=false"])?)?;
+        serde_json::from_str(&r.query("tailscale", &["status", "--json", "--peers=false"])?)?;
     let state = v["BackendState"]
         .as_str()
         .filter(|s| {

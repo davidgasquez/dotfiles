@@ -1,6 +1,6 @@
 use super::{
     Row,
-    probes::{field, query, value},
+    probes::{field, value},
     services::label,
 };
 use crate::Status::Warn;
@@ -76,8 +76,8 @@ fn recent(
     events: &mut Vec<Value>,
 ) -> Result<()> {
     let flag = format!("--{scope}");
-    query("journalctl", &[&flag, "--no-pager", "--disk-usage"])?;
-    let first = query(
+    r.query("journalctl", &[&flag, "--no-pager", "--disk-usage"])?;
+    let first = r.query(
         "journalctl",
         &[
             &flag,
@@ -123,7 +123,7 @@ fn recent(
     ];
     args.extend(filters.iter().map(String::as_str));
     let before = events.len();
-    for (n, line) in query("journalctl", &args)?.lines().enumerate() {
+    for (n, line) in r.query("journalctl", &args)?.lines().enumerate() {
         if n >= limit {
             let hint = if limit < super::JOURNAL_LIMIT as usize {
                 "increase --limit or reduce --since"

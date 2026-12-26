@@ -356,10 +356,23 @@ pub fn storage(r: &mut Row) -> Result<()> {
         );
     }
     r.data["filesystems"] = json!(volumes);
-    if r.details {
+    if [
+        "generation_count",
+        "profile_generation",
+        "active_generations",
+        "booted_generations",
+    ]
+    .iter()
+    .any(|name| r.wants(name))
+    {
         generations(r)?;
+    }
+    if r.wants("inspect") {
         r.data["inspect"] = json!("du -xh --max-depth=1 /var /home | sort -hr | head");
-        match query("nix", &["path-info", "-S", "/run/current-system"])
+    }
+    if r.wants("system_closure_bytes") {
+        match r
+            .query("nix", &["path-info", "-S", "/run/current-system"])
             .ok()
             .and_then(|line| line.split_whitespace().last()?.parse::<u64>().ok())
         {

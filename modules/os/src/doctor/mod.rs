@@ -250,7 +250,17 @@ pub(super) struct Issue {
 }
 
 #[derive(Default)]
+struct Context {
+    deadline: Option<Instant>,
+    fields: Vec<String>,
+    policy: OnceLock<(Arc<Value>, bool)>,
+    lock: OnceLock<anyhow::Result<Option<String>>>,
+    owner: OnceLock<bool>,
+}
+
+#[derive(Default)]
 pub(super) struct Row {
+    context: Arc<Context>,
     pub policy: Arc<Value>,
     pub since: u64,
     pub limit: usize,
@@ -263,6 +273,14 @@ pub(super) struct Row {
 }
 
 impl Row {
+    fn wants(&self, field: &str) -> bool {
+        self.details || self.context.fields.iter().any(|name| name == field)
+    }
+
+    fn owner(&self) -> bool {
+        *self.context.owner.get_or_init(owner)
+    }
+
     pub fn fact(&mut self, value: impl Into<String>) {
         self.facts.push(value.into());
     }
@@ -369,12 +387,15 @@ fn render_catalog(checks: &[Check], selectors: &[String], as_json: bool) -> Stri
 }
 
 fn collect(selected: &[Check], args: &Args) -> Vec<Row> {
-    let budget = args.timeout;
+    let deadline = Instant::now() + args.timeout;
+    let context = Arc::new(Context {
+        deadline: Some(deadline),
+        fields: args.fields.clone(),
+        ..Context::default()
+    });
     let since = args.since.map_or(3600, |d| d.as_secs());
     let limit = args.limit.unwrap_or(JOURNAL_LIMIT) as usize;
-    let details = args.details || !args.fields.is_empty();
-    let policy = Arc::new(OnceLock::new());
-    let start = Instant::now();
+    let details = args.details;
     let (tx, rx) = mpsc::channel();
     for (index, &c) in selected.iter().enumerate() {
         let sender = tx.clone();
@@ -384,20 +405,25 @@ fn collect(selected: &[Check], args: &Args) -> Vec<Row> {
         } else {
             String::new()
         };
-        let policy = Arc::clone(&policy);
+        let context = Arc::clone(&context);
         let _ = thread::Builder::new().spawn(move || {
+            let (policy, valid) =
+                context
+                    .policy
+                    .get_or_init(|| match probes::load_policy(&config) {
+                        Some(v) => (Arc::new(v), true),
+                        None => (Arc::new(probes::generic()), false),
+                    });
+            let valid = *valid;
             let mut r = Row {
+                policy: Arc::clone(policy),
+                context,
                 since,
                 limit,
                 details,
                 package,
                 ..Row::default()
             };
-            let (profile, valid) = policy.get_or_init(|| match probes::load_policy(&config) {
-                Some(v) => (Arc::new(v), true),
-                None => (Arc::new(probes::generic()), false),
-            });
-            r.policy = Arc::clone(profile);
             if !valid {
                 r.gap("invalid policy or different host · check --config");
             }
@@ -409,7 +435,7 @@ fn collect(selected: &[Check], args: &Args) -> Vec<Row> {
     }
     drop(tx);
     let mut rows: Vec<_> = selected.iter().map(|_| None).collect();
-    while let Ok((i, r)) = rx.recv_timeout(budget.saturating_sub(start.elapsed())) {
+    while let Ok((i, r)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
         rows[i] = Some(r);
     }
     rows.into_iter()

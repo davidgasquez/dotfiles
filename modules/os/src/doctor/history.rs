@@ -1,7 +1,4 @@
-use super::{
-    Row,
-    probes::{field, query},
-};
+use super::{Row, probes::field};
 use crate::Status::Warn;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -49,7 +46,7 @@ pub(super) fn status(r: &mut Row) {
     if r.policy["lockSha256"].is_string() {
         super::agents::deployed_lock(r);
     }
-    let checkout = query(
+    let checkout = r.query(
         "git",
         &[
             "--no-lazy-fetch",
@@ -75,7 +72,7 @@ pub(super) fn status(r: &mut Row) {
         r.gap(format!("{e} · systemctl status nixos-upgrade.timer"));
     }
     if r.data["upgrade_stage"].is_null() {
-        match manual() {
+        match manual(r) {
             Ok(Some((stage, elapsed))) => running(r, stage, elapsed),
             Ok(None) => r.data["upgrade_stage"] = json!("idle"),
             Err(_) => r.gap("upgrade lock · lslocks -o COMMAND,PID,PATH | grep /etc/nixos"),
@@ -115,7 +112,7 @@ fn running(r: &mut Row, stage: &str, elapsed: u64) {
 }
 
 fn schedule(r: &mut Row) -> Result<()> {
-    let output = query(
+    let output = r.query(
         "systemctl",
         &[
             "--timestamp=unix",
@@ -179,12 +176,12 @@ fn lock_owner(path: &std::path::Path) -> Result<Option<u32>> {
         }))
 }
 
-fn manual() -> Result<Option<(&'static str, u64)>> {
+fn manual(r: &Row) -> Result<Option<(&'static str, u64)>> {
     let Some(pid) = lock_owner(std::path::Path::new("/etc/nixos"))? else {
         return Ok(None);
     };
     let pid = pid.to_string();
-    let procs = query(
+    let procs = r.query(
         "ps",
         &["-p", &pid, "--ppid", &pid, "-o", "pid=,etimes=,comm="],
     )?;
@@ -231,7 +228,7 @@ pub(super) fn check(r: &mut Row) -> Result<()> {
         "UNIT=nixos-upgrade.service",
     ];
     args.extend(filters.iter().map(String::as_str));
-    analyze(r, &query("journalctl", &args)?, now()?)
+    analyze(r, &r.query("journalctl", &args)?, now()?)
 }
 
 #[derive(Default)]

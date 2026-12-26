@@ -17,7 +17,8 @@ struct Sample {
     services: BTreeMap<String, [u64; 3]>,
 }
 
-fn sample(p: &serde_json::Value) -> Result<Sample> {
+fn sample(r: &Row) -> Result<Sample> {
+    let p = &r.policy;
     let at = Instant::now();
     let ticks = value("/proc/stat")
         .split_whitespace()
@@ -86,7 +87,7 @@ fn sample(p: &serde_json::Value) -> Result<Sample> {
             "systemd-journald.service",
         ],
     );
-    if owner() {
+    if r.owner() {
         let id = unsafe { libc::getuid() };
         for slice in ["app.slice", "session.slice"] {
             collect(
@@ -120,9 +121,9 @@ fn rates(a: &Counters, b: &Counters, secs: f64) -> Option<[u64; 2]> {
 }
 
 pub fn activity(r: &mut Row) -> Result<()> {
-    let a = sample(&r.policy)?;
+    let a = sample(r)?;
     std::thread::sleep(Duration::from_millis(500));
-    let b = sample(&r.policy)?;
+    let b = sample(r)?;
     let dt = b.at - a.at;
     let secs = dt.as_secs_f64();
     r.data["sample_ms"] = json!(dt.as_millis());

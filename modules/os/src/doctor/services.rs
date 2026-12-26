@@ -84,7 +84,7 @@ pub fn label(name: &str) -> &str {
 }
 
 fn roam(r: &mut Row) -> Result<()> {
-    let text = match query(
+    let text = match r.query(
         "curl",
         &[
             "-q",
@@ -150,7 +150,7 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
         ("--system", "system", "systemTimers", "systemctl --failed")
     };
     let status = |name: &str| format!("systemctl {scope} status -- {name}");
-    let text = query(
+    let text = r.query(
         "systemctl",
         &[
             scope,
@@ -180,7 +180,7 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
             .filter_map(Value::as_str)
             .collect::<Vec<_>>()
     };
-    let managed = !user || policy["user"].is_null() || owner();
+    let managed = !user || policy["user"].is_null() || r.owner();
     if !managed {
         r.gap("different session user");
     }
@@ -213,7 +213,7 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
         .map(|t| format!("{}.service", t.trim_end_matches(".timer")))
         .collect::<Vec<_>>();
     names.extend(jobs.iter().cloned());
-    let list = query(
+    let list = r.query(
         "systemctl",
         &[
             scope,
@@ -298,7 +298,7 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
         "--",
     ];
     args.extend(names.iter().map(String::as_str));
-    let raw = query("systemctl", &args)?;
+    let raw = r.query("systemctl", &args)?;
     let units = raw
         .trim()
         .split("\n\n")

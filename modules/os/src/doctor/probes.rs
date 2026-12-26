@@ -7,6 +7,7 @@ use std::{
     io::Read,
     path::Path,
     process::{Command, Stdio},
+    time::{Duration, Instant},
 };
 
 const GIB: u64 = 1 << 30;
@@ -125,24 +126,42 @@ pub(crate) fn owner() -> bool {
     })
 }
 
+impl Row {
+    pub(super) fn query(&self, tool: &str, args: &[&str]) -> Result<String> {
+        let Some(deadline) = self.context.deadline else {
+            return query(tool, args);
+        };
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        ensure!(!remaining.is_zero(), "{tool} timed out");
+        query_for(tool, args, remaining)
+    }
+}
+
+// Upgrade verification runs outside a doctor report.
 pub(crate) fn query(tool: &str, args: &[&str]) -> Result<String> {
-    let mut child = Command::new("/run/current-system/sw/bin/timeout")
-        .args(["-k", "0.1s", "1.4s"])
-        .arg(format!("/run/current-system/sw/bin/{tool}"))
-        .args(args)
-        .current_dir("/")
-        .env_clear()
-        .env("LC_ALL", "C")
-        .env("SYSTEMD_COLORS", "0")
-        .env(
-            "XDG_RUNTIME_DIR",
-            format!("/run/user/{}", unsafe { libc::getuid() }),
-        )
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .with_context(|| format!("failed to start {tool}"))?;
+    query_for(tool, args, Duration::from_secs(3))
+}
+
+fn query_for(tool: &str, args: &[&str], timeout: Duration) -> Result<String> {
+    let mut child =
+        Command::new(option_env!("OS_TIMEOUT").unwrap_or("/run/current-system/sw/bin/timeout"))
+            .args(["-k", "0.1s"])
+            .arg(format!("{:.9}s", timeout.as_secs_f64()))
+            .arg(format!("/run/current-system/sw/bin/{tool}"))
+            .args(args)
+            .current_dir("/")
+            .env_clear()
+            .env("LC_ALL", "C")
+            .env("SYSTEMD_COLORS", "0")
+            .env(
+                "XDG_RUNTIME_DIR",
+                format!("/run/user/{}", unsafe { libc::getuid() }),
+            )
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .with_context(|| format!("failed to start {tool}"))?;
     let mut data = Vec::new();
     let read = child
         .stdout
@@ -152,6 +171,7 @@ pub(crate) fn query(tool: &str, args: &[&str]) -> Result<String> {
         .read_to_end(&mut data);
     let status = child.wait()?;
     ensure!(read? <= 4194304, "excessive output from {tool}");
+    ensure!(status.code() != Some(124), "{tool} timed out");
     if tool == "curl" && status.code() == Some(7) {
         anyhow::bail!("connection_failed")
     }
@@ -343,7 +363,7 @@ pub fn kernel(r: &mut Row) -> Result<()> {
 }
 
 pub fn network(r: &mut Row) -> Result<()> {
-    let links: Vec<Value> = serde_json::from_str(&query("ip", &["-j", "link", "show", "up"])?)?;
+    let links: Vec<Value> = serde_json::from_str(&r.query("ip", &["-j", "link", "show", "up"])?)?;
     let up: Vec<_> = links.iter().filter(|l| l["ifname"] != "lo").collect();
     let running: Vec<_> = up
         .iter()
@@ -358,7 +378,7 @@ pub fn network(r: &mut Row) -> Result<()> {
     r.data["running"] = json!(running.len());
     let mut total = 0;
     for family in ["-4", "-6"] {
-        let routes = query(
+        let routes = r.query(
             "ip",
             &[family, "-j", "route", "show", "table", "all", "default"],
         )?;
@@ -530,11 +550,11 @@ pub fn deployment(r: &mut Row) -> Result<()> {
 }
 
 pub fn boot(r: &mut Row) -> Result<()> {
-    let time = query("systemd-analyze", &["time"])?;
+    let time = r.query("systemd-analyze", &["time"])?;
     let startup = time.lines().next().context("systemd-analyze time")?;
     r.data["startup"] = json!(startup);
     r.fact(startup.trim().trim_start_matches("Startup finished in "));
-    let blame = query("systemd-analyze", &["blame", "--no-pager"])?;
+    let blame = r.query("systemd-analyze", &["blame", "--no-pager"])?;
     let slow: Vec<_> = blame
         .lines()
         .filter_map(|line| {
@@ -555,7 +575,9 @@ pub fn boot(r: &mut Row) -> Result<()> {
 
 pub fn upgrade(r: &mut Row) -> Result<()> {
     history::status(r);
-    if let Err(e) = history::check(r) {
+    if r.policy["upgrade"] == true
+        && let Err(e) = history::check(r)
+    {
         r.gap(format!("{e} · journalctl -u nixos-upgrade.service -n 50"));
     }
     let p = r.policy.clone();
