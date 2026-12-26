@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  llmAgents,
   osConfig,
   pkgs,
   ...
@@ -11,8 +12,7 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   nightly = inputs.nix-t3code.packages.${system}.t3code-nightly;
   inherit (nightly) unwrapped;
-  chromium =
-    inputs.nix-t3code.inputs.nixpkgs.legacyPackages.${system}.playwright-driver.components.chromium-headless-shell;
+  chromium = pkgs.playwright-driver.components.chromium-headless-shell;
   shellDir =
     if pkgs.stdenv.hostPlatform.isAarch64 then
       "chrome-headless-shell-linux-arm64"
@@ -22,8 +22,9 @@ let
     config.programs.codex.package
     config.programs.claude-code.package
     config.programs.pi-coding-agent.package
+    llmAgents.antigravity-cli
   ];
-  # The upstream wrapper forces its own launcher, bypassing our Hyprland service.
+  # Keep our provider PATH and telemetry policy on both entry points, including URL launches.
   t3codePackage =
     pkgs.runCommand nightly.name
       {
@@ -63,10 +64,10 @@ in
     enable = true;
     package = t3codePackage;
     userSettings = {
-      linkedEnvironmentsEnabled = true;
       enableProviderUpdateChecks = false;
       enableAgentBrowserAccess = false;
       defaultAutoPull = true;
+      fastWorktreeCheckout = true;
       branchNamePrefix = "";
       removeAgentCreditsOnMerge = true;
       idleCompaction = "beforeCacheExpires";
@@ -74,8 +75,6 @@ in
       threadGroupsEnabled = false;
       guestSharingEnabled = false;
       workflowsEnabled = false;
-      mcpGatewayEnabled = false;
-      simlockDeviceHostsEnabled = false;
       agentFeedback.mode = "off";
       autoResumeLimitedThreads = true;
       promptSuggestionsEnabled = true;
