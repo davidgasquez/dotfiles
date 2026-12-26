@@ -51,7 +51,13 @@ let
     t3code = {
       name = "T3 Code";
       exec = lib.getExe' t3code "t3code-desktop";
-      service.Environment = [ "T3CODE_DESKTOP_LAUNCHER_PATH=${lib.getExe t3codeLauncher}" ];
+    };
+    # Separate from t3code.service: opening a project can start it again after login.
+    t3code-login = {
+      name = "T3 Code login";
+      exec = lib.getExe hideT3AtLogin;
+      after = [ "t3code.service" ];
+      service.Type = "oneshot";
     };
     chrome-background = {
       name = "Google Chrome";
@@ -111,10 +117,6 @@ let
     workspace = "grok";
     service = "grok-bot";
   };
-  t3codeLauncher = parkedAppLauncher {
-    name = "t3code-desktop";
-    workspace = "t3code";
-  };
   todoistLauncher = parkedAppLauncher {
     name = "todoist-show";
     workspace = "todoist";
@@ -123,13 +125,6 @@ let
     name = "pi-roam-show";
     workspace = "pi-roam";
     service = "pi-roam-window";
-  };
-  roamNewSession = pkgs.writeShellApplication {
-    name = "pi-roam-new-session";
-    text = ''
-      ${lib.getExe roamLauncher}
-      ${lib.getExe' pkgs.hyprland "hyprctl"} -q eval 'pi_roam_shortcut("N")'
-    '';
   };
   openRoamProject = pkgs.writeShellApplication {
     name = "open-pi-roam-project";
@@ -165,19 +160,108 @@ let
       fi
     '';
   };
-  openT3Project = pkgs.writeShellApplication {
-    name = "open-t3-project";
+  # Electron registers a tray item per process. Only rely on it when a host
+  # is present: without one, closing T3 quits the app.
+  t3TrayItem = ''
+    trayItem() {
+      busctl --user --timeout=1s --json=short get-property \
+        org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher \
+        IsStatusNotifierHostRegistered RegisteredStatusNotifierItems 2>/dev/null |
+        jq -ser --arg pid "$1" '
+          select(.[0].data == true) | first(.[1].data[]
+            | select(startswith("org.freedesktop.StatusNotifierItem-\($pid)-")) | split("/")[0])
+        '
+    }
+  '';
+  t3DesktopTools = with pkgs; [
+    coreutils
+    hyprland
+    jq
+    systemd
+  ];
+  hideT3AtLogin = pkgs.writeShellApplication {
+    name = "hide-t3-at-login";
+    runtimeInputs = t3DesktopTools;
     text = ''
-      ${lib.getExe t3codeLauncher}
-      exec ${t3code}/bin/t3 app "$@"
+      ${t3TrayItem}
+      pid=$(systemctl --user show t3code.service --property=MainPID --value)
+      [[ $pid =~ ^[1-9][0-9]*$ ]] || exit 0
+      while (( SECONDS < 30 )); do
+        kill -0 "$pid" 2>/dev/null || exit 0
+        if trayItem "$pid" >/dev/null && hyprctl -q eval "hide_t3_at_login($pid)"; then
+          exit 0
+        fi
+        sleep 0.2
+      done
+      echo 'T3 Code window or tray not ready; leaving it visible.' >&2
     '';
   };
-  t3codeNewThread = pkgs.writeShellApplication {
-    name = "t3code-new-thread";
-    runtimeInputs = [ pkgs.hyprland ];
+  showT3 = pkgs.writeScriptBin "t3code-show" ''
+    #!${pkgs.zsh}/bin/zsh -ef
+    PATH="${lib.makeBinPath t3DesktopTools}:$PATH"
+    ${t3TrayItem}
+    new=false
+    if [[ ''${1:-} == --new-thread ]]; then new=true; fi
+    # Use Hyprland's command socket alongside its event socket: starting
+    # hyprctl twice would add ~20 ms to a tray wake.
+    zmodload zsh/net/socket
+    zmodload zsh/system
+    hypr="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"
+    show() {
+      local fd reply
+      zsocket "$hypr/.socket.sock" || exit 1
+      fd=$REPLY
+      syswrite -o "$fd" "/eval assert(show_t3($new))" || exit 1
+      sysread -i "$fd" -t 5 reply || exit 1
+      exec {fd}>&-
+      [[ $reply == ok ]]
+    }
+
+    # Don't activate the tray twice on rapid reopens. Subscribe before checking.
+    exec 9>"$XDG_RUNTIME_DIR/t3code-show.lock"
+    ${pkgs.util-linux}/bin/flock -w 15 9
+    zsocket "$hypr/.socket2.sock"
+    events=$REPLY
+    if show; then exit 0; fi
+    pid=$(systemctl --user show t3code.service --property=MainPID --value)
+    if [[ $pid == 0 ]]; then
+      systemctl --user start t3code.service
+    elif ! item=$(trayItem "$pid") || ! busctl --user --timeout=1s call "$item" \
+        /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0; then
+      hyprctl -q eval 'hl.dispatch(hl.dsp.exec_cmd("uwsm-app -- t3code.desktop"))'
+    fi
+    while (( SECONDS < 15 )) && IFS= read -r -u "$events" -t $((15 - SECONDS)) event; do
+      if [[ $event == 'openwindow>>'* ]] && show; then exit 0; fi
+    done
+    echo 'T3 Code window not ready.' >&2
+    exit 1
+  '';
+  openT3Project = pkgs.writeShellApplication {
+    name = "open-t3-project";
+    runtimeInputs = with pkgs; [
+      hyprland
+      systemd
+    ];
     text = ''
-      ${lib.getExe t3codeLauncher}
-      hyprctl eval 'hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL ALT", key = "N" }))'
+      systemctl --user stop t3code-login.service
+      # `t3 app` reveals a hidden window. On cold start, wait for the control
+      # socket, not a mapped window. Never retry a rejected project request.
+      started=false
+      # Let Node load the system roots once instead of T3 re-parsing each certificate.
+      until result=$(NODE_USE_SYSTEM_CA=1 ${t3code}/bin/t3 app "$@" 2>&1); do
+        if [[ $result != *DesktopAppUnreachableError* || $SECONDS -ge 15 ]]; then
+          echo "$result" >&2
+          exit 1
+        fi
+        if ! $started; then
+          systemctl --user start t3code.service
+          started=true
+        fi
+        sleep 0.25
+      done
+      # Electron reveals the window but cannot bring it across workspaces on Wayland.
+      hyprctl -q eval 'show_t3(false)' || true
+      echo "$result"
     '';
   };
   chromeWarm = pkgs.writeText "chrome-warm.json" (
@@ -207,11 +291,9 @@ in
     slack
     flakePackages.slacrawl
     roamLauncher
-    roamNewSession
+    showT3
     openRoamProject
-    (lib.hiPrio t3codeLauncher)
     openT3Project
-    t3codeNewThread
     file-roller
     xfce4-settings
   ];
@@ -222,6 +304,7 @@ in
       speechModelId = "handy-computer/parakeet-ultra-gguf";
     };
     clientSettings = {
+      keepRunningInTray = true;
       glassOpacity = 100;
       mathRenderingEnabled = true;
       threadDetailsItems.context = true;
@@ -251,6 +334,7 @@ in
         keep = [ ];
       };
       notificationMode = "notifications-and-sound";
+      notificationsOnlyWhenNeeded = true;
       inAppNotificationsEnabled = true;
       browserSearchEngine = "brave";
       pullRequestLinksOpenInApp = false;
@@ -343,8 +427,8 @@ in
   };
 
   xdg.desktopEntries.t3code = {
-    name = "T3 Code (Beta)";
-    exec = "${lib.getExe t3codeLauncher} %U";
+    name = "T3 Code";
+    exec = "${backgroundApps.t3code.exec} %U";
     icon = "t3code";
     comment = "Control surface for coding agents";
     categories = [ "Development" ];

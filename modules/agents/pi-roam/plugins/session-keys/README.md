@@ -10,9 +10,9 @@ This Pi’s `keybindings.json` binds **Ctrl+N** to **New session** (`pi.coding.n
 
 ## Desktop shortcuts
 
-**Win+Shift+A** brings Pi Roam here. **Win+Shift+I** sends **Ctrl+Alt+N** to that window: open Coding’s global composer, not the current project’s. **Win+Shift+Q** parks the window again.
+Open Pi Roam from the app menu. **Win+Shift+Q** parks the window again. The desktop agent shortcuts now open T3 Code.
 
-**Ctrl+Shift+A** in Zed or Obsidian and **Ctrl+Enter** in the project picker run `open-pi-roam-project`. The launcher passes the folder via a temporary symlink in `$XDG_RUNTIME_DIR` and sends **Ctrl+Alt+P**. Only the owner can consume that request. It opens an existing project on This device by real path, not display name. For zero or multiple matches the launcher notifies instead of guessing or creating a project.
+To open a project in Pi Roam instead, choose **Open Project in Pi Roam** in Zed or Obsidian, or run `open-pi-roam-project`. The launcher passes the folder via a temporary symlink in `$XDG_RUNTIME_DIR` and sends **Ctrl+Alt+P**. Only the owner can consume that request. It opens an existing project on This device by real path, not display name. For zero or multiple matches the launcher notifies instead of guessing or creating a project.
 
 ## Copy a session mention
 

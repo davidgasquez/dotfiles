@@ -46,7 +46,7 @@ let
         )
         makeBinaryWrapper ${unwrapped}/bin/t3 "$out/bin/t3" "''${commonArgs[@]}"
         ${lib.optionalString osConfig.programs.hyprland.enable ''
-          ln -s ${unwrapped}/share/{applications,icons} "$out/share/"
+          ln -s ${unwrapped}/share/icons "$out/share/"
           makeBinaryWrapper ${unwrapped}/bin/t3code-desktop "$out/bin/t3code-desktop" \
             "''${commonArgs[@]}" --inherit-argv0 \
             --prefix PATH : "${

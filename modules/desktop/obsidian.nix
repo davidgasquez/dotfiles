@@ -196,7 +196,7 @@ in
           "editor:swap-line-up" = modShift "ArrowUp";
           "editor:swap-line-down" = modShift "ArrowDown";
           "obsidian-git:push" = modShift "S";
-          "obsidian-shellcommands:shell-command-open-pi-roam-project" = modShift "A";
+          "obsidian-shellcommands:shell-command-open-t3-project" = modShift "A";
           "obsidian-shellcommands:shell-command-open-terminal" = modShift "_";
         };
       communityPlugins = [

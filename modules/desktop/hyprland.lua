@@ -115,12 +115,7 @@ local function parked_app(workspace, app)
 end
 
 parked_app("pi-roam", {
-  name = "Pi Roam", key = "A", launch = "pi-roam-show",
   match = { initial_class = "^chrome-127[.]0[.]0[.]1__-Default$", initial_title = "^127[.]0[.]0[.]1_/$" },
-})
-parked_app("t3code", {
-  name = "T3 Code",
-  match = { initial_class = "^com[.]t3tools[.]T3Code$", initial_title = "^T3 Code( [(](Beta|Nightly)[)])?$" },
 })
 parked_app("grok", {
   name = "Grok Bot", key = "G", launch = "uwsm-app -- grok-bot.desktop",
@@ -142,7 +137,53 @@ function pi_roam_shortcut(key)
   error("Pi Roam isn't focused")
 end
 
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("pi-roam-new-session"), { description = "New Pi Roam session without a project" })
+-- The main window maps as “T3 Code (Nightly)” at startup, but can remap
+-- as “project / thread” from the tray. Thread pop-outs use neither title.
+local function t3_main_window(pid)
+  for _, w in ipairs(hl.get_windows({ class = "com.t3tools.T3Code" })) do
+    local title = w.initial_title
+    if (not pid or w.pid == pid)
+        and (title == "T3 Code" or title:match("^T3 Code %(%a+%)$") or title:find(" / ", 1, true)) then
+      return w
+    end
+  end
+end
+
+-- Check and close in the same dispatch so a shortcut always wins over login.
+local t3_opened = false
+function hide_t3_at_login(pid)
+  if t3_opened then return end
+  local window = assert(t3_main_window(pid), "T3 Code window not ready")
+  if not window.floating then hl.dispatch(hl.dsp.window.close({ window = window })) end
+end
+
+function show_t3(new_thread)
+  t3_opened = true
+  local window = t3_main_window()
+  if not window then return false end
+  local workspace = hl.get_active_workspace()
+  if window.workspace ~= workspace then
+    hl.dispatch(hl.dsp.window.move({ window = window, workspace = workspace, follow = false }))
+  end
+  hl.dispatch(hl.dsp.focus({ window = window }))
+  if new_thread and window.active then
+    -- Targeting a window restores stale keyboard focus after a tray wake.
+    -- Send both states now; send_shortcut would run this bind again on release.
+    for _, state in ipairs({ "down", "up" }) do
+      hl.dispatch(hl.dsp.send_key_state({ mods = "CTRL ALT", key = "N", state = state }))
+    end
+  end
+  return true
+end
+
+local function open_t3(new_thread)
+  if not show_t3(new_thread) then
+    hl.dispatch(hl.dsp.exec_cmd(new_thread and "t3code-show --new-thread" or "t3code-show"))
+  end
+end
+
+hl.bind(mainMod .. " + SHIFT + A", function() open_t3(false) end, { description = "Open T3 Code" })
+hl.bind(mainMod .. " + SHIFT + I", function() open_t3(true) end, { description = "New T3 Code thread without a project" })
 
 hl.bind(mainMod .. " + SHIFT + Q", function()
   local window = hl.get_active_window()

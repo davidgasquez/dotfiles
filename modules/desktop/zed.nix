@@ -54,7 +54,7 @@
         bindings = {
           "ctrl-shift-a" = [
             "task::Spawn"
-            { task_name = "Open Project in Pi Roam"; }
+            { task_name = "Open Project in T3 Code"; }
           ];
           "ctrl-_" = [
             "task::Spawn"
@@ -103,6 +103,7 @@
       {
         label = "Open Project in T3 Code";
         command = "open-t3-project";
+        shell.program = "/bin/sh";
         cwd = "$ZED_WORKTREE_ROOT";
         reveal = "never";
         hide = "on_success";
