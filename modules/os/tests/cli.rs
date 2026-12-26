@@ -175,6 +175,13 @@ fn global_output_flags_apply_to_commands_and_parse_errors() {
     }
     let err: Value = serde_json::from_str(&run("bad --output json", 64)).unwrap();
     assert_eq!(err["error"]["kind"], "usage");
+    let err: Value = serde_json::from_str(&run("--output json doctor --bad", 64)).unwrap();
+    assert!(
+        err["error"]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("os doctor --help")
+    );
 }
 
 #[test]

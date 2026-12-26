@@ -244,11 +244,11 @@ fn clap_error_to_cli_error(err: &clap::Error) -> CliError {
             }
         }
     }
-    let sub = std::env::args_os()
-        .skip(1)
-        .find(|a| !a.as_encoded_bytes().starts_with(b"-"));
     let cmd = Cli::command();
-    let command = sub.as_ref().and_then(|s| cmd.find_subcommand(s));
+    let command = std::env::args_os()
+        .skip(1)
+        .take_while(|arg| arg != "--")
+        .find_map(|arg| cmd.find_subcommand(arg));
     if valid.is_empty() && command.is_none() {
         valid.extend(cmd.get_subcommands().map(|c| c.get_name().to_owned()));
     }
