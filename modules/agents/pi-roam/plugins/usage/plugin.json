@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.usage",
+  "title": "Usage",
+  "version": "0.1.0",
+  "description": "Track Pi's token usage and estimated costs, and check Codex and Antigravity subscription limits.",
+  "icon": "monitoring",
+  "requires": ["pi.coding", "pi.harness", "pi.sessions"]
+}

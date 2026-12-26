@@ -23,6 +23,7 @@ Home Manager links `~/.config/pi/plugins/` to this checkout. Edits take effect w
 | [Session Keys](session-keys/README.md) | Adds session navigation and archive shortcuts and copies session mentions from the sidebar. | `david.sessionkeys` |
 | [Sidebar Chevron](sidebar/README.md) | Keeps workspace icons visible and adds a new-session button to project rows. | `david.sidebar` |
 | [Thread Memory](memory/README.md) | Lets agents and subagents search all indexed threads, including private and archived ones. For a trusted personal Pi only. | `local.memory` |
+| [Usage](usage/README.md) | Shows token history, cache and estimated model costs across sessions, plus Codex and Antigravity limits. Click the gauge beside Inbox or search for Usage in the command menu. | `david.usage` |
 | [Voice](voice/README.md) | Record, preview and send audio directly to GPT-6.3 Astra on OpenAI Codex. | `david.voice` |
 | [Web](web/README.md) | Searches with the conversation’s OpenAI Codex account and reads public pages as Markdown. | `local.web` |
 
