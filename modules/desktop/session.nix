@@ -56,30 +56,57 @@ in
       runtimeInputs = [
         config.programs.fuzzel.package
         config.programs.git.package
-        findutils
         coreutils
+        uwsm
       ];
       text = ''
-        [ -d "$HOME/projects" ] || exit 0
-        mapfile -d "" -t projects < <(
-          find -L "$HOME/projects" -mindepth 1 -maxdepth 1 -type d -print0 | sort -z
-        )
-        fuzzel_status=0
-        selection=$(
-          for project in "''${projects[@]}"; do
-            name=''${project##*/}
+        # One sorted snapshot, including hidden directories and directory symlinks.
+        shopt -s dotglob nullglob
+        projects=("$HOME"/projects/*/)
+        count=''${#projects[@]}
+        (( count )) || exit 0
+        projects=("''${projects[@]%/}")
+        lines=${toString config.programs.fuzzel.settings.main.lines}
+        if (( count < lines )); then lines=$count; fi
+
+        # Fuzzel displays streamed rows but resolves icons at EOF. Publish every
+        # name first, then fill a private icon cache without blocking selection.
+        workers=4
+        load_icons() {
+          local i icon changes
+          for ((i = $1; i < count; i += workers)); do
             icon=folder-development
-            if changes=$(git --no-optional-locks -C "$project" status --porcelain --untracked-files=normal 2>/dev/null) && [ -n "$changes" ]; then
+            if changes=$(git --no-optional-locks -C "''${projects[i]}" status --porcelain --untracked-files=normal 2>/dev/null) && [[ -n $changes ]]; then
               icon=folder-yellow-development
             fi
-            printf '%s\0icon\x1f%s\n' "''${name//$'\n'/ }" "$icon"
-          done | fuzzel --dmenu --index --only-match --no-run-if-empty \
-            '--override=key-bindings.custom-1=Control+Return Control+KP_Enter'
+            # The menu may already have closed and removed its cache.
+            [[ -d $icons ]] || return 0
+            ln -s "${config.gtk.iconTheme.package}/share/icons/${config.gtk.iconTheme.name}/48x48/places/$icon.svg" "$icons/$i.svg"
+          done
+        }
+        list_projects() {
+          local i name
+          for i in "''${!projects[@]}"; do
+            name=''${projects[i]##*/}
+            printf '%s\0icon\x1f%s/%s.svg\n' "''${name//[![:print:]]/ }" "$icons" "$i"
+          done
+          for ((i = 0; i < workers && i < count; i++)); do
+            load_icons "$i" &
+          done
+          wait
+        }
+
+        fuzzel_status=0
+        selection=$(
+          icons=$(mktemp -d "$XDG_RUNTIME_DIR/open-project.XXXXXXXX") || exit 1
+          trap 'rm -rf -- "$icons"' EXIT
+          fuzzel --dmenu --lines="$lines" --index --only-match --no-run-if-empty \
+            '--override=key-bindings.custom-1=Control+Return Control+KP_Enter' < <(list_projects)
         ) || fuzzel_status=$?
         [[ $selection =~ ^[0-9]+$ ]] || exit 0
         project="''${projects[selection]}"
         case "$fuzzel_status" in
-          0) exec zeditor --new -- "$project" ;;
+          0) exec uwsm-app -- zeditor --new -- "$project" ;;
           10) exec open-pi-roam-project "$project" ;;
         esac
       '';
@@ -104,7 +131,7 @@ in
           exit 0
         fi
         umask 077
-        content=$(mktemp)
+        content=$(mktemp "$XDG_RUNTIME_DIR/clipboard-history.XXXXXXXX")
         trap 'rm -f "$content"' EXIT
         printf '%s\n' "$selection" | cliphist decode > "$content"
         wl-copy < "$content"
