@@ -78,15 +78,13 @@ fn degrees(s: &str) -> Option<f64> {
 }
 
 fn temperature(r: &mut Row, name: &str, t: f64, limit: Option<f64>) {
-    if name != "Tctl" || r.data["sensor"] != "Tdie" {
-        r.data["sensor"] = json!(name);
-        r.data["cpu_celsius"] = json!(t);
-        if let Some(data) = r.data.as_object_mut() {
-            data.remove("threshold_celsius");
-        }
-        if let Some(n) = limit {
-            r.data["threshold_celsius"] = json!(n);
-        }
+    r.data["sensor"] = json!(name);
+    r.data["cpu_celsius"] = json!(t);
+    r.data["threshold_celsius"] = json!(limit);
+    r.data["threshold_available"] = json!(limit.is_some());
+    r.fact(format!("CPU {t:.1} °C"));
+    if limit.is_none() {
+        r.fact("no CPU temperature threshold reported");
     }
     if limit.is_some_and(|n| t >= n) {
         r.issue(
@@ -104,6 +102,7 @@ pub fn power(r: &mut Row) -> Result<()> {
         .as_str()
         .is_some_and(|s| s.contains("rpi-5"));
     // Do not wake GPUs or poll NVMe SMART for a CPU temperature.
+    let mut cpu = None;
     for dir in paths("/sys/class/hwmon") {
         match value(dir.join("name")).as_str() {
             "k10temp" | "coretemp" => {
@@ -116,15 +115,13 @@ pub fn power(r: &mut Row) -> Result<()> {
                         continue;
                     };
                     let label = value(&path);
-                    if matches!(label.as_str(), "Tctl" | "Tdie" | "Package id 0")
+                    // Prefer the die temperature over the fan-control reading.
+                    if (matches!(label.as_str(), "Tdie" | "Package id 0")
+                        || (label == "Tctl" && cpu.is_none()))
                         && let Some(t) = degrees(&value(dir.join(format!("{prefix}_input"))))
                     {
-                        temperature(
-                            r,
-                            &label,
-                            t,
-                            degrees(&value(dir.join(format!("{prefix}_crit")))),
-                        );
+                        let limit = degrees(&value(dir.join(format!("{prefix}_crit"))));
+                        cpu = Some((label, t, limit));
                     }
                 }
             }
@@ -146,7 +143,7 @@ pub fn power(r: &mut Row) -> Result<()> {
     if pi && r.data["recent_undervoltage"].is_null() {
         r.gap("undervoltage sensor");
     }
-    if r.data["cpu_celsius"].is_null() {
+    if cpu.is_none() {
         for d in paths("/sys/class/thermal") {
             let name = value(d.join("type"));
             if matches!(
@@ -154,13 +151,13 @@ pub fn power(r: &mut Row) -> Result<()> {
                 "cpu-thermal" | "cpu_thermal" | "x86_pkg_temp"
             ) && let Some(t) = degrees(&value(d.join("temp")))
             {
-                temperature(r, &name, t, pi.then_some(80.));
+                cpu = Some((name, t, pi.then_some(80.)));
                 break;
             }
         }
     }
-    if let Some(t) = r.data["cpu_celsius"].as_f64() {
-        r.fact(format!("CPU {t:.1} °C"));
+    if let Some((name, t, limit)) = cpu {
+        temperature(r, &name, t, limit);
     } else {
         r.gap("CPU temperature");
     }
@@ -212,4 +209,16 @@ pub fn power(r: &mut Row) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[test]
+fn temperature_uses_only_an_available_threshold() {
+    let mut r = Row::default();
+    temperature(&mut r, "Tctl", 90., None);
+    assert_eq!(r.data["threshold_available"], false);
+    assert!(r.data["threshold_celsius"].is_null());
+    assert!(r.issues.is_empty());
+    temperature(&mut r, "Tdie", 90., Some(90.));
+    assert_eq!(r.data["threshold_available"], true);
+    assert_eq!(r.issues[0].code, "temperature");
 }

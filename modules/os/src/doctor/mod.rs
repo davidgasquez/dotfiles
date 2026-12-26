@@ -154,7 +154,7 @@ const CHECKS: &[Check] = &[
         power,
         hardware,
         "CPU temperature, battery, and Raspberry Pi voltage",
-        "cpu_celsius sensor threshold_celsius recent_undervoltage system_batteries battery_percent battery_status battery_action_percent discharging"
+        "cpu_celsius sensor threshold_celsius threshold_available recent_undervoltage system_batteries battery_percent battery_status battery_action_percent discharging"
     ),
     check!(
         "connectivity",
