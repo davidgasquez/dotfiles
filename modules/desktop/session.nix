@@ -9,6 +9,8 @@
 
 let
   inherit (config.gtk) font;
+  # Fixed commands can enter UWSM's graphical slice without desktop entry lookup.
+  appScope = "${pkgs.systemd}/bin/systemd-run --user --scope --slice=app-graphical --quiet --collect --";
   recordingDirectory = "${config.xdg.userDirs.videos}/Recordings";
   updateRecordingIndicator = "-${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGRTMIN+8 waybar.service";
   lock = pkgs.writeShellApplication {
@@ -57,7 +59,6 @@ in
         config.programs.fuzzel.package
         config.programs.git.package
         coreutils
-        uwsm
       ];
       text = ''
         # One sorted snapshot, including hidden directories and directory symlinks.
@@ -106,7 +107,7 @@ in
         [[ $selection =~ ^[0-9]+$ ]] || exit 0
         project="''${projects[selection]}"
         case "$fuzzel_status" in
-          0) exec uwsm-app -- zeditor --new -- "$project" ;;
+          0) exec ${appScope} zeditor --new -- "$project" ;;
           10) exec open-t3-project "$project" ;;
         esac
       '';
@@ -329,8 +330,9 @@ in
     xdph.settings.screencopy.allow_token_by_default = false;
     extraConfig =
       lib.replaceStrings
-        [ "@gapplication@" "@ghosttyNewWindowArgs@" ]
+        [ "@appScope@" "@gapplication@" "@ghosttyNewWindowArgs@" ]
         [
+          appScope
           (lib.getExe' pkgs.glib "gapplication")
           (lib.escapeShellArg (builtins.toJSON [ "--working-directory=${config.home.homeDirectory}" ]))
         ]
