@@ -73,7 +73,6 @@
         {
           gogcli = pkgs.callPackage "${openclaw}/gogcli.nix" { };
           wacli = pkgs.callPackage "${openclaw}/wacli.nix" { };
-          os = pkgs.callPackage ./modules/os/package.nix { };
           pi-roam = pkgs.callPackage ./modules/agents/pi-roam/package.nix { };
           slacrawl = pkgs.callPackage ./modules/desktop/slacrawl.nix { };
           qmd = pkgs.symlinkJoin {

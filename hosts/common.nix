@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -6,10 +7,7 @@
 }:
 
 {
-  imports = [
-    ../modules/agents
-    ../modules/os
-  ];
+  imports = [ ../modules/agents ];
 
   time.timeZone = "Europe/Madrid";
 
@@ -92,6 +90,68 @@
     SystemMaxUse = lib.mkDefault "500M";
     RuntimeMaxUse = lib.mkDefault "100M";
     MaxRetentionSec = lib.mkDefault "14day";
+  };
+
+  system.autoUpgrade = {
+    enable = true;
+    upgrade = false;
+    # Use the same build for the comparison, boot and switch.
+    flags = lib.mkForce [
+      "--store-path"
+      "/run/nixos-upgrade/candidate"
+    ];
+  };
+  systemd.services.nixos-upgrade = {
+    serviceConfig = {
+      RuntimeDirectory = "nixos-upgrade";
+      RuntimeDirectoryPreserve = "yes";
+      Nice = 10;
+      IOSchedulingClass = "idle";
+    };
+    # Share the lock with manual rebuilds through the end of the switch.
+    script = lib.mkMerge [
+      (lib.mkBefore ''
+        exec 9</etc/nixos
+        ${pkgs.util-linux}/bin/flock -n 9 || { echo "Another rebuild is running"; exit 0; }
+        repo() {
+          ${pkgs.util-linux}/bin/runuser -u david -- env HOME=${config.users.users.david.home} \
+            GIT_TERMINAL_PROMPT=0 git -C /etc/nixos "$@"
+        }
+        branch=$(repo branch --show-current)
+        if [[ $branch != main ]]; then
+          echo "Skipping automatic upgrade outside main"
+          exit 0
+        fi
+        repo fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+        repo merge --ff-only --no-autostash --no-overwrite-ignore origin/main
+
+        # Nix snapshots tracked edits, including files marked with git add -N.
+        cd "$RUNTIME_DIRECTORY"
+        nix flake prefetch --out-link "$PWD/checkout" /etc/nixos
+        if [[ ! checkout -ef source || ! -e candidate ]]; then
+          rm -f source
+          snapshot=$(readlink checkout)
+          system=$(nix build --no-link --no-update-lock-file --print-out-paths \
+            "path:$snapshot#nixosConfigurations.${config.networking.hostName}.config.system.build.toplevel")
+          nix-store --realise --add-root "$PWD/candidate" "$system" >/dev/null
+          ln -s "$snapshot" source
+        fi
+
+        ${lib.optionalString config.system.autoUpgrade.allowReboot ''
+          # Tau must retry a pending reboot within its maintenance window.
+          for file in kernel kernel-modules initrd; do
+            [[ candidate/$file -ef /run/booted-system/$file ]] || touch pending
+          done
+        ''}
+        # A failed switch can leave both links pointing at the new system.
+        if [[ ! -e pending && candidate -ef /run/current-system && candidate -ef /nix/var/nix/profiles/system ]]; then
+          echo "Already running the requested system"
+          exit 0
+        fi
+        touch pending
+      '')
+      (lib.mkOrder 1100 ''rm -f "$RUNTIME_DIRECTORY/pending"'')
+    ];
   };
 
   programs.git = {

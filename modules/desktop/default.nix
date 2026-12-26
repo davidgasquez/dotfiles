@@ -12,7 +12,7 @@ in
     ../agents/llama-cpp.nix
     ./boot.nix
     ./music.nix
-    ../os/desktop.nix
+    ./update.nix
   ];
 
   boot.kernelModules = [
