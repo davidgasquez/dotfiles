@@ -350,7 +350,8 @@ in
     commandLineArgs = [
       "--disable-features=WebUIOmniboxDynamicAiModeButton"
       # Chrome uses the last --enable-features, including nixpkgs' Wayland flag.
-      "--enable-features=WaylandWindowDecorations,AcceleratedVideoEncoder"
+      # Enable WebGPU on AMD while keeping GL for hardware video decoding.
+      "--enable-features=WaylandWindowDecorations,AcceleratedVideoEncoder,ForceEnableWebGpuInterop"
     ];
   };
   # UWSM also runs XDG autostart. Let NixOS's nm-applet --indicator unit own it.
