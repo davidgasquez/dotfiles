@@ -109,7 +109,6 @@
     config.environment.etc."UPower/UPower.conf".source
   ];
   services.fwupd.enable = true;
-  systemd.services.nixos-upgrade.unitConfig.ConditionACPower = true;
   systemd.services.nix-gc.unitConfig.ConditionACPower = true;
 
   users.users.david.hashedPasswordFile = "/var/lib/secrets/david-password-hash";

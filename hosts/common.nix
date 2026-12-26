@@ -7,6 +7,10 @@
 }:
 
 {
+  imports = [
+    ../modules/os-update
+  ];
+
   time.timeZone = "Europe/Madrid";
   i18n.defaultLocale = "en_US.UTF-8";
 
@@ -89,23 +93,6 @@
     SystemMaxUse = lib.mkDefault "500M";
     RuntimeMaxUse = lib.mkDefault "100M";
     MaxRetentionSec = lib.mkDefault "14day";
-  };
-
-  system.autoUpgrade = {
-    enable = true;
-    flake = "/etc/nixos#${config.networking.hostName}";
-    upgrade = false;
-  };
-  systemd.services.nixos-upgrade = {
-    preStart = ''
-      git=(${pkgs.util-linux}/bin/runuser -u david -- env HOME=${config.users.users.david.home} git -C /etc/nixos)
-      test "$("''${git[@]}" branch --show-current)" = main
-      "''${git[@]}" pull --ff-only --no-rebase --no-autostash origin main
-    '';
-    serviceConfig = {
-      Nice = 10;
-      IOSchedulingClass = "idle";
-    };
   };
 
   programs.git = {

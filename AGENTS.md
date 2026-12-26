@@ -10,7 +10,8 @@ This shared NixOS flake configures `helix` and `zephyr` (`x86_64-linux`, desktop
   - If unavailable in Nix, use the official runner with a Nix-provided runtime or a temporary build environment
   - Avoid permanent installation or system configuration changes unless requested
 - Use `--no-link` with `nix build` and `nixos-rebuild` build to avoid creating `result` in this directory
-- For rebuilds, use `sudo -n nixos-rebuild`
+- For normal local rebuilds, use `os-update build` or `os-update switch` as `david`. They combine `origin/main` with local edits; raw `--flake .` can roll back deployed updates. Include new config files with `git add -N -- <files>`.
+- For direct rebuild operations, use `sudo -n nixos-rebuild`
   - `david` can run this command without a password
   - For other privileged operations, explain the exact action and use inline `pkexec` with an absolute executable path
   - Keep `sudo` on the scripts

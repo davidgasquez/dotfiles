@@ -21,15 +21,13 @@ The repository lives at `/etc/nixos` on Helix, Zephyr, and Tau. Helix and Zephyr
 - `home/`: shared Home Manager base.
 - `modules/`: features pairing system and Home Manager config
 
-You can build and apply locally.
+Helix and Zephyr check for updates in the background 90 seconds after boot and every six hours, including on battery. You can keep working. They switch to the new generation and notify you if a kernel, module or initrd change needs a restart. Tau keeps its nightly maintenance window.
 
-```sh
-cd /etc/nixos
-sudo -n nixos-rebuild build --flake . --no-link
-sudo -n nixos-rebuild switch --flake .
-```
+Run `os-update` to update now, or `os-update build` to build without switching. Use `os-update --help` for the other modes.
 
-A nightly GitHub workflow updates and checks `flake.lock`, then pushes it. Before each automatic upgrade, every host fast-forwards its `/etc/nixos` checkout from `origin/main` and rebuilds it without updating the lock file. Helix and Zephyr upgrade daily, catch up missed runs after sleep, and on failure start a T3 Code diagnosis thread. Running applications pick up updates when restarted, and kernel updates require a reboot; the desktops never reboot automatically. Tau upgrades at 03:00 and may reboot between 02:00 and 05:00.
+GitHub Actions refreshes and checks `flake.lock` every six hours. Each machine builds a temporary merge of `origin/main`, local commits and tracked edits on `main`. Use `git add -N -- <file>` for new configuration files. Keep plaintext secrets outside the checkout. Tracked edits can enter the world-readable Nix store before you commit.
+
+Only a clean checkout can fast-forward. If both sides advance the same GitHub input without changing its source or dependencies, the newer timestamp wins in the temporary merge. Unresolved conflicts stop the update before activation.
 
 ## 📜 License
 
