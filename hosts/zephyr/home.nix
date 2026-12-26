@@ -72,10 +72,6 @@ in
       if ac then ac:close() end
       if online == on_ac then return end
 
-      if on_ac and not online then
-        -- Save zero so hypridle won't restore the old brightness after unplugging.
-        hl.exec_cmd(keyboard .. "set 0 && " .. keyboard .. "-s set 0")
-      end
       on_ac = online
       local mode = online and "highrr" or "2560x1600@60"
       for _, output in ipairs({ "eDP-1", "eDP-2" }) do
@@ -91,7 +87,7 @@ in
 
   systemd.user.services.ac-power-sync = {
     Unit = {
-      Description = "Sync internal display refresh rate and keyboard backlight with AC power";
+      Description = "Sync internal display refresh rate with AC power";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       Requisite = [ "graphical-session.target" ];
