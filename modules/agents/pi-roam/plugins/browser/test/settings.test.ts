@@ -6,7 +6,7 @@ import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { BROWSER_SKIP, DESKTOP, openPage, owner, person, testServer, within } from "@earendil-works/pi-roam/v1/testing";
-import { Pairing, tokenFrom } from "../pairing.ts";
+import { Pairing, pairingProblem, tokenFrom } from "../pairing.ts";
 import { ChromeTools } from "../plugin.ts";
 import { Store } from "../vault.ts";
 
@@ -15,6 +15,16 @@ test("accept just the Playwright token or its copied line", () => {
   assert.equal(tokenFrom(token), token);
   assert.equal(tokenFrom(` PLAYWRIGHT_MCP_EXTENSION_TOKEN=${token}\n`), token);
   for (const bad of ["", token.slice(1), `other=${token}`, `${token}\nmore`, `${token}=`]) assert.equal(tokenFrom(bad), undefined);
+});
+
+test("Chrome settings distinguish loading from failed or unavailable holds without echoing secrets", () => {
+  const secret = `PLAYWRIGHT_MCP_EXTENSION_TOKEN=${randomBytes(32).toString("base64url")}`;
+  for (const source of ["workspace", "pairing"] as const) {
+    assert.equal(pairingProblem(source, { kind: "loading" }), undefined);
+    assert.equal(pairingProblem(source, { kind: "failed", error: secret }), `${source}Failed`);
+    assert.equal(pairingProblem(source, { kind: "unavailable", why: secret }), "unavailable");
+    assert.equal(pairingProblem(source, { kind: "unavailable", why: undefined }), "unavailable");
+  }
 });
 
 test("owner can save, reload, replace and forget an encrypted Chrome token", { skip: BROWSER_SKIP }, async t => {
