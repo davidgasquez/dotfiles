@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  commandHelp,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   chargeFull = pkgs.writeShellApplication {
@@ -8,6 +13,7 @@ let
       pkgs.libnotify
     ];
     text = ''
+      ${commandHelp "battery-charge-full" "Allow one full battery charge until the charger is unplugged."}
       if asusctl battery oneshot; then
         notify-send --app-name="Battery" --icon=battery-full-charging \
           "One-time full charge enabled" "The 80% limit returns when you unplug the charger."
@@ -25,6 +31,7 @@ let
       systemd
     ];
     text = ''
+      ${commandHelp "ac-power-sync" "Adjust the display refresh rate when AC power changes."}
       hyprctl eval 'sync_ac_power()' >/dev/null
       udevadm monitor --udev --subsystem-match=power_supply --property |
         while IFS= read -r event; do
@@ -79,8 +86,8 @@ in
     sync_ac_power()
     hl.monitor({ output = "HDMI-A-1", mode = "3840x2160@60", position = "auto", scale = 5 / 3 })
 
-    hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(keyboard .. "set 1+"), { locked = true, repeating = true })
-    hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(keyboard .. "set 1-"), { locked = true, repeating = true })
+    hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(keyboard .. "set 1+"), { description = "Raise keyboard brightness", locked = true, repeating = true })
+    hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(keyboard .. "set 1-"), { description = "Lower keyboard brightness", locked = true, repeating = true })
   '';
 
   systemd.user.services.ac-power-sync = {

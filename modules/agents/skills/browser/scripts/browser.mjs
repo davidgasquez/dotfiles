@@ -134,6 +134,7 @@ async function session(browser) {
 }
 
 const [option, ...args] = process.argv.slice(2);
+const showHelp = [option, ...args].some(arg => arg === '--help' || arg === '-h');
 const name = args[0]?.trim();
 const named = option === '--name' && args.length === 1 && name && name.length <= 40 && !/[\p{Cc}\p{Cf}]/u.test(name);
 if (option === 'pair' && !args.length) {
@@ -143,10 +144,10 @@ if (option === 'pair' && !args.length) {
   }
   console.log('Paste the token line from Playwright Extension → Manage clients.');
   process.exitCode = spawnSync(secretTool, ['store', '--label=Playwright Extension', ...key], { stdio: 'inherit' }).status ?? 1;
-} else if (option !== undefined && !named) {
+} else if (showHelp || (option !== undefined && !named)) {
   console.log('Usage: browser.mjs [--name "Short task name"] | pair');
   console.log(help);
-  if (option !== '--help') process.exitCode = 1;
+  if (!showHelp) process.exitCode = 1;
 } else {
   try { await session(await connect(name)); }
   catch (error) {

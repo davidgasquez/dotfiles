@@ -6,8 +6,23 @@
   ...
 }:
 
+let
+  # Keep help ahead of locks, service changes and arguments forwarded to other programs.
+  commandHelp = usage: description: ''
+    for arg in "$@"; do
+      case "$arg" in
+        -h|--help)
+          printf 'Usage: %s\n%s\n' ${lib.escapeShellArg usage} ${lib.escapeShellArg description}
+          exit 0
+          ;;
+        --) break ;;
+      esac
+    done
+  '';
+in
 {
   imports = [ ../modules/agents ];
+  _module.args = { inherit commandHelp; };
 
   time.timeZone = "Europe/Madrid";
 
@@ -112,6 +127,7 @@
     # Share the lock with manual rebuilds through the end of the switch.
     script = lib.mkMerge [
       (lib.mkBefore ''
+        ${commandHelp "nixos-upgrade" "Update and switch the NixOS configuration on this host."}
         exec 9</etc/nixos
         ${pkgs.util-linux}/bin/flock -n 9 || { echo "Another rebuild is running"; exit 0; }
         repo() {
@@ -165,7 +181,7 @@
     useGlobalPkgs = true;
     useUserPackages = true;
     backupFileExtension = "before-home-manager";
-    extraSpecialArgs = { inherit inputs; };
+    extraSpecialArgs = { inherit inputs commandHelp; };
     users.david.imports = [ ../home/common.nix ];
   };
 }

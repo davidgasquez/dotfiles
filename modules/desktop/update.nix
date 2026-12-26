@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   lib,
   pkgs,
@@ -8,6 +9,7 @@
 let
   bin = "${config.home-manager.users.david.home.path}/bin";
   notifyUpgradeFailure = pkgs.writeShellScript "notify-upgrade-failure" ''
+    ${commandHelp "notify-upgrade-failure INVOCATION_ID" "Offer to diagnose a failed NixOS upgrade in T3 Code."}
     action=$(${pkgs.libnotify}/bin/notify-send -u critical -A 'default=Diagnose in T3 Code' \
       "NixOS update failed" "Click to diagnose in T3 Code.")
     [[ $action == default ]] || exit 0
@@ -48,6 +50,7 @@ in
       User = "david";
     };
     script = ''
+      ${commandHelp "nixos-upgrade-notify" "Send an upgrade failure notification to the active desktop."}
       export XDG_RUNTIME_DIR="/run/user/$(id -u)"
       export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
       if systemctl --user is-active --quiet graphical-session.target; then

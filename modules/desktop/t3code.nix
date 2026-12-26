@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   lib,
   pkgs,
@@ -31,6 +32,7 @@ let
     name = "hide-t3-at-login";
     runtimeInputs = t3DesktopTools;
     text = ''
+      ${commandHelp "hide-t3-at-login" "Hide T3 Code after its tray icon appears at login."}
       ${t3TrayItem}
       pid=$(systemctl --user show t3code.service --property=MainPID --value)
       [[ $pid =~ ^[1-9][0-9]*$ ]] || exit 0
@@ -46,6 +48,7 @@ let
   };
   showT3 = pkgs.writeScriptBin "t3code-show" ''
     #!${pkgs.zsh}/bin/zsh -ef
+    ${commandHelp "t3code-show [--new-thread | URL...]" "Show T3 Code, start a new thread without a project, or open a T3 Code link."}
     # Electron owns t3code:// URLs. A tray wake alone would lose the link.
     if (( $# )) && [[ $1 != --new-thread ]]; then
       exec ${t3Desktop} "$@"
@@ -96,6 +99,7 @@ let
       systemd
     ];
     text = ''
+      ${commandHelp "open-t3-project [FLAGS] [PATH]" "Open a project in T3 Code. Defaults to the current directory. See t3 app --help for flags."}
       systemctl --user stop t3code-login.service
       # `t3 app` reveals a hidden window. On cold start, wait for the control
       # socket, not a mapped window. Never retry a rejected project request.

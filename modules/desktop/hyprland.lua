@@ -77,12 +77,17 @@ hl.gesture({
   action = "workspace",
 })
 
-local mainMod = "SUPER"
-local powerSubmap = "power · L bloquear · S suspender · Q salir · R reiniciar · P apagar"
-local resizeSubmap = "Redimensionar · ← ↓ ↑ → · Esc salir"
+local mainMod = "Super"
 
-hl.bind(
+local function bind(keys, description, dispatcher, options)
+  options = options or {}
+  options.description = description
+  hl.bind(keys, dispatcher, options)
+end
+
+bind(
   mainMod .. " + RETURN",
+  "Open terminal (Ghostty)",
   hl.dsp.exec_cmd([[@gapplication@ action com.mitchellh.ghostty new-window-command @ghosttyNewWindowArgs@]])
 )
 
@@ -107,9 +112,9 @@ local function parked_app(workspace, app)
     workspace = "special:" .. workspace .. " silent",
     no_initial_focus = true,
   })
-  hl.bind(mainMod .. " + SHIFT + " .. app.key, function()
+  bind(mainMod .. " + SHIFT + " .. app.key, "Open " .. app.name, function()
     show_parked_app(workspace, app.launch)
-  end, { description = "Open " .. app.name })
+  end)
 end
 
 parked_app("grok", {
@@ -166,10 +171,10 @@ local function open_t3(new_thread)
   end
 end
 
-hl.bind(mainMod .. " + SHIFT + A", function() open_t3(false) end, { description = "Open T3 Code" })
-hl.bind(mainMod .. " + SHIFT + I", function() open_t3(true) end, { description = "New T3 Code thread without a project" })
+bind(mainMod .. " + SHIFT + A", "Open T3 Code", function() open_t3(false) end)
+bind(mainMod .. " + SHIFT + I", "New T3 Code thread without a project", function() open_t3(true) end)
 
-hl.bind(mainMod .. " + SHIFT + Q", function()
+bind(mainMod .. " + SHIFT + Q", "Close window or hide a parked app", function()
   local window = hl.get_active_window()
   if not window then return end
   for _, tag in ipairs(window.tags) do
@@ -180,105 +185,101 @@ hl.bind(mainMod .. " + SHIFT + Q", function()
     end
   end
   hl.dispatch(hl.dsp.window.close())
-end, { description = "Close window or hide a parked app" })
-
-hl.bind(mainMod .. " + M", hl.dsp.submap(powerSubmap))
-hl.bind(mainMod .. " + SHIFT + L", hl.dsp.submap(powerSubmap))
-hl.define_submap(powerSubmap, "reset", function()
-  hl.bind("L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Lock session" })
-  hl.bind("S", hl.dsp.exec_cmd("systemctl suspend"), { description = "Suspend" })
-  hl.bind("Q", hl.dsp.exec_cmd("uwsm stop"), { description = "Log out" })
-  hl.bind("R", hl.dsp.exec_cmd("systemctl reboot"), { description = "Reboot" })
-  hl.bind("P", hl.dsp.exec_cmd("systemctl poweroff"), { description = "Power off" })
-  hl.bind("catchall", hl.dsp.submap("reset"))
 end)
-hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd([[busctl --user call org.xfce.FileManager /org/xfce/FileManager org.xfce.FileManager DisplayFolder sss "$PWD" '' '']]))
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+
+-- Start each submap's Waybar hint with its shortcut so the finder can show the full sequence.
+local powerKey = mainMod .. "+M"
+local powerSubmap = powerKey .. " · L bloquear · S suspender · Q salir · R reiniciar · P apagar"
+bind(powerKey, "Open power menu", hl.dsp.submap(powerSubmap))
+bind(mainMod .. " + SHIFT + L", "Open power menu", hl.dsp.submap(powerSubmap))
+hl.define_submap(powerSubmap, "reset", function()
+  bind("L", "Lock session", hl.dsp.exec_cmd("loginctl lock-session"))
+  bind("S", "Suspend", hl.dsp.exec_cmd("systemctl suspend"))
+  bind("Q", "Log out", hl.dsp.exec_cmd("uwsm stop"))
+  bind("R", "Reboot", hl.dsp.exec_cmd("systemctl reboot"))
+  bind("P", "Power off", hl.dsp.exec_cmd("systemctl poweroff"))
+  bind("catchall", "Cancel power menu", hl.dsp.submap("reset"))
+end)
+bind(mainMod .. " + SHIFT + X", "Open file manager (Thunar)", hl.dsp.exec_cmd([[busctl --user call org.xfce.FileManager /org/xfce/FileManager org.xfce.FileManager DisplayFolder sss "$PWD" '' '']]))
+bind(mainMod .. " + V", "Toggle floating window", hl.dsp.window.float({ action = "toggle" }))
+bind(mainMod .. " + F", "Toggle fullscreen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 -- Start menus directly; only the selected applications need UWSM scopes.
-hl.bind(mainMod .. " + BACKSPACE", hl.dsp.exec_cmd("fuzzel"))
-hl.bind(mainMod .. " + SHIFT + BACKSPACE", hl.dsp.exec_cmd("open-project"), { description = "Open project" })
-hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd([[@appScope@ zeditor --new -- "$HOME/projects/nixos"]]), { description = "Open NixOS project" })
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("@appScope@ google-chrome-stable --new-window"), { description = "Open browser" })
-hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("@appScope@ obsidian 'obsidian://open?vault=personal'"), { description = "Open personal vault" })
-hl.bind(mainMod .. " + SHIFT + H", hl.dsp.exec_cmd("@appScope@ obsidian 'obsidian://open?vault=handbook'"), { description = "Open handbook vault" })
-hl.bind(mainMod .. " + SHIFT + W", function()
+bind(mainMod .. " + K", "Search keyboard shortcuts", hl.dsp.exec_cmd("shortcuts"))
+bind(mainMod .. " + BACKSPACE", "Launch application (Fuzzel)", hl.dsp.exec_cmd("fuzzel"))
+bind(mainMod .. " + SHIFT + BACKSPACE", "Open project in Zed or T3 Code", hl.dsp.exec_cmd("open-project"))
+bind(mainMod .. " + SHIFT + D", "Open NixOS project in Zed", hl.dsp.exec_cmd([[@appScope@ zeditor --new -- "$HOME/projects/nixos"]]))
+bind(mainMod .. " + SHIFT + B", "Open browser (Chrome)", hl.dsp.exec_cmd("@appScope@ google-chrome-stable --new-window"))
+bind(mainMod .. " + SHIFT + M", "Open personal vault in Obsidian", hl.dsp.exec_cmd("@appScope@ obsidian 'obsidian://open?vault=personal'"))
+bind(mainMod .. " + SHIFT + H", "Open handbook vault in Obsidian", hl.dsp.exec_cmd("@appScope@ obsidian 'obsidian://open?vault=handbook'"))
+bind(mainMod .. " + SHIFT + W", "Open or focus WhatsApp", function()
   local window = hl.get_window("class:^chrome-web[.]whatsapp[.]com__-.*$")
   if window then
     hl.dispatch(hl.dsp.focus({ window = window }))
   else
     hl.dispatch(hl.dsp.exec_cmd("uwsm-app -- whatsapp.desktop"))
   end
-end, { description = "Open or focus WhatsApp" })
-hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd("clipboard-history"))
-hl.bind(mainMod .. " + CTRL + SHIFT + V", hl.dsp.exec_cmd("clipboard-history --delete"))
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
+end)
+bind(mainMod .. " + CTRL + V", "Open clipboard history", hl.dsp.exec_cmd("clipboard-history"))
+bind(mainMod .. " + CTRL + SHIFT + V", "Delete a clipboard history entry", hl.dsp.exec_cmd("clipboard-history --delete"))
+bind(mainMod .. " + P", "Toggle pseudotiling", hl.dsp.window.pseudo())
+bind(mainMod .. " + J", "Toggle split direction", hl.dsp.layout("togglesplit"))
 
-hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m output"))
-hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("hyprshot -m region"))
-hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("hyprshot -m window"))
-hl.bind("ALT + PRINT", hl.dsp.exec_cmd("screen-record"), { description = "Start or stop screen recording" })
-hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("hyprshot -m region"))
+bind("PRINT", "Screenshot a monitor", hl.dsp.exec_cmd("hyprshot -m output"))
+bind("SHIFT + PRINT", "Screenshot a region", hl.dsp.exec_cmd("hyprshot -m region"))
+bind("CTRL + PRINT", "Screenshot a window", hl.dsp.exec_cmd("hyprshot -m window"))
+bind("ALT + PRINT", "Start or stop screen recording", hl.dsp.exec_cmd("screen-record"))
+bind(mainMod .. " + SHIFT + P", "Screenshot a region", hl.dsp.exec_cmd("hyprshot -m region"))
 
-hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
-
-hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.window.move({ direction = "left" }))
-hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }))
-hl.bind(mainMod .. " + SHIFT + up",    hl.dsp.window.move({ direction = "up" }))
-hl.bind(mainMod .. " + SHIFT + down",  hl.dsp.window.move({ direction = "down" }))
+for _, direction in ipairs({ "left", "right", "up", "down" }) do
+  bind(mainMod .. " + " .. direction, "Move focus " .. direction, hl.dsp.focus({ direction = direction }))
+  bind(mainMod .. " + SHIFT + " .. direction, "Move window " .. direction, hl.dsp.window.move({ direction = direction }))
+end
 
 for i = 1, 10 do
   local key = "code:" .. tostring(i + 9)
-  hl.bind(mainMod .. " + " .. key,             hl.dsp.focus({ workspace = i}))
-  hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i, follow = false }))
+  bind(mainMod .. " + " .. key, "Switch to workspace " .. i, hl.dsp.focus({ workspace = i }))
+  bind(mainMod .. " + SHIFT + " .. key, "Send window to workspace " .. i, hl.dsp.window.move({ workspace = i, follow = false }))
 end
 
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+bind(mainMod .. " + S", "Toggle scratchpad", hl.dsp.workspace.toggle_special("magic"))
+bind(mainMod .. " + SHIFT + S", "Move window to scratchpad", hl.dsp.window.move({ workspace = "special:magic" }))
 
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+bind(mainMod .. " + mouse_down", "Next workspace", hl.dsp.focus({ workspace = "e+1" }))
+bind(mainMod .. " + mouse_up", "Previous workspace", hl.dsp.focus({ workspace = "e-1" }))
 
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+bind(mainMod .. " + mouse:272", "Drag window", hl.dsp.window.drag(), { mouse = true })
+bind(mainMod .. " + mouse:273", "Resize window by dragging", hl.dsp.window.resize(), { mouse = true })
 
-hl.bind(mainMod .. " + R", hl.dsp.submap(resizeSubmap))
+local resizeKey = mainMod .. "+R"
+local resizeSubmap = resizeKey .. " · Redimensionar · ← ↓ ↑ → · Esc salir"
+bind(resizeKey, "Enter resize mode", hl.dsp.submap(resizeSubmap))
 hl.define_submap(resizeSubmap, function()
-  local steps = {
-    RIGHT = { 40, 0 },
-    LEFT = { -40, 0 },
-    UP = { 0, -40 },
-    DOWN = { 0, 40 },
-    L = { 40, 0 },
-    H = { -40, 0 },
-    K = { 0, -40 },
-    J = { 0, 40 },
-  }
-
-  for key, step in pairs(steps) do
-    hl.bind(key, hl.dsp.window.resize({ x = step[1], y = step[2], relative = true }), { repeating = true })
+  local function resize(arrow, letter, description, x, y)
+    for _, key in ipairs({ arrow, letter }) do
+      bind(key, description, hl.dsp.window.resize({ x = x, y = y, relative = true }), { repeating = true })
+    end
   end
 
-  hl.bind("ESCAPE", hl.dsp.submap("reset"))
-  hl.bind("RETURN", hl.dsp.submap("reset"))
+  resize("LEFT", "H", "Decrease window width", -40, 0)
+  resize("RIGHT", "L", "Increase window width", 40, 0)
+  resize("UP", "K", "Decrease window height", 0, -40)
+  resize("DOWN", "J", "Increase window height", 0, 40)
+  bind("ESCAPE", "Exit resize mode", hl.dsp.submap("reset"))
+  bind("RETURN", "Exit resize mode", hl.dsp.submap("reset"))
 end)
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 2%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"),      { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true })
-hl.bind("ALT + code:90", hl.dsp.global("discord:discord-toggle-mute"), { description = "Toggle Discord mute" })
-hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -q -c backlight -n2 set 5%+"),      { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -q -c backlight -n2 set 5%-"),      { locked = true, repeating = true })
+bind("XF86AudioRaiseVolume", "Raise volume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 2%+"), { locked = true, repeating = true })
+bind("XF86AudioLowerVolume", "Lower volume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"), { locked = true, repeating = true })
+bind("XF86AudioMute", "Toggle speaker mute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+bind("XF86AudioMicMute", "Toggle microphone mute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
+bind("ALT + code:90", "Toggle Discord mute", hl.dsp.global("discord:discord-toggle-mute"))
+bind("XF86MonBrightnessUp", "Raise screen brightness", hl.dsp.exec_cmd("brightnessctl -q -c backlight -n2 set 5%+"), { locked = true, repeating = true })
+bind("XF86MonBrightnessDown", "Lower screen brightness", hl.dsp.exec_cmd("brightnessctl -q -c backlight -n2 set 5%-"), { locked = true, repeating = true })
 
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+bind("XF86AudioNext", "Next track", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+bind("XF86AudioPause", "Play or pause media", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+bind("XF86AudioPlay", "Play or pause media", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+bind("XF86AudioPrev", "Previous track", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 
 hl.window_rule({
   name = "spotify-workspace",

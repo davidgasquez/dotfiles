@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   lib,
   networkReady,
@@ -9,6 +10,7 @@
 let
   fastForward = pkgs.writeShellScript "fast-forward-project" ''
     set -eu
+    ${commandHelp "fast-forward-project" "Fetch the current branch's upstream and fast-forward a clean checkout."}
     # Fetch the configured branch explicitly so a deleted upstream fails rather
     # than looking like a successful fetch of a stale tracking ref.
     branch=$(git symbolic-ref HEAD)
@@ -52,6 +54,7 @@ let
       GIT_SSH_COMMAND = "ssh -o BatchMode=yes -o ConnectTimeout=15";
     };
     text = ''
+      ${commandHelp "pull-project PATH" "Check a single repository and fast-forward it if clean."}
       cd -- "$1"
       if ! git symbolic-ref -q HEAD >/dev/null; then
         result="Skipping: detached HEAD or invalid repository"
@@ -76,6 +79,7 @@ let
     name = "projects-pull";
     runtimeInputs = [ pkgs.findutils ];
     text = ''
+      ${commandHelp "projects-pull" "Fast-forward clean repositories under ~/projects. Skip symlinks, nested checkouts and diverged branches."}
       # Stop at the checkout, including linked worktrees. Never enter submodules,
       # nested fixtures or symlinks such as ~/projects/nixos.
       shopt -s dotglob nullglob

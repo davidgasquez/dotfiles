@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   inputs,
   lib,
@@ -12,6 +13,7 @@ let
   pi = lib.getExe config.programs.pi-coding-agent.package;
   commitMessage = pkgs.writeShellScript "obsidian-commit-message" ''
     set -euo pipefail
+    ${commandHelp "obsidian-commit-message" "Use Pi to suggest a commit subject for changes in the current vault."}
 
     language=English
     if [[ ''${PWD##*/} == personal ]]; then

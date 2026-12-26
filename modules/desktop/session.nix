@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   lib,
   pkgs,
@@ -20,6 +21,7 @@ let
       findutils
     ];
     text = ''
+      ${commandHelp "lock-session" "Lock the session with a random wallpaper."}
       read -r -d "" wallpaper < <(
         find ${lib.escapeShellArg "${config.home.homeDirectory}/Pictures/Wallpapers"} -type f \
           \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
@@ -38,12 +40,38 @@ in
     wl-clipboard
     pavucontrol
     (writeShellApplication {
+      name = "shortcuts";
+      runtimeInputs = [
+        config.programs.fuzzel.package
+        hyprland
+        jq
+        util-linux
+      ];
+      text = ''
+        ${commandHelp "shortcuts [--list]" "Search active Hyprland shortcuts in Fuzzel or print them with --list. Selecting a row only closes the menu."}
+        list_shortcuts() {
+          hyprctl -j binds | jq -r -f ${./shortcuts.jq} | column -t -s $'\t'
+        }
+        case "$*" in
+          --list) list_shortcuts ;;
+          "")
+            # Discard the selection. Fuzzel returns 2 on Escape.
+            list_shortcuts | fuzzel --dmenu --no-icons --counter --no-run-if-empty --match-mode=exact \
+              --font='monospace:size=${toString font.size}' --width=64 \
+              --prompt='Shortcuts  ' --placeholder='Filter by key or action' >/dev/null || [[ $? == 2 ]]
+            ;;
+          *) echo 'Usage: shortcuts [--list]' >&2; exit 2 ;;
+        esac
+      '';
+    })
+    (writeShellApplication {
       name = "screen-record";
       runtimeInputs = [
         systemd
         util-linux
       ];
       text = ''
+        ${commandHelp "screen-record" "Start recording the focused monitor or stop the active recording. Videos are saved in ${recordingDirectory}."}
         exec 9>"$XDG_RUNTIME_DIR/screen-record.lock"
         flock -n 9 || exit 0
         if systemctl --user is-active --quiet screen-record.service; then
@@ -61,6 +89,7 @@ in
         coreutils
       ];
       text = ''
+        ${commandHelp "open-project" "Choose a directory from ~/projects. Press Enter for Zed or Ctrl+Enter for T3 Code."}
         # One sorted snapshot, including hidden directories and directory symlinks.
         shopt -s dotglob nullglob
         projects=("$HOME"/projects/*/)
@@ -121,6 +150,7 @@ in
         coreutils
       ];
       text = ''
+        ${commandHelp "clipboard-history [--delete]" "Copy a saved clipboard entry or use --delete to remove the selected entry."}
         prompt='Clipboard > '
         if [ "''${1:-}" = --delete ]; then
           prompt='Delete clipboard > '
@@ -205,6 +235,7 @@ in
             gpu-screen-recorder
           ];
           text = ''
+            ${commandHelp "screen-record-start" "Record the focused monitor until interrupted. Use screen-record to toggle recording."}
             mkdir -p ${lib.escapeShellArg recordingDirectory}
             monitor=$(hyprctl monitors -j | jq -er '.[] | select(.focused) | .name')
             filename=${lib.escapeShellArg recordingDirectory}/recording-$(date +%Y-%m-%d_%H-%M-%S-%3N).mp4
@@ -217,6 +248,7 @@ in
       ExecStopPost = [
         updateRecordingIndicator
         (pkgs.writeShellScript "screen-record-notify" ''
+          ${commandHelp "screen-record-notify" "Send a desktop notification with the recording service result."}
           if [ "$SERVICE_RESULT" = success ]; then
             ${pkgs.libnotify}/bin/notify-send --app-name="Screen recording" \
               "Recording saved" ${lib.escapeShellArg recordingDirectory}

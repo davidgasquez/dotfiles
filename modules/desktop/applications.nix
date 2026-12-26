@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   flakePackages,
   inputs,
@@ -54,6 +55,7 @@ let
     }:
     pkgs.writeScriptBin name ''
       #!${pkgs.zsh}/bin/zsh -ef
+      ${commandHelp "${name} [URL...]" "Show ${backgroundApps.${service}.name} on this workspace and forward any URLs."}
       show() {
         ${pkgs.hyprland}/bin/hyprctl -q eval 'show_parked_app("${workspace}")'
       }

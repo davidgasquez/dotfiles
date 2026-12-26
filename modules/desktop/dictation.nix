@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   flakePackages,
   inputs,
@@ -20,6 +21,7 @@ let
       config.programs.pi-coding-agent.package
     ];
     text = ''
+      ${commandHelp "file-hex-meetings" "Use Pi and calendar details to rename and annotate new Hex meeting exports."}
       shopt -s nullglob
       failed=0
 
@@ -184,6 +186,6 @@ in
     hl.bind("ALT + SPACE", hl.dsp.global("anomaly.hex:dictation"), { description = "Toggle dictation" })
     hl.bind("F9", hl.dsp.global("anomaly.hex:capture"), { description = "Annotate with Hex" })
     hl.bind("CTRL + ALT + V", hl.dsp.global("anomaly.hex:paste-last"), { description = "Paste last dictation" })
-    hl.bind("ESCAPE", hl.dsp.exec_cmd("${hex} dictation cancel"), { non_consuming = true })
+    hl.bind("ESCAPE", hl.dsp.exec_cmd("${hex} dictation cancel"), { description = "Cancel dictation", non_consuming = true })
   '';
 }

@@ -1,4 +1,5 @@
 {
+  commandHelp,
   config,
   networkReady,
   pkgs,
@@ -48,6 +49,7 @@ let
       GIT_LFS_SKIP_SMUDGE = "0";
     };
     text = ''
+      ${commandHelp "personal-sync [--force] [RCLONE_FLAGS...]" "Mirror personal documents from GitHub to Google Drive. Use --force to bypass the revision check or --dry-run to preview Drive changes."}
       umask 077
       export RCLONE_CONFIG="''${RCLONE_CONFIG:-${rcloneConfig}}"
       state="''${STATE_DIRECTORY:-${config.xdg.stateHome}/personal-sync}"
