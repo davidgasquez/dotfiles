@@ -17,6 +17,28 @@ const LIVE: [&str; 4] = [
     "AGENTS.md",
 ];
 
+// Git's exclude pathspecs cannot re-include a file under an excluded directory.
+// Select complementary sets from the local index and the base tree by raw pathname.
+fn snapshot_entries(data: &[u8], from_base: bool) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(data.len());
+    for record in records(data) {
+        let path = record
+            .splitn(2, |&b| b == b'\t')
+            .nth(1)
+            .context("invalid Git index entry")?;
+        // The standalone browser skill embeds this file at build time.
+        let live = path != b"modules/agents/pi-roam/plugins/browser/driver/browser.mjs"
+            && LIVE.iter().any(|prefix| {
+                matches!(path.strip_prefix(prefix.as_bytes()), Some([] | [b'/', ..]))
+            });
+        if live == from_base {
+            out.extend_from_slice(record);
+            out.push(0);
+        }
+    }
+    Ok(out)
+}
+
 /// A new index and object database for each plan. No Git transport or global settings.
 pub(super) struct Sandbox {
     dir: TempDir,
@@ -200,12 +222,9 @@ impl Sandbox {
 
     pub fn snapshot(&self, source: &Source, base: &str) -> Result<String> {
         // Index determines membership (including intent-to-add). Re-read bytes and
-        // modes from disk. Excluded live paths stay at base so origin wins there.
+        // modes from disk. Live-only paths stay at base so origin wins there.
         self.git(&["read-tree", "--empty"])?;
-        let exclusions = LIVE.map(|s| format!(":(exclude){s}"));
-        let mut paths = vec!["ls-files", "-sz", "--", "."];
-        paths.extend(exclusions.iter().map(String::as_str));
-        let index = source.read(self, &paths)?;
+        let index = snapshot_entries(&source.read(self, &["ls-files", "-sz"])?, false)?;
         if records(&index).any(|s| s.starts_with(b"160000 ")) {
             return blocked(
                 "submodules_unsupported",
@@ -213,16 +232,21 @@ impl Sandbox {
                 "Remove gitlink/submodule entries before running os upgrade.",
             );
         }
-        self.feed(&["update-index", "-z", "--index-info"], &index)?;
-        let added = self
-            .cmd()
-            .env("GIT_WORK_TREE", &source.0)
-            .args(["add", "-u", "--", ":/"])
-            .output()?;
-        checked(added, "temp snapshot")?;
+        if !index.is_empty() {
+            self.feed(&["update-index", "-z", "--index-info"], &index)?;
+            let added = self
+                .cmd()
+                .env("GIT_WORK_TREE", &source.0)
+                .args(["add", "-u", "--", ":/"])
+                .output()?;
+            checked(added, "temp snapshot")?;
+        }
         let mut live = vec!["ls-tree", "-rz", base, "--"];
         live.extend(LIVE);
-        self.feed(&["update-index", "-z", "--index-info"], &self.bytes(&live)?)?;
+        let live = snapshot_entries(&self.bytes(&live)?, true)?;
+        if !live.is_empty() {
+            self.feed(&["update-index", "-z", "--index-info"], &live)?;
+        }
         self.git(&["write-tree"])
     }
 
@@ -458,8 +482,17 @@ mod tests {
         let work = Sandbox::new()?;
         let root = work.dir.path();
         let plugin = "modules/agents/pi-roam/plugins/live";
-        fs::create_dir_all(root.join(LIVE[0]))?;
-        for file in ["config", "removed", "deleted", "tool", plugin, "README.md"] {
+        let driver = "modules/agents/pi-roam/plugins/browser/driver/browser.mjs";
+        fs::create_dir_all(root.join(driver).parent().unwrap())?;
+        for file in [
+            "config",
+            "removed",
+            "deleted",
+            "tool",
+            plugin,
+            driver,
+            "README.md",
+        ] {
             fs::write(root.join(file), "base")?;
         }
         work.git(&["add", "-A"])?;
@@ -509,6 +542,9 @@ mod tests {
         assert_eq!(tree, s.snapshot(&src, &base)?);
         fs::write(root.join("config"), "later")?;
         assert_ne!(tree, s.snapshot(&src, &base)?);
+        fs::remove_file(root.join(driver))?;
+        let removed = s.snapshot(&src, &base)?;
+        assert!(s.git(&["ls-tree", &removed, driver])?.is_empty());
         assert_eq!(index, fs::read(root.join(".git/index"))?);
         assert_eq!(times, object_times()?);
         assert_eq!(objects, work.git(&["count-objects", "-v"])?);

@@ -46,7 +46,8 @@ Source and build print only the store path to stdout.
   --quiet/-q    Omit external progress
 
 The index selects paths (including git add -N). Disk supplies their contents.
-Local edits to Pi Roam plugins, .github, README.md and AGENTS.md are excluded.
+Local changes to .github, README.md, AGENTS.md and live Pi Roam plugins are
+excluded. The browser driver embedded in the standalone skill is included.
 Exit codes: 0 OK · 1 warning · 2 failed or blocked · 3 incomplete · 64 usage.";
 
 #[derive(Clone, Copy, Debug, ValueEnum, PartialEq, Eq)]

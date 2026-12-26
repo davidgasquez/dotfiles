@@ -488,3 +488,41 @@ fn combined_plan_does_not_run_nix_or_touch_checkout() -> Result<()> {
     assert!(!tmp.path().join("activated").exists());
     Ok(())
 }
+
+#[test]
+fn upgrade_includes_the_packaged_driver_but_ignores_live_siblings() -> Result<()> {
+    let (work, up, tmp, target) = setup()?;
+    let driver = "modules/agents/pi-roam/plugins/browser/driver/browser.mjs";
+    let sibling = format!("{driver}.bak");
+    let file = work.root().join(driver);
+    fs::create_dir_all(file.parent().unwrap())?;
+    fs::write(&file, "untracked")?;
+    fs::write(work.root().join(&sibling), "local")?;
+    script(
+        &target.nix,
+        &format!("if [ \"$1\" = store ]; then cp -R \"$5/.\" exported-tree; fi\n{BUILD}"),
+    )?;
+    let exported = tmp.path().join("exported-tree");
+    let run = || -> Result<_> {
+        if exported.exists() {
+            fs::remove_dir_all(&exported)?;
+        }
+        run_stage(&target, Stage::Source, true)?;
+        Ok(exported.join(driver))
+    };
+    assert!(!run()?.exists());
+    work.git(&["add", "-N", driver, &sibling])?;
+    assert_eq!(fs::read_to_string(run()?)?, "untracked");
+    assert!(!exported.join(&sibling).exists());
+    commit(&work)?;
+    assert_eq!(fs::read_to_string(run()?)?, "untracked");
+    fs::write(&file, "edited")?;
+    assert_eq!(fs::read_to_string(run()?)?, "edited");
+    fs::create_dir_all(up.root().join(driver).parent().unwrap())?;
+    fs::write(up.root().join(driver), "upstream")?;
+    commit(&up)?;
+    let err = run_stage(&target, Stage::Switch, false).unwrap_err();
+    assert_eq!(super::classify_error(err).code, "merge_conflict");
+    assert!(!tmp.path().join("activated").exists());
+    Ok(())
+}
