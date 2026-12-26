@@ -64,7 +64,34 @@
 -                local geometry=`grab_window`
 +                geometry=$(grab_window)
              fi
-@@ -308,2 +300,2 @@
+@@ -198,11 +190,23 @@
+ function grab_window() {
+-    local monitors=`hyprctl -j monitors`
+-    local clients=`hyprctl -j clients | jq -r '[.[] | select(.workspace.id | contains('$(echo $monitors | jq -r 'map(.activeWorkspace.id) | join(",")')'))]'`
++    local monitors clients boxes
++    monitors=$(hyprctl -j monitors)
++    clients=$(hyprctl -j clients)
++    clients=$(jq --argjson monitors "$monitors" '
++        ($monitors | map(.activeWorkspace?.id? | numbers)) as $workspaces
++        | [.[] | select(.workspace?.id? | numbers | IN($workspaces[]))]
++    ' <<< "$clients")
+     Print "Monitors: %s\n" "$monitors"
+     Print "Clients: %s\n" "$clients"
+     # Generate boxes for each visible window and send that to slurp
+     # through stdin
+-    local boxes="$(echo $clients | jq -r '.[] | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1]) \(.title)"' | cut -f1,2 -d' ')"
++    boxes=$(jq -r '
++        .[]
++        | select((.at | type == "array") and (.size | type == "array")
++            and (.at[0] | type == "number") and (.at[1] | type == "number")
++            and (.size[0] | type == "number") and (.size[1] | type == "number"))
++        | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"
++    ' <<< "$clients")
+     Print "Boxes:\n%s\n" "$boxes"
++    [ -n "$boxes" ] || return 1
+     slurp -r <<< "$boxes"
+ }
+@@ -308,2 +312,2 @@
  [ $CLIPBOARD -eq 0 ] && Print "Saving in: %s\n" "$SAVE_FULLPATH"
 -begin_grab $OPTION & checkRunning
 +begin_grab "$OPTION"
