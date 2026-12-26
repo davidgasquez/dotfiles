@@ -1,6 +1,6 @@
 ---
 name: borrow-skills
-description: Consult pstack and Matt Pocock's skills for the current task.
+description: Find and consult external skills for the current task.
 disable-model-invocation: true
 ---
 

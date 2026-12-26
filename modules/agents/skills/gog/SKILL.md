@@ -146,6 +146,10 @@ gog <service> <command> --help
 gog schema <service> <command> --json
 ```
 
-See the [command reference](https://github.com/openclaw/gogcli/tree/v0.49.0/docs/commands)
-and [upstream agent guide](https://github.com/openclaw/gogcli/blob/v0.49.0/docs/agent-skills.md)
-for service-specific examples.
+For service-specific examples, use the docs for the installed release.
+
+```bash
+tag=$(gog version --json | jq -r .version)
+echo "https://github.com/openclaw/gogcli/tree/$tag/docs/commands"
+echo "https://github.com/openclaw/gogcli/blob/$tag/docs/agent-skills.md"
+```

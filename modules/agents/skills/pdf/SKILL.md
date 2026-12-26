@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 - Use Poppler tools (check `pdftotext` or `pdftoppm` help) to read PDFs quickly
 - Use `pdftoppm` when layout matters or there is non-text relevant data (scanned pages, images, tables, ...)
-  - Poppler does not OCR scanned PDFs. Render pages first, then look at them id needed
+  - Poppler does not OCR scanned PDFs. Render pages first, then inspect them if needed
 - If needed, work and generate temporary files under `/tmp/pdfs/`
 
 ## Working with PDFs

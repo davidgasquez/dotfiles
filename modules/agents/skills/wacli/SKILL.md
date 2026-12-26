@@ -8,13 +8,7 @@ disable-model-invocation: true
 
 Use `wacli` only when the user explicitly asks you to interact with WhatsApp or to sync/search WhatsApp history.
 
-Read the upstream guide matching the packaged CLI version:
-
-```bash
-v=$(wacli version) && curl -fsSL "https://raw.githubusercontent.com/openclaw/wacli/v$v/.agents/skills/wacli/SKILL.md"
-```
-
-Use the installed `wacli`. Skip the guide's repo and release sections, and run `wacli <command> --help` for exact flags.
+Read the [README bundled with the installed version](guide.md) and run `wacli <command> --help` for exact flags.
 
 - Sync the local database before reading or searching messages.
 - Require an explicit recipient and message text, and confirm both before sending.

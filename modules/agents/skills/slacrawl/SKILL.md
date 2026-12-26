@@ -6,11 +6,7 @@ disable-model-invocation: true
 
 # Slacrawl
 
-Read the guide bundled with the repo-pinned package source:
-
-```bash
-cat "$(nix build --no-link --print-out-paths /etc/nixos#slacrawl.src)/.agents/skills/slacrawl/SKILL.md"
-```
+Read the [guide bundled with the installed version](guide.md).
 
 Use the installed `slacrawl` CLI with local archive data only. Skip the upstream API, MCP, git share, and repo-development guidance.
 
