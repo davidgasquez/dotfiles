@@ -1,7 +1,7 @@
 {
   lib,
   rustPlatform,
-  git,
+  gitMinimal,
   coreutils,
   ...
 }:
@@ -18,15 +18,15 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ./Cargo.lock;
-  env.OS_GIT = lib.getExe git;
+  env.OS_GIT = lib.getExe gitMinimal;
   env.OS_GIT_PATH =
     lib.makeBinPath [
-      git
+      gitMinimal
       coreutils
     ]
     + ":/run/current-system/sw/bin";
   env.OS_TIMEOUT = "${coreutils}/bin/timeout";
-  nativeCheckInputs = [ git ];
+  nativeCheckInputs = [ gitMinimal ];
   meta = {
     description = "NixOS diagnostics and safe system upgrades";
     mainProgram = "os";
