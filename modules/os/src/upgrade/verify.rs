@@ -1,7 +1,7 @@
 use super::Target;
 use crate::{
     Status,
-    doctor::{boot_files, generation, label, query},
+    doctor::{boot_files, generation, label, query, stale_commands},
 };
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fmt::Write, path::Path, time::Duration};
@@ -193,38 +193,6 @@ impl Baseline {
     }
 }
 
-// Only suggest restarting a command if a live executable exactly matches its
-// old profile entry and the new profile resolves that name to another file.
-fn stale_commands(old: &Path, new: &Path) -> Vec<String> {
-    if old == new {
-        return Vec::new();
-    }
-    crate::doctor::running_executables(false)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|exe| changed_command(old, new, exe))
-        .collect()
-}
-
-fn changed_command(old: &Path, new: &Path, exe: &Path) -> Option<String> {
-    let name = exe.file_name()?.to_str()?;
-    if !name
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b"-._+".contains(&b))
-    {
-        return None;
-    }
-    for dir in ["etc/profiles/per-user/david/bin", "sw/bin"] {
-        let entry = Path::new(dir).join(name);
-        if old.join(&entry).canonicalize().is_ok_and(|p| p == exe)
-            && new.join(&entry).canonicalize().is_ok_and(|p| p != exe)
-        {
-            return Some(name.to_string());
-        }
-    }
-    None
-}
-
 fn new_failures<'a>(before: &'a Units, after: &'a Units) -> Vec<&'a str> {
     after.difference(before).map(|name| label(name)).collect()
 }
@@ -242,7 +210,11 @@ fn reboot_changes(boot: &Path, system: &Path) -> Option<Vec<&'static str>> {
 // Nix appends a colored size column. Keep only the package and version change.
 fn package_changes(diff: &str) -> Vec<String> {
     diff.lines()
-        .map(|s| s.split(',').next().unwrap_or_default())
+        // A version list may contain commas on either side of the arrow.
+        .map(|line| match line.rsplit_once(", ") {
+            Some((change, size)) if change.contains('→') && size.contains(' ') => change,
+            _ => line,
+        })
         .filter(|s| s.contains('→'))
         .map(|s| super::git::display(s.as_bytes()))
         .collect()
@@ -284,27 +256,17 @@ mod tests {
     }
 
     #[test]
-    fn restart_requires_an_exact_old_profile_match() -> std::io::Result<()> {
-        let dir = tempfile::tempdir()?;
-        let old = dir.path().join("old");
-        let new = dir.path().join("new");
-        for root in [&old, &new] {
-            fs::create_dir_all(root.join("sw/bin"))?;
-            fs::write(root.join("sw/bin/editor"), "")?;
-        }
-        let exe = old.join("sw/bin/editor").canonicalize()?;
-        assert_eq!(changed_command(&old, &new, &exe).as_deref(), Some("editor"));
-        assert_eq!(changed_command(&old, &old, &exe), None);
-        assert_eq!(
-            changed_command(&old, &new, Path::new("/other/editor")),
-            None
-        );
-        Ok(())
-    }
-
-    #[test]
     fn only_version_changes() {
-        let diff = "git: 1 → 2, \x1b[31m5 MiB\nfoo: +4 MiB\nbar: ∅ → 2";
-        assert_eq!(super::package_changes(diff), ["git: 1 → 2", "bar: ∅ → 2"]);
+        let diff = "git: 1 → 2, \x1b[31m5 MiB\nfoo: +4 MiB\nbar: ∅ → 2\nlib: 1, 2 → 3, 4, -2 KiB\nother: 1 → 2, 3\nbaz: 1, 2 → 3";
+        assert_eq!(
+            super::package_changes(diff),
+            [
+                "git: 1 → 2",
+                "bar: ∅ → 2",
+                "lib: 1, 2 → 3, 4",
+                "other: 1 → 2, 3",
+                "baz: 1, 2 → 3"
+            ]
+        );
     }
 }

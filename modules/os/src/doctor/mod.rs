@@ -8,7 +8,7 @@ mod package;
 mod probes;
 mod services;
 
-pub(crate) use package::running_executables;
+pub(crate) use package::stale_commands;
 pub(crate) use probes::{boot_files, generation, owner, query};
 pub(crate) use services::label;
 
