@@ -19,25 +19,27 @@ const home = homedir();
 const profile = join(process.env.XDG_CONFIG_HOME || join(home, '.config'), 'google-chrome');
 const extension = 'mmlmfjhmonkocbjadbfplnigmagldckm';
 
-async function connect() {
+async function connect(name) {
   if (!existsSync(join(profile, 'Default/Extensions', extension)))
     throw new DriverError(`Install the Playwright Extension in Chrome Default: https://chromewebstore.google.com/detail/playwright-extension/${extension}`);
   if (!existsSync(join(profile, 'SingletonSocket'))) throw new DriverError('Open Google Chrome first.');
   const saved = spawnSync(secretTool, ['lookup', ...key], { encoding: 'utf8', timeout: 5000 });
   const token = saved.stdout?.trim().replace(/^PLAYWRIGHT_MCP_EXTENSION_TOKEN=/, '');
-  if (token && !/^[\w-]{43}$/.test(token)) throw new DriverError('Invalid pairing. Run browser.mjs pair again.');
-  const group = 'Agent · ' + randomUUID().slice(0, 6);
-  console.log(group, token ? 'Connecting…' : 'Approve in Chrome. Leave the selection empty for a new tab.');
+  if (saved.error || (saved.status !== 0 && saved.stderr?.trim()))
+    throw new DriverError('Cannot read the desktop keyring. Check that it is unlocked.');
+  if (!token || !/^[\w-]{43}$/.test(token)) throw new DriverError('Missing or invalid pairing. Run browser.mjs pair in a private terminal.');
+  const group = name ? `Agent · ${name}` : 'Agent';
+  console.log(group, 'Connecting…');
   const url = new URL('extension://chrome/Default');
   url.searchParams.set('userDataDir', profile);
   url.searchParams.set('executablePath', join('/etc/profiles/per-user', userInfo().username, 'bin/google-chrome-stable'));
   return chromium.connectOverCDP(url.href, {
-    noDefaults: true, timeout: token ? 15000 : 120000,
+    noDefaults: true, timeout: 15000,
     headers: {
       'x-playwright-extension-client-name': group,
       'x-playwright-extension-tab-group-title': group,
       'x-playwright-extension-background': 'true',
-      ...(token && { 'x-playwright-extension-token': token }),
+      'x-playwright-extension-token': token,
     },
   });
 }
@@ -131,18 +133,22 @@ async function session(browser) {
   }
 }
 
-const option = process.argv[2];
-if (option === 'pair') {
+const [option, ...args] = process.argv.slice(2);
+const name = args[0]?.trim();
+const named = option === '--name' && args.length === 1 && name && name.length <= 40 && !/[\p{Cc}\p{Cf}]/u.test(name);
+if (option === 'pair' && !args.length) {
   if (!process.stdin.isTTY) {
     console.error('Pair from a private terminal.');
     process.exit(1);
   }
   console.log('Paste the token line from Playwright Extension → Manage clients.');
   process.exitCode = spawnSync(secretTool, ['store', '--label=Playwright Extension', ...key], { stdio: 'inherit' }).status ?? 1;
-} else if (option) {
+} else if (option !== undefined && !named) {
+  console.log('Usage: browser.mjs [--name "Short task name"] | pair');
   console.log(help);
+  if (option !== '--help') process.exitCode = 1;
 } else {
-  try { await session(await connect()); }
+  try { await session(await connect(name)); }
   catch (error) {
     // Playwright diagnostics can contain the extension token, URLs or form values.
     console.error(error instanceof DriverError ? error.message : 'Chrome connection failed. Check the extension and pairing.');
