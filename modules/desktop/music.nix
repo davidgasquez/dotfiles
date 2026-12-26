@@ -74,6 +74,11 @@ in
     { config, ... }:
     let
       inherit (config.xdg.userDirs) music;
+      extensionsDir = "${music}/Bitwig Studio/Extensions";
+      presetRoots = lib.concatStringsSep ":" [
+        "${music}/Bitwig Studio/Library"
+        "${music}/.BitwigStudio/installed-packages"
+      ];
     in
     {
       home.packages = with pkgs; [
@@ -85,7 +90,17 @@ in
             --prefix CLAP_PATH : ${lib.escapeShellArg "${config.home.profileDirectory}/lib/clap"}
           ln -s ${bitwig-studio}/share "$out/share"
         '')
-        bitwigAgent
+        # Match Bitwig Studio's Music-based user home and Nix installation layout.
+        (runCommand "bitwig-agent-${bitwigAgent.version}" { nativeBuildInputs = [ makeWrapper ]; } ''
+          for bin in bitwig-agent bitwig-agent-mcp; do
+            makeWrapper "${bitwigAgent}/bin/$bin" "$out/bin/$bin" \
+              --set-default BITWIG_INSTALLATION_ROOT ${lib.escapeShellArg "${bitwig-studio}/libexec"} \
+              --set-default BITWIG_LOG_PATH ${lib.escapeShellArg "${music}/.BitwigStudio/log/BitwigStudio.log"} \
+              --set-default BITWIG_PRESET_ROOTS ${lib.escapeShellArg presetRoots}
+          done
+          makeWrapper "${bitwigAgent}/bin/bitwig-agent-install" "$out/bin/bitwig-agent-install" \
+            --add-flag ${lib.escapeShellArg "--destination=${extensionsDir}"}
+        '')
         qpwgraph
 
         surge-xt
@@ -96,7 +111,7 @@ in
         lsp-plugins
       ];
 
-      home.file."${music}/Bitwig Studio/Extensions/BitwigAgent.bwextension".source = pkgs.fetchurl {
+      home.file."${extensionsDir}/BitwigAgent.bwextension".source = pkgs.fetchurl {
         url = "${agentRelease}/BitwigAgent.bwextension";
         hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
       };

@@ -13,7 +13,6 @@
     ../../modules/desktop
   ];
 
-  networking.hostName = "zephyr";
   boot.loader.limine.style.interface.resolution = "2560x1600";
 
   programs.steam.package = pkgs.steam.override {
@@ -22,9 +21,6 @@
       unset MESA_VK_DEVICE_SELECT
     '';
   };
-
-  programs.gamemode.enable = true;
-  users.users.david.extraGroups = [ "gamemode" ];
 
   services.tlp.enable = false;
   services.asusd.asusdConfig.text = ''
@@ -107,12 +103,10 @@
   systemd.services.upower.restartTriggers = [
     config.environment.etc."UPower/UPower.conf".source
   ];
-  services.fwupd.enable = true;
   systemd.services.nix-gc.unitConfig.ConditionACPower = true;
 
   # With mutable users this seeds the account at creation. Later changes use passwd.
   users.users.david.hashedPasswordFile = "/var/lib/secrets/david-password-hash";
 
-  home-manager.users.david.imports = [ ./home.nix ];
   system.stateVersion = "26.05";
 }

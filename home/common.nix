@@ -1,5 +1,6 @@
 {
   inputs,
+  lib,
   osConfig,
   pkgs,
   ...
@@ -23,6 +24,7 @@
 
   manual.manpages.enable = osConfig.documentation.enable;
 
+  home.stateVersion = lib.mkDefault osConfig.system.stateVersion;
   home.packages = with pkgs; [
     bat
     gnumake

@@ -85,7 +85,7 @@ async function session(browser) {
     if (!page) throw new DriverError('Choose a tab with inspect NUMBER.');
     if (verb === 'screenshot') {
       const file = join(tmpdir(), `browser-${randomUUID()}.jpg`);
-      writeFileSync(file, await driver.screenshot({ page }), { encoding: 'base64', mode: 0o600, flag: 'wx' });
+      writeFileSync(file, await driver.screenshot({ page }), { mode: 0o600, flag: 'wx' });
       return console.log(file);
     }
     if (['inspect', 'find', 'more'].includes(verb)) {

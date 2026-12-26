@@ -19,11 +19,8 @@ let
   '';
 in
 {
+  system.autoUpgrade.dates = "03,09,15,21:15";
   # OnBootSec also covers missed calendar runs, including repeated boots.
-  system.autoUpgrade = {
-    dates = "03,09,15,21:15";
-    persistent = false;
-  };
   systemd.timers.nixos-upgrade.timerConfig.OnBootSec = "90s";
   systemd.services.nixos-upgrade = {
     # Wait for Wi-Fi in the background, before taking the deployment lock.

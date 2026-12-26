@@ -81,10 +81,7 @@ in
       };
       "group/tray-expander" = {
         orientation = "inherit";
-        drawer = {
-          transition-duration = 300;
-          children-class = "tray-group-item";
-        };
+        drawer.transition-duration = 300;
         modules = [
           "custom/expand-icon"
           "tray"
@@ -148,7 +145,6 @@ in
         min-width: 10px;
       }
       #submap { background: @accent; color: @base; padding: 0 12px; }
-      #wireplumber.muted { color: @subtext0; }
     '';
   };
 }

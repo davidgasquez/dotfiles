@@ -3,19 +3,26 @@ import { randomUUID } from 'node:crypto';
 export class DriverError extends Error {}
 
 const timeout = 8_000;
+const timedOut = 'Chrome timed out. Inspect before continuing.';
 const limit = 12_000;
 const fields = 'input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], [role=searchbox], [role=combobox], [role=spinbutton]';
 const sensitive = 'input[type=password], [autocomplete*=password i], [autocomplete*=one-time-code i], [autocomplete*=cc- i], input[name*=otp i], input[name*=cvc i], input[name*=cardnumber i]';
 const keys = new Set(['Enter', 'Tab', 'Shift+Tab', 'Escape', 'Space', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 // These Playwright operations have no timeout option.
-async function bounded(operation, ms = timeout) {
+async function bounded(operation, ms = timeout, message = timedOut) {
   let timer;
   try {
     return await Promise.race([operation, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new DriverError('Chrome timed out. Inspect before continuing.')), ms);
+      timer = setTimeout(() => reject(new DriverError(message)), ms);
     })]);
   } finally { clearTimeout(timer); }
+}
+
+function remaining(deadline, message = timedOut) {
+  const ms = deadline - Date.now();
+  if (ms <= 0) throw new DriverError(message);
+  return ms;
 }
 
 function webUrl(url) {
@@ -28,21 +35,25 @@ function webUrl(url) {
 // Resolve them first: the final page snapshot must own Playwright's latest refs.
 async function editors(page, clean) {
   const deadline = Date.now() + 3000;
+  const expired = 'Editor scan timed out. Inspect again.';
   const refs = new Set();
   // Playwright may inline a nameless contenteditable's text into its parent.
   const inlined = new Set();
   for (const frame of page.frames()) {
+    const budget = remaining(deadline, expired);
     const areas = frame.locator('[contenteditable]:not([contenteditable=false]), input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week],[role])');
-    for (const area of await areas.all()) {
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new DriverError('Editor scan timed out. Inspect again.');
+    for (const area of await bounded(areas.all(), budget, expired)) {
+      const scan = Math.min(300, remaining(deadline, expired));
       let nodes;
       try {
-        nodes = await area.ariaSnapshotJSON({ mode: 'ai', timeout: Math.min(300, remaining) });
+        nodes = await area.ariaSnapshotJSON({ mode: 'ai', timeout: scan });
       } catch {
         // A detached editor must not spoil a whole inspection. Never fall
         // through to a raw page snapshot if we missed a still-visible field.
-        if (await area.isVisible()) throw new DriverError('Could not mask a visible editor. Inspect again.');
+        const check = Math.min(300, remaining(deadline, expired));
+        if (await bounded(area.isVisible(), check, expired)) {
+          throw new DriverError('Could not mask a visible editor. Inspect again.');
+        }
         continue;
       }
       for (const node of nodes) {
@@ -96,20 +107,35 @@ export function createDriver(context) {
   // Playwright’s closeTabsOnDisconnect also closes personal tabs dragged into
   // the group. Track only our fresh tab, newPage results and their popups.
   const owned = new WeakSet();
-  let creating;
+  const closing = new WeakMap();
+  const creating = new Set();
+  let session = 0;
   function own(page) {
-    if (owned.has(page)) return;
-    owned.add(page);
-    page.on('popup', own);
+    if (!owned.has(page)) {
+      owned.add(page);
+      page.on('popup', own);
+    }
+    return page;
+  }
+  async function closeTab(page) {
+    if (!owned.has(page) || !context.pages().includes(page) || page.isClosed()) return;
+    if (!closing.has(page)) {
+      closing.set(page, bounded(page.close(), 3_000)
+        .then(() => owned.delete(page))
+        .finally(() => closing.delete(page)));
+    }
+    return closing.get(page);
   }
   const initial = context.pages();
   if (initial.length === 1 && initial[0].url() === 'about:blank') own(initial[0]);
 
   async function cleanup() {
-    await creating?.catch(() => undefined);
-    const tabs = context.pages().filter(page => owned.has(page) && !page.isClosed());
-    const results = await Promise.allSettled(tabs.map(page => page.close()));
-    return results.every(result => result.status === 'fulfilled');
+    session++;
+    // Leave time for tab closes and the disconnect inside the CLI's five-second limit.
+    if (creating.size) await bounded(Promise.allSettled(creating), 1_000).catch(() => {});
+    const allCreated = creating.size === 0;
+    const results = await Promise.allSettled(context.pages().map(closeTab));
+    return allCreated && results.every(result => result.status === 'fulfilled');
   }
 
   function live(id) {
@@ -197,21 +223,26 @@ export function createDriver(context) {
     const navigation = { timeout: 15_000, waitUntil: 'domcontentloaded' };
     switch (kind) {
       case 'new': {
+        const started = session;
+        const ready = context.newPage().then(own).finally(() => creating.delete(ready));
+        creating.add(ready);
         let tab;
         try {
-          creating = context.newPage();
-          tab = await creating;
-          own(tab);
-        } finally { creating = undefined; }
+          tab = await bounded(ready);
+          if (started !== session) throw new DriverError('Session closed before the new tab opened.');
+        } catch (error) {
+          // A timeout cannot cancel Playwright's request. Never navigate its late result.
+          ready.then(closeTab).catch(() => {});
+          throw error;
+        }
         try {
           live(id);
+          if (!context.pages().includes(tab) || tab.isClosed()) throw new DriverError('New tab no longer shared.');
           await tab.goto(url, navigation);
           check(tab.url());
         } catch (error) {
-          if (context.pages().includes(tab) && !tab.isClosed()) {
-            try { await bounded(tab.close()); }
-            catch { throw new DriverError('Navigation failed and the new tab could not be closed. Check Chrome.'); }
-          }
+          try { await closeTab(tab); }
+          catch { throw new DriverError('Navigation failed and the new tab could not be closed. Check Chrome.'); }
           throw error;
         }
         break;
@@ -234,21 +265,23 @@ export function createDriver(context) {
     const page = live(id);
     const { generation } = pages.get(page);
     const frames = page.frames();
+    const deadline = Date.now() + timeout;
     for (const frame of frames) {
       const path = URL.parse(frame.url())?.pathname ?? '';
       // Word boundaries miss paths like /user_login, /signinV2 and /checkout2.
       const decoded = path.replace(/%([a-f0-9]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
         .replace(/([a-z])([A-Z])/g, '$1-$2');
+      const budget = remaining(deadline);
       if (/log[-_ ]?in|sign[-_ ]?in|pass[-_ ]?word|check[-_ ]?out|payment|mfa|2fa|(?:^|[^a-z])otp/i.test(decoded) ||
-          await frame.locator(`:is(${sensitive}):visible`).count()) {
+          await bounded(frame.locator(`:is(${sensitive}):visible`).count(), budget)) {
         throw new DriverError('Screenshots are disabled on sign-in, verification or payment screens.');
       }
     }
-    const jpeg = await page.screenshot({ type: 'jpeg', quality: 70, fullPage: false, scale: 'css', timeout,
+    const jpeg = await page.screenshot({ type: 'jpeg', quality: 70, fullPage: false, scale: 'css', timeout: remaining(deadline),
       mask: frames.map(frame => frame.locator(fields)) });
     live(id);
     if (generation !== pages.get(page).generation || frames.length !== page.frames().length) throw new DriverError('Frames changed. Try again.');
-    return jpeg.toString('base64');
+    return jpeg;
   }
 
   return { tabs, inspect, act, screenshot, cleanup };

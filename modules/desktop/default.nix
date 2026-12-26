@@ -9,7 +9,6 @@ let
 in
 {
   imports = [
-    ../agents/llama-cpp.nix
     ./boot.nix
     ./music.nix
     ./update.nix
@@ -40,9 +39,13 @@ in
   };
   systemd.services.NetworkManager-wait-online.enable = false;
   services.resolved.enable = true;
+  services.fwupd.enable = true;
   hardware.bluetooth.enable = true;
   console.keyMap = "es";
-  users.users.david.extraGroups = [ "networkmanager" ];
+  users.users.david.extraGroups = [
+    "networkmanager"
+    "gamemode"
+  ];
   programs.nix-ld.enable = true;
   programs.gdk-pixbuf.modulePackages = [ pkgs.librsvg ];
 
@@ -74,7 +77,7 @@ in
     enable = true;
     extensions = [
       "olhelnoplefjdmncknfphenjclimckaf"
-      "clngdbkpkpeebahjckkjfobafhncgmne"
+      "clngdbkpkpeebahjckkjfobafhncgmne" # Stylus, with a manual backup in stylus.json
       "ddkjiahejlhfcafbddmgiahcphecmpfh"
       "ghmbeldphafepmbegfdlkpapadhbakde"
     ];
@@ -118,6 +121,7 @@ in
     extraPackages = [ pkgs.gamescope ];
   };
   programs.gamescope.enable = true;
+  programs.gamemode.enable = true;
 
   environment.sessionVariables.GTK_IM_MODULE = "simple";
 

@@ -141,12 +141,14 @@ test('a blank group can open a fresh tab, then dispatch typed actions to the int
   assert.deepEqual(f.calls.map(c => c[0]), ['back', 'e2.hover', 'e2.fill', 'e2.selectOption', 'e2.press', 'press', 'wheel', 'wait:complete']);
 });
 
-test('screenshots mask every frame, stay viewport JPEGs and refuse sensitive screens and navigation races', async () => {
+test('screenshots mask every frame, return viewport JPEG Buffers directly and refuse sensitive screens and navigation races', async () => {
   const f = fixture();
   const [tab] = await f.tabs();
   const child = fixture().tab;
   f.tab.children.push(child);
-  assert.equal(await f.screenshot(tab), Buffer.from('JPEG').toString('base64'));
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9]);
+  f.tab.screenshot = async options => { f.calls.push(options); return bytes; };
+  assert.strictEqual(await f.screenshot(tab), bytes);
   const [options] = f.calls;
   assert.equal(options.type, 'jpeg');
   assert.equal(options.fullPage, false);
@@ -200,6 +202,10 @@ test('new tab failure does not leak tabs or block later creation and cleanup', a
   f.context.newPage = async () => { throw new Error('creation failed'); };
   await assert.rejects(open(), /creation failed/);
   assert.equal(await f.cleanup(), true);
+  const moved = fixture('about:blank').tab;
+  f.context.newPage = async () => moved;
+  await assert.rejects(open(), /no longer shared/);
+  assert.equal(moved.url(), 'about:blank');
   f.context.newPage = async () => {
     const next = f.add('about:blank');
     next.goto = async () => { next.url = () => 'chrome://settings/'; };
@@ -223,7 +229,6 @@ test('screenshots refuse sensitive URL variants including inside frames', async 
 test('hung titles and untargeted key and wheel events have local deadlines', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture();
-  const hang = () => new Promise(() => {});
   f.tab.title = hang;
   const tabs = f.tabs();
   t.mock.timers.tick(1000);
@@ -235,4 +240,132 @@ test('hung titles and untargeted key and wheel events have local deadlines', asy
     t.mock.timers.tick(8000);
     await assert.rejects(pending, /timed out/);
   }
+});
+
+// Drain pending Playwright continuations before advancing the mock clock.
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const hang = () => new Promise(() => {});
+
+test('editor and screenshot scans fail closed and share deadlines across frames', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const f = fixture();
+  const [tab] = await f.tabs();
+  f.tab.ariaSnapshotJSON = async () => { f.calls.push('snapshot'); return f.tab.tree; };
+  const detached = { ariaSnapshotJSON: async () => { throw Error('detached'); }, isVisible: hang };
+  f.tab.locator = () => ({ all: async () => [detached] });
+  const visible = f.inspect(tab);
+  await flush();
+  t.mock.timers.tick(300);
+  await assert.rejects(visible, /Editor scan timed out/);
+
+  const child = fixture().tab;
+  f.tab.children = [child];
+  child.locator = () => ({ all: hang, count: hang });
+  for (const [run, method, ms] of [[f.inspect, 'all', 3000], [f.screenshot, 'count', 8000]]) {
+    const slow = Promise.withResolvers();
+    f.tab.locator = () => ({ [method]: () => slow.promise });
+    const pending = run(tab);
+    t.mock.timers.tick(ms - 100);
+    slow.resolve(method === 'all' ? [] : 0);
+    await flush();
+    t.mock.timers.tick(100);
+    await assert.rejects(pending, /timed out/);
+  }
+  assert.deepEqual(f.calls, []);
+
+  f.tab.children = [];
+  f.tab.locator = () => ({ count: async () => { t.mock.timers.tick(250); return 0; } });
+  await f.screenshot(tab);
+  assert.equal(f.calls[0].timeout, 7750);
+});
+
+async function pendingTab(f, tab) {
+  const request = Promise.withResolvers();
+  f.context.newPage = () => request.promise;
+  const view = await f.inspect(tab);
+  const opening = f.act({ ...tab, ...view, action: { kind: 'new', url: 'https://example.test' } });
+  return { ...request, opening, view };
+}
+
+test('cleanup waits briefly for new tabs, never navigating a late result or closing a personal tab', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture('about:blank');
+  const closed = [];
+  f.add('https://example.test/personal');
+  for (const page of f.pages) page.close = async () => { closed.push(page); };
+  const [blank, personal] = await f.tabs();
+  const first = await pendingTab(f, blank);
+  t.mock.timers.tick(8000);
+  await assert.rejects(first.opening, /timed out/);
+  await assert.rejects(f.act({ ...blank, ...first.view, action: { kind: 'back' } }), /Stale snapshot/);
+  const cleaning = f.cleanup();
+  t.mock.timers.tick(1000);
+  assert.equal(await cleaning, false);
+  assert.deepEqual(closed, [f.tab]);
+
+  const late = f.add('about:blank');
+  late.close = async () => { closed.push(late); };
+  first.resolve(late);
+  await flush();
+  assert.equal(late.url(), 'about:blank');
+  assert.deepEqual(closed, [f.tab, late]);
+
+  const concurrent = await pendingTab(f, personal);
+  const cleanup = f.cleanup();
+  const tab = f.add('about:blank');
+  tab.close = async () => { closed.push(tab); };
+  concurrent.resolve(tab);
+  await assert.rejects(concurrent.opening, DriverError);
+  assert.equal(await cleanup, true);
+  assert.equal(tab.url(), 'about:blank');
+  assert.deepEqual(closed, [f.tab, late, tab]);
+});
+
+test('late tab cleanup retries failed closes and skips tabs moved out of the group', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  const [personal] = await f.tabs();
+  const expired = async () => {
+    const request = await pendingTab(f, personal);
+    t.mock.timers.tick(8000);
+    await assert.rejects(request.opening, /timed out/);
+    return request;
+  };
+  (await expired()).reject(Error('disconnected'));
+  assert.equal(await f.cleanup(), true);
+
+  const quick = await expired();
+  const tab = f.add('about:blank');
+  const close = t.mock.fn(async () => {});
+  tab.close = close;
+  quick.resolve(tab);
+  assert.equal(await f.cleanup(), true);
+  assert.equal(close.mock.callCount(), 1);
+
+  const retry = await expired();
+  const flaky = f.add('about:blank');
+  let attempts = 0;
+  flaky.close = async () => { if (++attempts === 1) throw Error('busy'); };
+  retry.resolve(flaky);
+  await flush();
+  assert.equal(attempts, 1);
+  assert.equal(await f.cleanup(), true);
+  assert.equal(attempts, 2);
+
+  const moved = await expired();
+  const detached = f.add('about:blank');
+  detached.close = close;
+  f.pages.pop();
+  moved.resolve(detached);
+  assert.equal(await f.cleanup(), true);
+  assert.equal(close.mock.callCount(), 1);
+
+  const stuck = await expired();
+  const hanging = f.add('about:blank');
+  hanging.close = hang;
+  stuck.resolve(hanging);
+  await flush();
+  const cleaning = f.cleanup();
+  t.mock.timers.tick(3000);
+  assert.equal(await cleaning, false);
 });

@@ -95,6 +95,7 @@
   system.autoUpgrade = {
     enable = true;
     upgrade = false;
+    persistent = false;
     # Use the same build for the comparison, boot and switch.
     flags = lib.mkForce [
       "--store-path"

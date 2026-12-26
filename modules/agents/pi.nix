@@ -26,9 +26,10 @@ in
     mutableSettings = true;
     settings = {
       defaultProvider = "openai";
-      defaultModel = "gpt-6.3-astra";
+      defaultModel = config.programs.codex.settings.model;
       defaultThinkingLevel = "high";
       defaultTools = [ "+codemode" ];
+      extensions = [ "-builtin:llama.cpp" ];
       packages = [
         "npm:pi-web-access"
         "npm:@gotgenes/pi-anthropic-auth"

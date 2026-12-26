@@ -1,7 +1,6 @@
 {
   imports = [ ./hardware.nix ];
 
-  networking.hostName = "tau";
   networking.nameservers = [
     "1.1.1.1"
     "1.0.0.1"
@@ -10,7 +9,6 @@
   documentation.enable = false;
   fonts.fontconfig.enable = false;
   system.stateVersion = "26.11";
-  home-manager.users.david.imports = [ ./home.nix ];
 
   systemd.oomd = {
     enableSystemSlice = true;
@@ -57,7 +55,6 @@
 
   system.autoUpgrade = {
     dates = "03:00";
-    persistent = false;
     randomizedDelaySec = "15min";
     allowReboot = true;
     rebootWindow = {

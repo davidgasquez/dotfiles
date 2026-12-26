@@ -200,7 +200,6 @@ in
         {
           pkg = extensions.obsidianPlugins.git-file-explorer-colors;
           settings = {
-            folderColoring = true;
             modifiedColor = "#e5c890";
             newColor = "#a6d189";
           };
@@ -208,11 +207,8 @@ in
         {
           pkg = extensions.obsidianPlugins.obsidian-git;
           settings = {
-            autoBackupAfterFileChange = false;
             autoPullInterval = 5;
             autoPullOnBoot = true;
-            autoPushInterval = 0;
-            autoSaveInterval = 0;
             changedFilesInStatusBar = true;
             commitMessageScript = toString commitMessage;
             hunks = {

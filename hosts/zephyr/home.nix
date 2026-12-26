@@ -36,8 +36,6 @@ let
   };
 in
 {
-  home.stateVersion = "26.05";
-
   services.poweralertd.enable = true;
 
   home.sessionVariables = {
@@ -128,7 +126,6 @@ in
       drawer = {
         transition-duration = 200;
         transition-left-to-right = false;
-        children-class = "battery-action";
       };
       modules = [
         "battery"
@@ -169,26 +166,18 @@ in
     };
   };
   programs.waybar.style = lib.mkAfter ''
-    #battery, #backlight {
+    #battery-controls, #backlight {
       background: @surface0;
       border-radius: 4px;
       color: @subtext0;
       margin-right: 4px;
-      padding: 0 8px;
     }
+    #battery, #backlight, #custom-battery-full-charge { padding: 0 8px; }
     #battery:hover, #backlight:hover { color: @accent; }
-    #battery-controls {
-      background: @surface0;
-      border-radius: 4px;
-      margin-right: 4px;
-    }
-    #battery-controls #battery { margin-right: 0; }
     #custom-battery-full-charge {
       background: @surface1;
       border-radius: 3px;
-      color: @subtext0;
       margin: 2px 0 2px 2px;
-      padding: 0 8px;
     }
     #custom-battery-full-charge:hover { background: @accent; color: @crust; }
     #battery.warning { color: @yellow; }

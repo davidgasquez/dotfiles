@@ -29,11 +29,8 @@ in
 
   fileSystems = {
     "/".options = [ "noatime" ];
-    # Override the generated ESP masks on this host only. Zephyr uses Disko's umask.
-    "/boot".options = lib.mkForce [
-      "fmask=0077"
-      "dmask=0077"
-    ];
+    # Override the masks in hardware-configuration.nix.
+    "/boot".options = lib.mkForce [ "umask=0077" ];
 
     "/mnt/sandbox" = {
       device = "/dev/disk/by-uuid/2DC244C63A30DA61";
@@ -47,8 +44,6 @@ in
       ];
     };
   };
-
-  networking.hostName = "helix";
 
   networking.networkmanager = {
     connectionConfig."ipv4.dad-timeout" = 200;
@@ -75,8 +70,6 @@ in
       LargeReceiveOffload = false;
     };
   };
-
-  home-manager.users.david.imports = [ ./home.nix ];
 
   system.stateVersion = "26.05";
 }

@@ -56,12 +56,8 @@ in
       removeAgentCreditsOnMerge = true;
       idleCompaction = "beforeCacheExpires";
       backgroundCompactionEnabled = true;
-      threadGroupsEnabled = false;
-      guestSharingEnabled = false;
-      workflowsEnabled = false;
       agentFeedback.mode = "off";
       autoResumeLimitedThreads = true;
-      promptSuggestionsEnabled = true;
       defaultModelSelection = {
         instanceId = "codex";
         inherit (codex) model;

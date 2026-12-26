@@ -57,6 +57,10 @@
             inputs.home-manager.nixosModules.home-manager
             ./hosts/common.nix
             ./hosts/${name}/configuration.nix
+            {
+              networking.hostName = name;
+              home-manager.users.david.imports = [ ./hosts/${name}/home.nix ];
+            }
           ];
         };
     in

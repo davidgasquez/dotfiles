@@ -108,6 +108,8 @@ in
         "${config.gtk.iconTheme.package}/share/icons/${config.gtk.iconTheme.name}"
         "${config.gtk.iconTheme.package}/share/icons/Papirus"
         "${config.xdg.dataHome}/icons/hicolor"
+        "${config.home.profileDirectory}/share/icons/hicolor"
+        "/run/current-system/sw/share/icons/hicolor"
       ];
       default-timeout = 12000;
       "urgency=critical" = {
