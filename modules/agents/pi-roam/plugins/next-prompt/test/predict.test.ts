@@ -37,6 +37,15 @@ function scan(items: EntryRecord[]): Pick<RunEndApi, "entries"> {
   } };
 }
 
+it("keeps both ends of a long request and reply inside their original budgets", () => {
+  const long = "start " + "x".repeat(2000) + " only on mobile";
+  const request = { ...user, model: [{ role: "user", timestamp: 0, content: ["sender", "chat", long, "file"].map(fauxText) }] } as EntryRecord;
+  const reply = { ...answer, model: [fauxAssistantMessage(long)] } as unknown as EntryRecord;
+  const result = excerpt([reply, request], "A");
+  assert.deepEqual(result.map(line => line.text.length), [800, 1800]);
+  for (const line of result) assert.match(line.text, /^start x+ \[…] x+ only on mobile$/);
+});
+
 it("finds the user beyond 128 entries without forwarding agent updates or tool history", async () => {
   const final = { ...answer, id: 190 as EntryId };
   const tools = Array.from({ length: 187 }, (_, i) => ({
@@ -83,7 +92,7 @@ it("stops at a reset, plugin input, cancellation or another person's message", a
 it("requests low thinking on the exact supplied model in one separate, tool-free request", async () => {
   let count = 0;
   const signal = new AbortController().signal;
-  const text = await predict({ model, thinking: "low", models: { async completeSimple(selected, context, options) {
+  const { text } = await predict({ model, thinking: "low", models: { async completeSimple(selected, context, options) {
     count++;
     assert.equal(selected, model);
     assert.equal(options?.signal, signal);
@@ -105,7 +114,7 @@ it("allows a concrete follow-up after completion but doesn't manufacture a fallb
     { role: "assistant" as const, text: "Fixed the sidebar. I only tested on desktop." },
   ];
   for (const [raw, expected] of [
-    ["can you check it on mobile?", "can you check it on mobile?"],
+    ["can you check it on mobile?", "can you check it on mobile?"], ["and mobile?", "and mobile?"], ["fix it", "fix it"],
     ["what’s next?", ""], ["thanks!", ""], ["yes", ""], ["NONE", ""], [thread[0]!.text, ""],
   ] as const) {
     let calls = 0;
@@ -114,7 +123,7 @@ it("allows a concrete follow-up after completion but doesn't manufacture a fallb
       assert.equal(context.messages[0]?.content, JSON.stringify(thread));
       return fauxAssistantMessage(raw);
     } } }, thread, new AbortController().signal);
-    assert.equal(result, expected);
+    assert.deepEqual(result, { text: expected, outcome: expected ? "ready" : raw === "NONE" ? "none" : "filtered" });
     assert.equal(calls, 1);
   }
 });
@@ -149,10 +158,11 @@ it("uses the minimum mandatory level without changing models", async () => {
 
 it("drops a late reply even when the provider ignores cancellation", async () => {
   const ctl = new AbortController();
-  assert.equal(await predict({ model, thinking: "low", models: { async completeSimple() {
+  const { text } = await predict({ model, thinking: "low", models: { async completeSimple() {
     ctl.abort();
     return fauxAssistantMessage("apply it");
-  } } }, [...lines], ctl.signal), "");
+  } } }, [...lines], ctl.signal);
+  assert.equal(text, "");
 });
 
 it("declines empty, unsafe and malformed predictions", () => {

@@ -5,5 +5,5 @@
   "title": "Background Tasks",
   "description": "Auto Title names new sessions. Next Prompt suggests editable follow-ups. Both use the same background model.",
   "icon": "reply",
-  "requires": ["pi.harness", "pi.sessions", "pi.preferences", "pi.providers", "pi.transcript"]
+  "requires": ["pi.coding", "pi.harness", "pi.sessions", "pi.preferences", "pi.providers", "pi.transcript"]
 }

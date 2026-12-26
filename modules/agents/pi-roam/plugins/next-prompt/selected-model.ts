@@ -14,7 +14,7 @@ import { type Config, Selection } from "./config.ts";
 // Interface slots are keyed by the contributing Chord folder, not the manifest id.
 const PROVIDER_SLOT = interfaceSlot(ModelProvider.name, "providers");
 
-// Roam 1.11 lazily loads just the chat models named by session settings. When a
+// Roam lazily loads just the chat models named by session settings. When a
 // background model is not among them, ask for one definition, never change chat.
 // Read-only wire mirror of pi.providers' WorkerDefinitions v1 (not re-exported
 // on /worker/providers). The server checks the calling session's Use permission
@@ -53,10 +53,11 @@ export function backgroundModels(self: Self<PiRoamPrincipal>) {
   }
 
   // A dedicated account must be usable in this session. Never substitute another one.
-  async function resolve(models: Models, choice: ModelChoice, config: Config, ctx: Context, signal: AbortSignal) {
+  async function resolve(models: Models | undefined, choice: ModelChoice, config: Config, ctx: Context, signal: AbortSignal) {
     const target = config.target ?? choice;
-    const model = models.getModel(target.provider, target.model);
-    const selected = model ? { models, model } : config.target && await load(config.target, ctx, signal);
+    const model = models?.getModel(target.provider, target.model);
+    // A menu action on an idle session has no live generation hook or model catalog.
+    const selected = model && models ? { models, model } : (config.target || !models) && await load(target, ctx, signal);
     if (selected) return { ...selected, thinking: config.thinking };
   }
 

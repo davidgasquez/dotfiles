@@ -14,18 +14,21 @@ it("matches native whitespace and UTF-16 truncation", () => {
 it("keeps concise titles and rejects malformed or long responses", () => {
   assert.equal(cleanTitle('Title: "C++ Build Options".'), "C++ Build Options");
   assert.equal(cleanTitle("  Ajustar el menú  "), "Ajustar el menú");
+  const spanish = "Títulos automáticos para mensajes de voz en Pi Roam";
+  for (const raw of [spanish, "**" + spanish + "**", 'Título: "' + spanish + '"', "## " + spanish])
+    assert.equal(cleanTitle(raw), spanish);
   for (const raw of [
     "",
     "...",
-    "## A topic",
-    "**A topic**",
+    "@Voice 0:32",
+    "Voice at 0:32",
     "[A topic](url)",
     "one\0two",
     "one\ntwo",
     "fake\u202etitle",
     "<b>hi</b>",
-    "x".repeat(41),
-    "one two three four five six seven",
+    "x".repeat(81),
+    "one two three four five six seven eight nine ten eleven twelve thirteen",
   ]) {
     assert.equal(cleanTitle(raw), undefined);
   }
@@ -35,7 +38,7 @@ const input: EntryRecord = {
   id: 1 as EntryId,
   conversationId: ROOT_CONVERSATION_ID,
   kind: INPUT_ENTRY,
-  data: { author: { kind: "person", person: "Alice" }, chat: { messages: 1 }, mentions: [{ blocks: 1 }] },
+  data: { author: { kind: "person", person: "Alice" }, chat: { messages: 1 }, mentions: [{ blocks: 1, at: 4, end: 9 }] },
   model: [
     {
       role: "user",
@@ -46,7 +49,7 @@ const input: EntryRecord = {
 };
 
 it("reads typed text without the sender, chat digest or expanded files", () => {
-  assert.deepEqual(firstText([input], 99), { text: "Fix @file", person: "Alice" });
+  assert.deepEqual(firstText([input], 99), { id: 1, text: "Fix @file", hasText: true, person: "Alice" });
 });
 
 it("does not backfill old sessions or title plugin and agent messages", () => {
@@ -68,7 +71,7 @@ it("trims quotes and redundant spaces, ignores drawn and empty inputs, and pagin
         items: Array(limit).fill({ ...input, kind: "ignored" }), next: { start: limit },
       };
     },
-  }, 0, BACKGROUND_CONTEXT), { text: "Fix @file", person: "Alice" });
+  }, 0, BACKGROUND_CONTEXT), { id: 1, text: "Fix @file", hasText: true, person: "Alice" });
 });
 
 it("frames and truncates untrusted text, budgets mandatory reasoning, and ignores partial output", async () => {
@@ -93,4 +96,17 @@ it("frames and truncates untrusted text, budgets mandatory reasoning, and ignore
   assert.equal(await generateTitle({ models, model: base, thinking: "off" }, text, signal), undefined);
   assert.equal(await generateTitle({ models, model: base, thinking: "off" }, text, AbortSignal.abort()), undefined);
   assert.equal(calls, 1);
+});
+
+it("distinguishes chips from typed labels using untrimmed offsets", () => {
+  const text = "  @Voice 0:32, @notes!";
+  const voice = { ...input,
+    data: { author: { kind: "person", person: "Alice" }, mentions: [
+      { blocks: 1, at: 2, end: 13 }, { blocks: 1, at: 15, end: 21 },
+    ] },
+    model: [{ role: "user" as const, timestamp: 100,
+      content: ["sender", text, "clip", "file"].map(text => ({ type: "text" as const, text })) }],
+  };
+  assert.deepEqual(firstText([voice], 0), { id: 1, person: "Alice", text: text.trim(), hasText: false });
+  assert.equal(firstText([{ ...voice, data: { author: { kind: "person", person: "Alice" } } }], 0)?.hasText, true);
 });

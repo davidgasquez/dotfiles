@@ -82,9 +82,17 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       assert.equal(await draft(), "");
       // While an IME is composing, the editor value can still be empty.
       await browser.call("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
-      assert.equal(await browser.evaluate("document.querySelector('[data-next-accept]')?.getClientRects().length"), 0);
+      assert.equal(await browser.evaluate("document.querySelector('[data-next-accept]')?.getClientRects().length ?? 0"), 0);
       await browser.call("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
       await visible();
+      // WebKit can deliver the final IME key with only keyCode 229 marking it.
+      for (const key of ["Tab", "ArrowRight", "Escape"]) {
+        assert.equal(await browser.evaluate(`${field}.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "${key}", keyCode: 229, isComposing: false, bubbles: true, cancelable: true
+        }))`), true, key);
+        assert.equal(await draft(), "");
+        assert.equal(await ghost(), prediction);
+      }
       // Clearing a draft restores the hint, but Escape retires it for this answer.
       await browser.call("Input.insertText", { text: "my own idea" });
       assert.equal(await ghost(), undefined);
@@ -106,13 +114,30 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       await browser.enter();
       assert.equal(await ghost(), undefined, "sending must not restore the previous hint");
       await visible();
-      await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
-      assert.equal((await draft()).trim(), prediction);
+      // A suffix follows a matching prefix locally. Right Arrow inside the
+      // draft still moves the caret; at the end it completes the word exactly.
+      const move = (key: string, code: number) => browser.call("Input.dispatchKeyEvent", {
+        type: "keyDown", key, code: key, windowsVirtualKeyCode: code,
+      });
+      await browser.call("Input.insertText", { text: "Ru" });
+      await browser.wait(field + ".dataset.nextPrompt === 'n the tests'");
+      assert.ok((await browser.evaluate<string>("getComputedStyle(" + field + ", '::after').content")).includes("n the tests"));
+      await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
+      await browser.wait("!" + field + ".dataset.nextPrompt");
+      await move("ArrowRight", 39);
+      await browser.wait(field + ".dataset.nextPrompt === 'n the tests'");
+      await move("ArrowLeft", 37);
+      await browser.wait("!" + field + ".dataset.nextPrompt");
+      await move("ArrowRight", 39);
+      assert.equal(await draft(), "Ru");
+      await browser.wait(field + ".dataset.nextPrompt === 'n the tests'");
+      await move("ArrowRight", 39);
+      assert.equal(await draft(), "Run the tests");
       assert.equal((await control.answer({ entries: 30 }, ctx)).answers.length, 4);
       await reply("next step?", 5);
       await delay(500);
       assert.equal(await ghost(), undefined);
-      assert.equal((await draft()).trim(), prediction);
+      assert.equal(await draft(), "Run the tests");
       // Changing sessions never seeds an old answer or transfers the previous draft.
       const other = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, {
         workspace, name: "Other", by: { kind: "person", person: by.person },
@@ -125,7 +150,7 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       while ((await otherControl.answer({ entries: 10 }, ctx)).answers.length === 0)
         await delay(25, undefined, { signal: context.abortSignal });
       await delay(600);
-      assert.equal((await draft()).trim(), prediction);
+      assert.equal(await draft(), "Run the tests");
       assert.equal(await ghost(), undefined);
       await browser.click('[data-coding-row="' + other.workspace + '"]');
       await browser.wait('document.querySelector(\'[data-coding-session="' + other.workspace + '"] [data-message]\')');
@@ -149,7 +174,7 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       await visible();
       await browser.click('[data-coding-row="' + made.workspace + '"]');
       await browser.wait('document.querySelector(\'[data-coding-session="' + made.workspace + '"] [data-message]\')');
-      assert.equal((await draft()).trim(), prediction);
+      assert.equal(await draft(), "Run the tests");
       // Tab accepts only a visible suggestion. The next Tab is regular focus navigation.
       await browser.click(editor);
       await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
@@ -161,8 +186,10 @@ it("predicts in a real composer without changing chat or an existing draft", { s
           await browser.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
         }
       }
+      await browser.call("Input.insertText", { text: "run " });
+      await browser.wait(field + ".dataset.nextPrompt === 'the tests'");
       await tab();
-      assert.equal((await draft()).trim(), prediction);
+      assert.equal(await draft(), prediction);
       assert.equal(await ghost(), undefined);
       assert.equal(await browser.evaluate("document.activeElement === " + field), true);
       assert.equal((await control.answer({ entries: 30 }, ctx)).answers.length, 6);
@@ -185,13 +212,70 @@ it("predicts in a real composer without changing chat or an existing draft", { s
       await browser.call("Input.insertText", { text: "maybe" });
       await eraseDraft();
       await visible();
+      await browser.call("Input.insertText", { text: "run" });
+      await browser.wait(field + ".dataset.nextPrompt === ' the tests'");
       await browser.click("[data-next-accept]");
-      assert.equal((await draft()).trim(), prediction);
+      assert.equal(await draft(), prediction);
+      await browser.call("Input.insertText", { text: " again" });
+      await browser.click("[data-composer-send]");
+      await visible();
+      await browser.click("[data-next-accept]");
+      assert.equal(await draft(), prediction);
     }, context);
     assert.deepEqual(browser.errors, []);
   } catch (error) {
     console.log("page", (await browser.evaluate<string>("document.body.innerText")).slice(-350), browser.errors.slice(-3));
     console.log("worker", server.errors.slice(-2));
+    throw error;
+  } finally { await page.close(BACKGROUND_CONTEXT); }
+});
+
+it("offers Autorename immediately below Rename and retitles an existing session without opening it", { skip: BROWSER_SKIP }, async () => {
+  const context = withAbortSignal(AbortSignal.timeout(45000), BACKGROUND_CONTEXT);
+  const page = await openPage({ plugins: [import.meta.dirname + "/..", TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+  const { browser, server, as: by } = page;
+  try {
+    const title = "Títulos automáticos para mensajes de voz en Pi Roam";
+    const { session, empty } = await server.host.root(async ctx => {
+      const workspace = await (await ctx.get(Things, {})).pi({}, ctx);
+      const provider = await testModelProvider(server, { by, workspace, script: [title] }, context);
+      const made = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, {
+        workspace, name: "My old title", by: { kind: "person", person: by.person },
+        input: { model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+      }, ctx);
+      const control = await ctx.get(SessionControl, { session: sessionOf(made.workspace) });
+      // No prose, like an input containing only mention chips: use the first reply.
+      await control.send({ text: "...", requestId: uuidv7(),
+        author: { kind: "person", person: by.person, name: by.name } }, ctx);
+      while (!(await control.answer({ entries: 10 }, ctx)).answers.length)
+        await delay(30, undefined, { signal: context.abortSignal });
+      const empty = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, {
+        workspace, name: "Empty session", by: { kind: "person", person: by.person },
+        input: { model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+      }, ctx);
+      return { session: made.workspace, empty: empty.workspace };
+    }, context);
+    await page.open("/?app=pi.coding.app");
+    const row = `document.querySelector('[data-coding-row="${session}"]')`;
+    await browser.wait(`${row}?.innerText.includes('My old title')`);
+    await browser.evaluate(`document.querySelector('[data-coding-item="${session}"] [data-coding-more]').click()`);
+    const action = '[data-coding-action="david.next-prompt.autorename"]';
+    await browser.wait(`document.querySelector('${action}')`);
+    const actions = await browser.evaluate<string[]>(`Array.from(document.querySelectorAll('[data-coding-action]'), el => el.dataset.codingAction)`);
+    assert.equal(actions[actions.indexOf('pi.coding.rename') + 1], 'david.next-prompt.autorename');
+    await browser.click(action);
+    await browser.wait(`!document.querySelector('${action}')`);
+    await browser.wait(`${row}?.innerText.includes('${title}')`);
+    await browser.evaluate(`document.querySelector('[data-coding-item="${empty}"] [data-coding-more]').click()`);
+    await browser.wait(`document.querySelector('${action}')`);
+    await browser.click(action);
+    await browser.wait(`!document.querySelector('${action}')`);
+    await browser.wait("document.querySelector('[data-autorename-error]')?.innerText.includes('no opening message')");
+    assert.ok(await browser.evaluate(`document.querySelector('[data-coding-row="${empty}"]').innerText.includes('Empty session')`));
+    assert.deepEqual(browser.errors, []);
+    assert.deepEqual(server.errors, []);
+  } catch (error) {
+    console.log(await browser.evaluate("document.body.innerText"), browser.errors, server.errors);
     throw error;
   } finally { await page.close(BACKGROUND_CONTEXT); }
 });

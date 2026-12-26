@@ -18,6 +18,21 @@
   padding-inline-end: 2rem;
   color: var(--semantic-color-text-secondary);
 }
+/* Let the browser position the suffix immediately after the typed text,
+   without affecting wrapping, the caret or the composer's height. */
+[data-composer-field] [data-message][data-next-prompt]:not([data-empty],[data-composing])::after {
+  content: attr(data-next-prompt);
+  content: attr(data-next-prompt) / "";
+  position: absolute;
+  margin-inline-end: 2.5rem;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 1lh;
+  color: var(--semantic-color-text-secondary);
+  pointer-events: none;
+  user-select: none;
+}
 /* An IME may keep the underlying draft empty until composition ends. */
 [data-composer-field] [data-message][data-composing] + [data-next-accept] {
   display: none;
@@ -52,4 +67,14 @@
 @media (forced-colors: active) {
   [data-composer-field] [data-next-accept] { color: ButtonText; border-color: ButtonText; }
   [data-next-accept]:focus-visible { outline-color: Highlight; }
+}
+
+[data-autorename-error] {
+  position: fixed;
+  inset-inline: 1rem;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+  margin-inline: auto;
+  max-inline-size: var(--semantic-dimension-size-max-width-modal);
+  z-index: var(--semantic-number-layer-overlay);
+  box-shadow: var(--semantic-shadow-popup);
 }
