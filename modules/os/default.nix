@@ -127,11 +127,9 @@ let
       ]
       ++ optional (home.services ? codex-remote-control) "codex-remote-control.service"
       ++ optional (!desktop && home.services ? t3code) "t3code.service";
-    # The desktop T3 Code app can be closed independently of the session.
+    # Pi Roam starts on demand and T3 Code can be closed independently of the session.
     graphical = optionals desktop (
-      [ "pi-roam.service" ]
-      ++ optional services.sunshine.enable "sunshine.service"
-      ++ optional (home.services ? pi-roam-serve) "pi-roam-serve.service"
+      optional services.sunshine.enable "sunshine.service"
       ++ optional (home.services ? ac-power-sync) "ac-power-sync.service"
     );
     systemTimers = [

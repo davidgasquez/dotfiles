@@ -28,6 +28,7 @@ let
     };
     pi-roam = {
       name = "Pi Roam";
+      autostart = false;
       exec = "${lib.getExe flakePackages.pi-roam} server";
       service = {
         # Keep the one-time owner link on stdout out of the journal.
@@ -40,6 +41,7 @@ let
     };
     pi-roam-window = {
       name = "Pi Roam window";
+      autostart = false;
       exec = "${chrome} --app=${roamUrl}?app=pi.coding.app";
       after = [
         "chrome-background.service"
@@ -500,7 +502,9 @@ in
     Wants=${
       lib.concatStringsSep " " (
         [ "app-com.mitchellh.ghostty.service" ]
-        ++ map (name: "${name}.service") (builtins.attrNames backgroundApps)
+        ++ lib.mapAttrsToList (name: _: "${name}.service") (
+          lib.filterAttrs (_: app: app.autostart or true) backgroundApps
+        )
       )
     }
   '';
