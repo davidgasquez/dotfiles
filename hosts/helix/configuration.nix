@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./audio.nix
+    ./streaming.nix
     ../../modules/desktop
     ../../modules/agents
   ];
