@@ -13,16 +13,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "slacrawl";
-  version = "0.12.0";
+  version = "0.14.0";
 
   src = fetchFromGitHub {
     owner = "openclaw";
     repo = "slacrawl";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-4UAG/xLQViQPcHqvbsS2kHbMPYJsyZ/Pxs7oCZxh7Mw=";
+    hash = "sha256-jaN3ogPpSoxRZFjk2YeCSbmVXXSCvTYFiRjEkSBTwSM=";
   };
 
-  vendorHash = "sha256-x71s3C5WONHMokjrqXn6PWXMSGsgPkDjKP43q272MiM=";
+  vendorHash = "sha256-9tK/idbeqnWAC45RltFeu6Nh68hlCr9D9S3a5/suWR0=";
   subPackages = [ "cmd/slacrawl" ];
 
   env = {
