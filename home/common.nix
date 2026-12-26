@@ -1,13 +1,15 @@
 {
   inputs,
-  lib,
   osConfig,
   pkgs,
   ...
 }:
 
 {
-  imports = [ ./projects-pull.nix ];
+  imports = [
+    ./projects-pull.nix
+    ./zsh.nix
+  ];
 
   _module.args.llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
 
@@ -65,26 +67,6 @@
     };
   };
   programs.gh.enable = true;
-  programs.zsh = {
-    enable = true;
-    autocd = true;
-    autosuggestion.enable = true;
-    syntaxHighlighting.enable = true;
-    history.size = 50000;
-    # Resolve duplicate profile links before compinit scans fpath.
-    initContent = lib.mkOrder 550 ''
-      fpath=("''${fpath[@]:A}")
-      bindkey '^[[1;3D' backward-word
-      bindkey '^[[1;3C' forward-word
-      bindkey '^[[1;5D' backward-word
-      bindkey '^[[1;5C' forward-word
-    '';
-    shellAliases = {
-      cat = "bat -pp";
-      la = "eza -la";
-      tree = "eza --tree";
-    };
-  };
   programs.eza = {
     enable = true;
     icons = "always";
