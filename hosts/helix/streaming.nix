@@ -58,10 +58,21 @@ in
 
   services.sunshine = {
     enable = true;
+    # Older Unity games need a known USB pad. libvirtualhid normally exposes
+    # even the 360 as Bluetooth with four gaps in the button indices.
+    package = pkgs.sunshine.overrideAttrs (old: {
+      postPatch = old.postPatch + ''
+        substituteInPlace third-party/libvirtualhid/src/platform/linux/uhid_backend.cpp \
+          --replace-fail 'kind == xbox_360 || kind == xbox_one' 'kind == xbox_one' \
+          --replace-fail 'const auto xbox_360 = profile.gamepad_kind == GamepadProfileKind::xbox_360;' "" \
+          --replace-fail 'xbox_360 || xbox_one || xbox_series' 'uses_sparse_uinput_button_slots(profile.gamepad_kind)'
+      '';
+    });
     settings = {
       capture = "wlr";
       output_name = "STREAM";
       encoder = "vaapi";
+      gamepad = "x360";
       origin_web_ui_allowed = "pc";
     };
     applications.apps = [
