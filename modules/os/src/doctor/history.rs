@@ -73,7 +73,7 @@ pub(super) fn status(r: &mut Row) {
     }
     if r.data["upgrade_stage"].is_null() {
         match manual(r) {
-            Ok(Some((stage, elapsed))) => running(r, stage, elapsed),
+            Ok(Some((stage, elapsed))) => running(r, stage, Some(elapsed)),
             Ok(None) => r.data["upgrade_stage"] = json!("idle"),
             Err(_) => r.gap("upgrade lock · lslocks -o COMMAND,PID,PATH | grep /etc/nixos"),
         }
@@ -105,10 +105,14 @@ fn checkout_status(r: &mut Row, status: &str) {
     }
 }
 
-fn running(r: &mut Row, stage: &str, elapsed: u64) {
+fn running(r: &mut Row, stage: &str, elapsed: Option<u64>) {
     r.data["upgrade_stage"] = json!(stage);
-    r.data["elapsed_seconds"] = json!(elapsed);
-    r.fact(format!("{stage} running for {elapsed}s"));
+    if let Some(seconds) = elapsed {
+        r.data["elapsed_seconds"] = json!(seconds);
+        r.fact(format!("{stage} · {seconds}s"));
+    } else {
+        r.fact(stage);
+    }
 }
 
 fn schedule(r: &mut Row) -> Result<()> {
@@ -120,11 +124,14 @@ fn schedule(r: &mut Row) -> Result<()> {
             "nixos-upgrade.service",
             "nixos-upgrade.timer",
             "-p",
-            "Id,ActiveState,ExecMainStartTimestamp,NextElapseUSecRealtime",
+            "Id,ActiveState,SubState,StateChangeTimestamp,ExecMainStartTimestamp,NextElapseUSecRealtime",
         ],
     )?;
-    let now = now()?;
-    for unit in output.split("\n\n") {
+    read_schedule(r, &output, now()?)
+}
+
+fn read_schedule(r: &mut Row, output: &str, now: u64) -> Result<()> {
+    for unit in output.trim().split("\n\n") {
         let state = field(unit, "ActiveState=")?;
         match field(unit, "Id=")? {
             "nixos-upgrade.timer" if state != "active" => r.fact("automatic timer inactive"),
@@ -143,8 +150,17 @@ fn schedule(r: &mut Row) -> Result<()> {
             "nixos-upgrade.service"
                 if matches!(state, "activating" | "active" | "deactivating") =>
             {
-                let start = field(unit, "ExecMainStartTimestamp=@")?.parse::<u64>()?;
-                running(r, "automatic upgrade", now.saturating_sub(start));
+                // ExecCondition waits for connectivity before the main process exists.
+                let (stage, timestamp) = if field(unit, "SubState=").ok() == Some("condition") {
+                    ("waiting for network", "StateChangeTimestamp=@")
+                } else {
+                    ("automatic upgrade", "ExecMainStartTimestamp=@")
+                };
+                let elapsed = field(unit, timestamp)
+                    .ok()
+                    .and_then(|s| s.parse().ok())
+                    .and_then(|start| now.checked_sub(start));
+                running(r, stage, elapsed);
                 r.fact("→ systemctl status nixos-upgrade.service");
             }
             _ => (),
@@ -330,6 +346,18 @@ fn analyze(r: &mut Row, text: &str, now: u64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn network_condition_is_active_before_exec_start() -> Result<()> {
+        let mut r = Row::default();
+        let unit = "Id=nixos-upgrade.service\nActiveState=activating\nSubState=condition\nExecMainStartTimestamp=\n";
+        read_schedule(&mut r, unit, 100)?;
+        assert_eq!(r.data["upgrade_stage"], "waiting for network");
+        assert!(r.data["elapsed_seconds"].is_null());
+        read_schedule(&mut r, &format!("{unit}StateChangeTimestamp=@70"), 100)?;
+        assert_eq!(r.data["elapsed_seconds"], 30);
+        Ok(())
+    }
 
     #[test]
     fn only_observe_an_existing_upgrade_lock() -> Result<()> {
