@@ -83,7 +83,7 @@ in
 
         src = pkgs.fetchurl {
           url = "https://github.com/anomalyco/hex/releases/download/v${version}/hex-${version}-linux-x64.deb";
-          hash = "sha256-IkU8SNN1Uj5WwVEbjeN8MahiPAf5pWh1zGAFsl2VVi8=";
+          hash = "sha256-Xvvbdnp/qwwHMW8J1jee6PBk/ytiqPV9Hm/dqeH3Owk=";
         };
 
         nativeBuildInputs = with pkgs; [

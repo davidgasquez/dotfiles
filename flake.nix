@@ -8,7 +8,7 @@
       flake = false;
     };
     hex = {
-      url = "github:anomalyco/hex/v3.9.0";
+      url = "github:anomalyco/hex/v3.9.1";
       flake = false;
     };
     home-manager = {

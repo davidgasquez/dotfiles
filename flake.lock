@@ -124,16 +124,16 @@
     "hex": {
       "flake": false,
       "locked": {
-        "lastModified": 1797537415,
-        "narHash": "sha256-wrDINUnNNOcLKQrVVlLs0mMUr5uPXErdyJzKZ91qfkQ=",
+        "lastModified": 1797643918,
+        "narHash": "sha256-/ft91arVLUUlNCcN6pXO+CSjQE9Va6NkVre3MqVfjww=",
         "owner": "anomalyco",
         "repo": "hex",
-        "rev": "d52924bedfdfd8f672d0e4d473453ea7db571222",
+        "rev": "26e54a836bad1398b825bccd436b67eb573004b5",
         "type": "github"
       },
       "original": {
         "owner": "anomalyco",
-        "ref": "v3.9.0",
+        "ref": "v3.9.1",
         "repo": "hex",
         "type": "github"
       }
