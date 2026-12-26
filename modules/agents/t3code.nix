@@ -10,6 +10,7 @@
 
 let
   system = pkgs.stdenv.hostPlatform.system;
+  codex = config.programs.codex.settings;
   nightly = inputs.nix-t3code.packages.${system}.t3code-nightly;
   providerPackages = [
     config.programs.codex.package
@@ -63,15 +64,15 @@ in
       promptSuggestionsEnabled = true;
       defaultModelSelection = {
         instanceId = "codex";
-        model = "gpt-6.3-astra";
+        inherit (codex) model;
         options = [
           {
             id = "reasoningEffort";
-            value = "high";
+            value = codex.model_reasoning_effort;
           }
           {
             id = "serviceTier";
-            value = "priority";
+            value = codex.service_tier;
           }
           {
             id = "cyberAccessProgram";
@@ -91,7 +92,7 @@ in
       };
       textGenerationModelSelection = {
         instanceId = "codex";
-        model = "gpt-6.3-astra";
+        inherit (codex) model;
       };
       providerInstances = {
         pi = {

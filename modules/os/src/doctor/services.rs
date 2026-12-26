@@ -1,6 +1,6 @@
 use super::{Row, probes::*};
 use crate::Status::{Fail, Warn};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde_json::{Value, json};
 use std::{
     borrow::Cow,
@@ -10,7 +10,7 @@ use std::{
 type Props<'a> = BTreeMap<&'a str, &'a str>;
 
 const UNIT_SUFFIXES: [&str; 5] = [".service", ".timer", ".target", ".socket", ".slice"];
-const DESKTOP_AGENT_SERVICES: [&str; 3] = ["chrome-background", "pi-roam", "t3code"];
+const DESKTOP_AGENT_SERVICES: [&str; 2] = ["chrome-background", "t3code"];
 
 fn get<'a>(p: &Props<'a>, key: &str) -> &'a str {
     p.get(key).copied().unwrap_or("")
@@ -103,53 +103,6 @@ pub(super) fn display_label(name: &str) -> Cow<'_, str> {
     } else {
         Cow::Borrowed("other-unit")
     }
-}
-
-fn roam(r: &mut Row) -> Result<()> {
-    let text = match r.query(
-        "curl",
-        &[
-            "-q",
-            "--silent",
-            "--noproxy",
-            "*",
-            "--max-time",
-            "1",
-            "--max-filesize",
-            "131072",
-            "--write-out",
-            "\n%{http_code}",
-            "http://127.0.0.1:8799/",
-        ],
-    ) {
-        Ok(v) => v,
-        Err(e) if e.to_string() == "connection_failed" => {
-            r.issue(
-                Warn,
-                "roam",
-                "Pi Roam not accepting connections",
-                "systemctl --user status pi-roam.service",
-            );
-            return Ok(());
-        }
-        Err(e) => return Err(e),
-    };
-    let (page, code) = text.rsplit_once('\n').context("local Pi Roam response")?;
-    let code = number(code)?;
-    r.data["roam_http"] = json!(code);
-    if code != 200 {
-        r.issue(
-            Warn,
-            "roam",
-            format!("Pi Roam HTTP {code}"),
-            "systemctl --user status pi-roam.service",
-        );
-    } else if !page.contains("<title>Pi Roam</title>") {
-        r.gap("unrecognized Pi Roam page");
-    } else {
-        r.fact("Pi Roam HTTP 200");
-    }
-    Ok(())
 }
 
 pub fn system(r: &mut Row) -> Result<()> {
@@ -430,13 +383,10 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
     r.fact(format!("required {active}/{total}"));
     if user && managed {
         let active_desktop = desktop && r.data["graphical_session"] == true;
-        for name in DESKTOP_AGENT_SERVICES
-            .into_iter()
-            .chain(["codex-remote-control"])
-        {
+        for name in DESKTOP_AGENT_SERVICES {
             let service = format!("{name}.service");
             let in_expected = expected.contains(&service.as_str());
-            if !(in_expected || active_desktop && DESKTOP_AGENT_SERVICES.contains(&name)) {
+            if !in_expected && !active_desktop {
                 continue;
             }
             if in_expected && r.data["expected_units"].get(&service).is_none() {
@@ -459,9 +409,6 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
                 continue;
             }
             r.data["agent_services"][name] = json!(state);
-        }
-        if active_desktop && r.data["agent_services"]["pi-roam"] == "running" {
-            roam(r)?;
         }
     }
     Ok(())
