@@ -225,3 +225,27 @@ test('thread ordering breaks time ties by session id independent of locale and i
   assert.deepEqual(list(db, tied, {}).map(row => row.session), ['B', 'Z', 'a']);
   assert.equal(list(db, tied, { offset: 1, limit: 1 })[0].session, 'Z');
 });
+
+test('format 2 matches CJK phrases across token boundaries and pages the original text', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'thread-memory-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, 'index.sqlite');
+  const db = fixture();
+  const stored = '東\u001f京\u001f\ue000gap\ue000、大\u001f阪';
+  db.prepare('UPDATE messages SET text=? WHERE rowid=1').run(stored);
+  db.prepare('UPDATE messages SET text=? WHERE entry=3').run('x'.repeat(7996) + ' ' + stored);
+  db.exec("PRAGMA user_version=2; INSERT INTO message_search(message_search) VALUES('rebuild')");
+  db.prepare('VACUUM INTO ?').run(file);
+  db.close();
+  withIndex(file, (conn, format) => {
+    assert.equal(format, 2);
+    const hits = (query: string) => search(conn, names, { query, sort: 'oldest' }, format);
+    assert.equal(hits('東京')[0].snippet, '東京、大阪');
+    assert.equal(hits('"東京 大阪"')[0].entry, 1);
+    assert.deepEqual(hits('京大'), []);
+    const args = { session: open, from: 3, limit: 1 };
+    const [page] = read(conn, names, args, format);
+    assert.equal(page.nextOffset, 8000);
+    assert.equal(read(conn, names, { ...args, offset: page.nextOffset }, format)[0].text, '大阪');
+  });
+});

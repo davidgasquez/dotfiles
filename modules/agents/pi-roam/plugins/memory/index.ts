@@ -3,24 +3,43 @@ import { DatabaseSync } from "node:sqlite";
 import { invalid, type SessionId } from "@earendil-works/pi-roam/v1";
 import type { Hits, List, Page, Read, Search, Thread, Threads } from "./own.ts";
 
-// pi.search format 1. No writable handle, new tables, background scans or retained connections.
-export function withIndex<T>(file: string, run: (db: DatabaseSync) => T): T {
+// Pi owns migrations. Never open a writable handle or retain a connection.
+export type Format = 1 | 2;
+export function withIndex<T>(file: string, run: (db: DatabaseSync, format: Format) => T): T {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
     db.exec("PRAGMA busy_timeout = 5000");
-    if (db.prepare("PRAGMA user_version").get()?.user_version !== 1) throw Error("Unsupported Pi search index format");
-    return run(db);
+    const format = db.prepare("PRAGMA user_version").get()?.user_version;
+    if (format !== 1 && format !== 2) throw Error("Unsupported Pi search index format");
+    return run(db, format);
   } finally { db.close(); }
 }
 
 type Allowed = ReadonlyMap<SessionId, Thread>;
 
+// Format 2 stores CJK token boundaries and a searchable gap at real punctuation/space.
+// Keep in sync with pi.search's message-query.ts (not part of its public API).
+const boundary = "\u001f";
+const gap = "\ue000gap\ue000";
+const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u30fc\uff70]/u.source;
+const adjacent = new RegExp(String.raw`(?<=${cjk})(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}\p{M}])(?=${cjk})`, "gu");
+const separated = new RegExp(String.raw`(?<=${cjk})(?=\p{M}*[^\p{L}\p{N}\p{M}][^\p{L}\p{N}]*${cjk})`, "gu");
+
+// Strip index-only tokens before computing match positions or continuation offsets.
+function plain(sql: string, format: Format) {
+  return format === 2 ? `replace(replace(${sql}, '${gap}', ''), '${boundary}', '')` : sql;
+}
+
 // Match Pi's history search: every term is a literal phrase, only a bare trailing * is special.
-function expression(query: string) {
+function expression(query: string, format: Format) {
   const terms: string[] = [];
   for (const [, quoted, bare] of query.matchAll(/"([^"]*)"|(\S+)/gu)) {
-    const words = (quoted ?? bare).match(/[\p{L}\p{N}\p{M}]+/gu);
-    if (words) terms.push(`"${words.join(" ")}"${bare?.endsWith("*") ? "*" : ""}`);
+    const prefix = bare?.endsWith("*");
+    const term = quoted ?? (prefix ? bare.slice(0, -1) : bare);
+    const words = format === 2
+      ? term.replace(separated, boundary + gap).replace(adjacent, boundary).match(/[\p{L}\p{N}\p{M}\p{Co}_]+/gu)
+      : term.match(/[\p{L}\p{N}\p{M}]+/gu);
+    if (words) terms.push(`"${words.join(" ")}"${prefix ? "*" : ""}`);
   }
   return terms.join(" AND ");
 }
@@ -57,9 +76,9 @@ export function list(db: DatabaseSync, allowed: Allowed, args: List): Threads {
   return rows.map(({ session, at }) => ({ session, ...allowed.get(session)!, at: at ?? 0 }));
 }
 
-export function search(db: DatabaseSync, allowed: Allowed, args: Search): Hits {
+export function search(db: DatabaseSync, allowed: Allowed, args: Search, format: Format = 1): Hits {
   const native = args.syntax === "fts5";
-  const match = native ? fts5(args.query) : expression(args.query);
+  const match = native ? fts5(args.query) : expression(args.query, format);
   const ids = args.session === undefined ? [...allowed.keys()] : allowed.has(args.session) ? [args.session] : [];
   if (!match || !ids.length) return [];
   const relevance = args.sort === undefined || args.sort === "relevance";
@@ -72,7 +91,7 @@ export function search(db: DatabaseSync, allowed: Allowed, args: Search): Hits {
     WHERE message_search MATCH $match AND m.session IN (SELECT value FROM json_each($ids)) AND ${matches}
     ORDER BY ${orderBy} LIMIT $limit OFFSET $offset
   ), excerpts AS MATERIALIZED (
-    SELECT p.*, m.conversation, m.entry, m.role, snippet(message_search, 0, $marker, '', '…', 32) AS marked
+    SELECT p.*, m.conversation, m.entry, m.role, ${plain("snippet(message_search, 0, $marker, '', '…', 32)", format)} AS marked
     FROM page p CROSS JOIN message_search JOIN messages m ON m.rowid = p.id
     WHERE message_search.rowid = p.id AND message_search MATCH $match
   ), cropped AS (
@@ -102,7 +121,7 @@ export function search(db: DatabaseSync, allowed: Allowed, args: Search): Hits {
 }
 
 // Unique index (session, entry). A long message can be resumed at a SQLite character offset.
-export function read(db: DatabaseSync, allowed: Allowed, args: Read): Page {
+export function read(db: DatabaseSync, allowed: Allowed, args: Read, format: Format = 1): Page {
   if (args.around !== undefined && (args.from === undefined || args.offset !== undefined || args.limit !== undefined))
     throw invalid("args", "around requires from and cannot be combined with limit or offset");
   if (args.offset !== undefined && args.from === undefined) throw invalid("args", "offset requires from");
@@ -111,7 +130,7 @@ export function read(db: DatabaseSync, allowed: Allowed, args: Read): Page {
   const offset = args.offset ?? 0;
   function range(from: number, conversation: string | undefined, previous: boolean, limit: number) {
     const rows = db.prepare(`SELECT conversation, entry, role, messageAt AS at,
-      substr(text, CASE WHEN entry = ? THEN ? ELSE 1 END, ?) AS text FROM messages
+      substr(${plain("text", format)}, CASE WHEN entry = ? THEN ? ELSE 1 END, ?) AS text FROM messages
       WHERE session = ? AND entry ${previous ? "<" : ">="} ? AND (? IS NULL OR conversation = ?)
       ORDER BY entry ${previous ? "DESC" : "ASC"} LIMIT ?`)
       .all(args.from ?? null, offset + 1, size + 1, args.session, from,
