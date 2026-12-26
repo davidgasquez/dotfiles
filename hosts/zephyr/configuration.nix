@@ -11,7 +11,6 @@
     ./hardware.nix
     ./disk-config.nix
     ../../modules/desktop
-    ../../modules/agents
   ];
 
   networking.hostName = "zephyr";
@@ -111,6 +110,7 @@
   services.fwupd.enable = true;
   systemd.services.nix-gc.unitConfig.ConditionACPower = true;
 
+  # With mutable users this seeds the account at creation. Later changes use passwd.
   users.users.david.hashedPasswordFile = "/var/lib/secrets/david-password-hash";
 
   home-manager.users.david.imports = [ ./home.nix ];

@@ -1,8 +1,5 @@
 {
-  imports = [
-    ../../modules/agents
-    ./hardware.nix
-  ];
+  imports = [ ./hardware.nix ];
 
   networking.hostName = "tau";
   networking.nameservers = [

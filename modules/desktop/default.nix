@@ -1,6 +1,5 @@
 {
   inputs,
-  lib,
   pkgs,
   ...
 }:
@@ -47,18 +46,16 @@ in
   programs.nix-ld.enable = true;
   programs.gdk-pixbuf.modulePackages = [ pkgs.librsvg ];
 
-  nixpkgs.config.allowUnfreePredicate =
-    pkg:
-    builtins.elem (lib.getName pkg) [
-      "discord"
-      "discord-unwrapped"
-      "google-chrome"
-      "obsidian"
-      "spotify"
-      "slack"
-      "steam"
-      "steam-unwrapped"
-    ];
+  nixpkgs.config.allowUnfreePackages = [
+    "discord"
+    "discord-unwrapped"
+    "google-chrome"
+    "obsidian"
+    "spotify"
+    "slack"
+    "steam"
+    "steam-unwrapped"
+  ];
 
   home-manager.sharedModules = [ inputs.catppuccin.homeModules.catppuccin ];
   home-manager.users.david.imports = [

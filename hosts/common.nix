@@ -1,5 +1,4 @@
 {
-  config,
   inputs,
   lib,
   pkgs,
@@ -8,11 +7,11 @@
 
 {
   imports = [
+    ../modules/agents
     ../modules/os
   ];
 
   time.timeZone = "Europe/Madrid";
-  i18n.defaultLocale = "en_US.UTF-8";
 
   zramSwap.enable = true;
   boot.kernelPackages = pkgs.linuxPackages_latest;

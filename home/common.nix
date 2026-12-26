@@ -69,8 +69,7 @@
   programs.gh.enable = true;
   programs.eza = {
     enable = true;
-    icons = "always";
-    colors = "auto";
+    icons = "auto";
   };
   programs.fzf.enable = true;
   programs.zoxide.enable = true;

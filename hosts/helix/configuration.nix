@@ -1,12 +1,14 @@
-{ ... }:
+{ lib, ... }:
 
+let
+  lanPath = "pci-0000:24:00.0";
+in
 {
   imports = [
     ./hardware-configuration.nix
     ./audio.nix
     ./streaming.nix
     ../../modules/desktop
-    ../../modules/agents
   ];
 
   hardware.amdgpu.initrd.enable = true;
@@ -25,18 +27,25 @@
     '';
   };
 
-  fileSystems."/".options = [ "noatime" ];
-
-  fileSystems."/mnt/sandbox" = {
-    device = "/dev/disk/by-uuid/2DC244C63A30DA61";
-    fsType = "ntfs3";
-    options = [
-      "uid=1000"
-      "gid=100"
-      "umask=0022"
-      "windows_names"
-      "nofail"
+  fileSystems = {
+    "/".options = [ "noatime" ];
+    # Override the generated ESP masks on this host only. Zephyr uses Disko's umask.
+    "/boot".options = lib.mkForce [
+      "fmask=0077"
+      "dmask=0077"
     ];
+
+    "/mnt/sandbox" = {
+      device = "/dev/disk/by-uuid/2DC244C63A30DA61";
+      fsType = "ntfs3";
+      options = [
+        "uid=1000"
+        "gid=100"
+        "umask=0022"
+        "windows_names"
+        "nofail"
+      ];
+    };
   };
 
   networking.hostName = "helix";
@@ -49,7 +58,7 @@
         uuid = "ca87566a-9356-45f2-8098-34bf8c9896b2";
         type = "ethernet";
       };
-      match.path = "pci-0000:24:00.0";
+      match.path = lanPath;
       ipv4 = {
         method = "auto";
         dhcp-client-id = "mac";
@@ -59,7 +68,7 @@
   };
 
   systemd.network.links."10-helix-lan" = {
-    matchConfig.Path = "pci-0000:24:00.0";
+    matchConfig.Path = lanPath;
     linkConfig = {
       NamePolicy = "keep kernel database onboard slot path";
       WakeOnLan = "magic";

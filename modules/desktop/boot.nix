@@ -8,10 +8,6 @@
   boot.tmp.useTmpfs = true;
 
   boot.loader.efi.canTouchEfiVariables = true;
-  fileSystems."/boot".options = lib.mkForce [
-    "fmask=0077"
-    "dmask=0077"
-  ];
 
   boot.plymouth = {
     enable = true;
