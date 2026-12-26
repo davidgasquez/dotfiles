@@ -73,7 +73,25 @@ in
 
   home-manager.users.david = { config, ... }: {
     home.packages = with pkgs; [
-      bitwig-studio
+      # Bitwig creates ~/Bitwig Studio even with custom Locations. Give its JVM
+      # the Music directory as home while sharing the native launcher's profile.
+      (symlinkJoin {
+        name = "bitwig-studio-${bitwig-studio.version}";
+        paths = [
+          (writeShellApplication {
+            name = "bitwig-studio";
+            text = ''
+              music=${lib.escapeShellArg config.xdg.userDirs.music}
+              mkdir -p "$HOME/.BitwigStudio"
+              exec ${lib.getExe bubblewrap} --dev-bind / / \
+                --bind "$HOME/.BitwigStudio" "$music/.BitwigStudio" \
+                --setenv JAVA_TOOL_OPTIONS "''${JAVA_TOOL_OPTIONS:-} -Duser.home=$music" \
+                ${lib.getExe bitwig-studio} "$@"
+            '';
+          })
+          bitwig-studio
+        ];
+      })
       bitwigAgent
       qpwgraph
 
@@ -85,10 +103,12 @@ in
       lsp-plugins
     ];
 
-    home.file."Bitwig Studio/Extensions/BitwigAgent.bwextension".source = pkgs.fetchurl {
-      url = "${agentRelease}/BitwigAgent.bwextension";
-      hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
-    };
+    home.file."${config.xdg.userDirs.music}/Bitwig Studio/Extensions/BitwigAgent.bwextension".source =
+      pkgs.fetchurl
+        {
+          url = "${agentRelease}/BitwigAgent.bwextension";
+          hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
+        };
 
     # Let Bitwig discover the plugins without also indexing their VST copies.
     home.file.".clap" = {
