@@ -201,6 +201,10 @@ let
   };
   showT3 = pkgs.writeScriptBin "t3code-show" ''
     #!${pkgs.zsh}/bin/zsh -ef
+    # Electron owns t3code:// URLs. A tray wake alone would lose the link.
+    if (( $# )) && [[ $1 != --new-thread ]]; then
+      exec ${backgroundApps.t3code.exec} "$@"
+    fi
     PATH="${lib.makeBinPath t3DesktopTools}:$PATH"
     ${t3TrayItem}
     new=false
@@ -231,7 +235,7 @@ let
       systemctl --user start t3code.service
     elif ! item=$(trayItem "$pid") || ! busctl --user --timeout=1s call "$item" \
         /StatusNotifierItem org.kde.StatusNotifierItem Activate ii 0 0; then
-      hyprctl -q eval 'hl.dispatch(hl.dsp.exec_cmd("uwsm-app -- t3code.desktop"))'
+      hyprctl -q eval 'hl.dispatch(hl.dsp.exec_cmd("uwsm-app -- ${backgroundApps.t3code.exec}"))'
     fi
     while (( SECONDS < 15 )) && IFS= read -r -u "$events" -t $((15 - SECONDS)) event; do
       if [[ $event == 'openwindow>>'* ]] && show; then exit 0; fi
@@ -242,6 +246,7 @@ let
   openT3Project = pkgs.writeShellApplication {
     name = "open-t3-project";
     runtimeInputs = with pkgs; [
+      coreutils
       hyprland
       systemd
     ];
@@ -439,7 +444,7 @@ in
 
   xdg.desktopEntries.t3code = {
     name = "T3 Code";
-    exec = "${backgroundApps.t3code.exec} %U";
+    exec = "${lib.getExe showT3} %U";
     icon = "t3code";
     comment = "Control surface for coding agents";
     categories = [ "Development" ];

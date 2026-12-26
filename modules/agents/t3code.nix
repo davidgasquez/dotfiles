@@ -11,53 +11,36 @@
 let
   system = pkgs.stdenv.hostPlatform.system;
   nightly = inputs.nix-t3code.packages.${system}.t3code-nightly;
-  inherit (nightly) unwrapped;
-  chromium = pkgs.playwright-driver.components.chromium-headless-shell;
-  shellDir =
-    if pkgs.stdenv.hostPlatform.isAarch64 then
-      "chrome-headless-shell-linux-arm64"
-    else
-      "chrome-headless-shell-linux64";
   providerPackages = [
     config.programs.codex.package
     config.programs.claude-code.package
     config.programs.pi-coding-agent.package
     llmAgents.antigravity-cli
   ];
-  # Keep our provider PATH and telemetry policy on both entry points, including URL launches.
-  t3codePackage =
-    pkgs.runCommand nightly.name
-      {
-        inherit (nightly) version;
-        meta = nightly.meta // {
-          mainProgram = "t3";
-        };
-        nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-      }
-      ''
-        mkdir -p "$out/share"
-        ln -s ${unwrapped}/share/{bash-completion,fish,zsh} "$out/share/"
-        commonArgs=(
-          --prefix PATH : "${lib.makeBinPath providerPackages}"
-          --set-default T3CODE_TELEMETRY_ENABLED false
+  # Extend the upstream binary wrappers in place. URL launches must come back
+  # through the same provider PATH and telemetry defaults as the CLI.
+  t3codePackage = (nightly.override { enableCloudflared = false; }).overrideAttrs (prev: {
+    meta = prev.meta // {
+      mainProgram = "t3";
+    };
+    buildCommand = ''
+      wrapProgram() {
+        wrapProgramBinary "$@" \
+          --prefix PATH : "${lib.makeBinPath providerPackages}" \
+          --set-default T3CODE_TELEMETRY_ENABLED false \
           --set-default T3CODE_CLOUDFLARED_PATH "${lib.getExe pkgs.cloudflared}"
-          --set-default T3CODE_RESOURCE_MONITOR_PATH "${lib.getExe nightly.resourceMonitor}"
-          --set-default T3CODE_BROWSER_EXECUTABLE_PATH "${chromium}/${shellDir}/chrome-headless-shell"
-        )
-        makeBinaryWrapper ${unwrapped}/bin/t3 "$out/bin/t3" "''${commonArgs[@]}"
-        ${lib.optionalString osConfig.programs.hyprland.enable ''
-          ln -s ${unwrapped}/share/icons "$out/share/"
-          makeBinaryWrapper ${unwrapped}/bin/t3code-desktop "$out/bin/t3code-desktop" \
-            "''${commonArgs[@]}" --inherit-argv0 \
-            --prefix PATH : "${
-              lib.makeBinPath [
-                pkgs.desktop-file-utils
-                pkgs.xdg-utils
-              ]
-            }" \
-            --set-default T3CODE_DESKTOP_LAUNCHER_PATH "$out/bin/t3code-desktop"
-        ''}
-      '';
+      }
+    ''
+    + prev.buildCommand
+    + ''
+      # Only expose launchers, completions and the desktop icon. Home Manager
+      # installs the desktop entry with our window and tray coordinator.
+      rm -rf "$out/libexec" "$out/share/applications"
+    ''
+    + lib.optionalString (!osConfig.programs.hyprland.enable) ''
+      rm -rf "$out/share/icons" "$out/bin/t3code-desktop" "$out/bin/.t3code-desktop-wrapped"*
+    '';
+  });
 in
 {
   programs.t3code = {
