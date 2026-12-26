@@ -23,13 +23,14 @@ The repository lives at `/etc/nixos` on Helix, Zephyr, and Tau. Helix and Zephyr
 
 Helix and Zephyr check for updates in the background 90 seconds after boot and every six hours, including on battery. You can keep working. They switch to the new generation and notify you if a kernel, module or initrd change needs a restart. Tau keeps its nightly maintenance window.
 
-Run `os-update` to update now, or `os-update build` to build without switching. Use `os-update --help` for the other modes.
+Run [`os`](modules/os) for help.
+
+- `os upgrade` refreshes all NixOS inputs. Use `os upgrade switch` to apply them.
+- `os doctor` checks system health and shows what to fix.
 
 GitHub Actions refreshes and checks `flake.lock` every six hours. Each machine builds a temporary merge of `origin/main`, local commits and tracked edits on `main`. Use `git add -N -- <file>` for new configuration files. Keep plaintext secrets outside the checkout. Tracked edits can enter the world-readable Nix store before you commit.
 
 Only a clean checkout can fast-forward. If both sides advance the same GitHub input without changing its source or dependencies, the newer timestamp wins in the temporary merge. Unresolved conflicts stop the update before activation.
-
-Run `os-doctor` to check system health and see what to fix.
 
 ## 📜 License
 

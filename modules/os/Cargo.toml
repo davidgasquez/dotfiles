@@ -1,0 +1,17 @@
+[package]
+name = "os"
+version = "1.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = "1"
+tempfile = "3"
+anyhow = "1"
+libc = "0.2"
+sha2 = "0.10"
+time = {version = "0.3", features = ["parsing"]}
+clap = {version = "4.5", features = ["derive"]}
+
+[profile.release]
+strip = true

@@ -8,8 +8,7 @@
 
 {
   imports = [
-    ../modules/os-doctor
-    ../modules/os-update
+    ../modules/os
   ];
 
   time.timeZone = "Europe/Madrid";

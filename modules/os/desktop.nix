@@ -53,7 +53,7 @@ in
       log="journalctl -u nixos-upgrade.service --invocation=''${MONITOR_INVOCATION_ID:-0} --no-pager"
       if ${bin}/t3 thread start --local --title "NixOS upgrade failed on ${config.networking.hostName}" \
         /etc/nixos \
-        "The NixOS upgrade on ${config.networking.hostName} failed. Inspect $log and modules/os-update. The build combines origin/main with local changes; the checkout alone may differ. Diagnose the failure and plan a fix. Do not change files, run updates or resolve conflicts." >/dev/null; then
+        "The NixOS upgrade on ${config.networking.hostName} failed. Run os doctor, check coverage, then use os doctor updates and $log to identify the failed stage. Inspect modules/os/src/upgrade if needed. The build combines origin/main with local changes. Keep local reports private. Diagnose the failure and plan a fix. Do not change files, run updates or resolve conflicts." >/dev/null; then
         body="T3 Code is diagnosing it."
       else
         body="Check $log"
