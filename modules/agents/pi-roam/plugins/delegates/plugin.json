@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "david.delegates",
+  "version": "0.1.0",
+  "title": "Delegates",
+  "description": "Start and follow tasks in native Coding sessions from the roam CLI and paired clients.",
+  "icon": "terminal",
+  "requires": ["pi.coding", "pi.environments", "pi.harness", "pi.sessions"]
+}

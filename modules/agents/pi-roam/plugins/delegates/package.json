@@ -1,0 +1,11 @@
+{
+  "name": "david-pi-roam-delegates",
+  "description": "Start and follow tasks in native Coding sessions from the roam CLI and paired clients.",
+  "keywords": ["pi-roam-plugin"],
+  "license": "MIT",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": { "@earendil-works/pi-roam": "^1.12.0" },
+  "devDependencies": { "@earendil-works/pi-roam": "1.12.0" }
+}
