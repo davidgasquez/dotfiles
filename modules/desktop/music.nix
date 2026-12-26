@@ -2,7 +2,7 @@
 
 let
   # The CLI and controller must come from the same release.
-  agentVersion = "0.10.1";
+  agentVersion = "0.10.2";
   agentRelease = "https://github.com/BANANASJIM/bitwig-agent/releases/download/v${agentVersion}";
   bitwigAgent = pkgs.python3Packages.buildPythonApplication {
     pname = "bitwig-agent";
@@ -10,7 +10,7 @@ let
     format = "wheel";
     src = pkgs.fetchurl {
       url = "${agentRelease}/bitwig_agent-${agentVersion}-py3-none-any.whl";
-      hash = "sha256-T5A01EDaC4Lhc3E2DC6pWtJFnCQxMv4CMg+7qND9+RM=";
+      hash = "sha256-M2D3mXZpR/I4hxtmjbN7FlfhXkyvlVaz6kOhw3kK+rU=";
     };
 
     dependencies = with pkgs.python3Packages; [
@@ -87,7 +87,7 @@ in
 
     home.file."Bitwig Studio/Extensions/BitwigAgent.bwextension".source = pkgs.fetchurl {
       url = "${agentRelease}/BitwigAgent.bwextension";
-      hash = "sha256-0iqiacuRjwgtU/w+W09Icjty0E3zAk6rhvoTLAa5R8o=";
+      hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
     };
 
     # Let Bitwig discover the plugins without also indexing their VST copies.
