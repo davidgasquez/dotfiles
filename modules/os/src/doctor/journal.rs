@@ -1,7 +1,7 @@
 use super::{
     Row,
     probes::{field, value},
-    services::label,
+    services::{display_label, template_family},
 };
 use crate::Status::Warn;
 use anyhow::{Context, Result};
@@ -28,25 +28,39 @@ fn timestamp(v: &Value) -> Result<u64> {
     Ok(micros / 1_000_000)
 }
 
+fn unit_ref(v: &Value) -> Option<(&'static str, &str)> {
+    if v["_TRANSPORT"] == "kernel" {
+        return None;
+    }
+    let sys = v["_SYSTEMD_UNIT"].as_str().unwrap_or("");
+    let usr = v["_SYSTEMD_USER_UNIT"].as_str().unwrap_or("");
+    if v["_PID"] == "1"
+        && let Some(name) = v["UNIT"].as_str().filter(|s| !s.is_empty())
+    {
+        Some(("system", name))
+    } else if usr == "init.scope"
+        && let Some(name) = v["USER_UNIT"].as_str().filter(|s| !s.is_empty())
+    {
+        Some(("user", name))
+    } else if !usr.is_empty() {
+        Some(("user", usr))
+    } else if !sys.is_empty() {
+        Some(("system", sys))
+    } else {
+        None
+    }
+}
+
 // Match only metadata from trusted senders. Never request MESSAGE or emit identifiers.
 fn classify(v: &Value) -> (String, &'static str) {
     let sys = v["_SYSTEMD_UNIT"].as_str().unwrap_or("");
     let usr = v["_SYSTEMD_USER_UNIT"].as_str().unwrap_or("");
-    let pid1 = v["_PID"] == "1";
-    let manager = pid1 || usr == "init.scope";
+    let manager = v["_PID"] == "1" || usr == "init.scope";
     let kernel = v["_TRANSPORT"] == "kernel";
     let source = if kernel {
         "kernel".into()
-    } else if pid1 && let Some(name) = v["UNIT"].as_str() {
-        format!("system:{}", label(name))
-    } else if usr == "init.scope"
-        && let Some(name) = v["USER_UNIT"].as_str()
-    {
-        format!("user:{}", label(name))
-    } else if !usr.is_empty() {
-        format!("user:{}", label(usr))
-    } else if !sys.is_empty() {
-        format!("system:{}", label(sys))
+    } else if let Some((scope, name)) = unit_ref(v) {
+        format!("{scope}:{}", display_label(name))
     } else {
         "other".into()
     };
@@ -76,21 +90,35 @@ fn recent(
     events: &mut Vec<Value>,
 ) -> Result<()> {
     let flag = format!("--{scope}");
-    r.query("journalctl", &[&flag, "--no-pager", "--disk-usage"])?;
+    // --boot=0 fails on a readable, empty user journal. A match can return
+    // zero entries while preserving journalctl's errors for access failures.
+    let id = value("/proc/sys/kernel/random/boot_id").replace('-', "");
+    let boot = if id.is_empty() {
+        "--boot=0".to_owned()
+    } else {
+        format!("_BOOT_ID={id}")
+    };
     let first = r.query(
         "journalctl",
         &[
             &flag,
             "--no-pager",
-            "--boot=0",
+            &boot,
             "-n+1",
             "-o",
             "json",
             "--output-fields=PRIORITY",
         ],
     )?;
-    let oldest =
-        timestamp(&serde_json::from_str(&first).context("no journal entries for current boot")?)?;
+    let first = first.trim();
+    if first.is_empty() {
+        if scope == "user" {
+            r.data["journals"][scope] = json!({"entries_examined": 0, "oldest_entry": Value::Null});
+            return Ok(());
+        }
+        anyhow::bail!("no journal entries for current boot");
+    }
+    let oldest = timestamp(&serde_json::from_str(first).context("invalid journal entry")?)?;
     if scope == "system" {
         let up = field(&value("/proc/uptime"), "")?.parse::<f64>()? as u64;
         if oldest > start.max(now.saturating_sub(up)) + 120 {
@@ -197,7 +225,9 @@ fn summarize(r: &mut Row, events: &[Value], now: u64) -> Result<()> {
                 "oom_failure" | "oom_kill" | "oomd_kill" => oom += 1,
                 "coredump" => crashes += 1,
                 "restart_scheduled" if age <= restart_window && source.ends_with(".service") => {
-                    *restarts.entry(source.clone()).or_insert(0) += 1;
+                    if let Some((scope, name)) = unit_ref(e) {
+                        *restarts.entry((scope, name)).or_insert(0) += 1;
+                    }
                 }
                 _ => (),
             }
@@ -230,17 +260,21 @@ fn summarize(r: &mut Row, events: &[Value], now: u64) -> Result<()> {
             format!("coredumpctl list --since=-{window}"),
         );
     }
-    for (unit, n) in restarts {
-        if n >= 3
-            && let Some((scope, name)) = unit.split_once(':')
-        {
-            r.issue(
-                Warn,
-                "restart_burst",
-                format!("{unit} · {n} restarts scheduled in {restart_window}s"),
-                format!("journalctl --{scope} -b --since=-{restart_window}s -u {name}"),
-            );
+    for ((scope, name), n) in restarts {
+        if n < 3 {
+            continue;
         }
+        let visible = display_label(name);
+        let target = match template_family(name) {
+            Some((prefix, suffix)) => format!("'{prefix}@*{suffix}'"),
+            None => visible.to_string(),
+        };
+        r.issue(
+            Warn,
+            "restart_burst",
+            format!("{scope}:{visible} · {n} restarts scheduled in {restart_window}s"),
+            format!("journalctl --{scope} -b --since=-{restart_window}s -u {target}"),
+        );
     }
     let mut top = groups.into_iter().collect::<Vec<_>>();
     top.sort_by_key(|(_, v)| std::cmp::Reverse(v.0));
@@ -308,5 +342,27 @@ mod tests {
         assert_eq!(classify(&v), ("system:other-unit".into(), "error"));
         v["_PID"] = json!("1");
         assert_eq!(classify(&v).1, "oom_kill");
+    }
+
+    #[test]
+    fn count_restarts_per_instance_but_only_show_the_template() {
+        let restart = |unit: &str| {
+            json!({"MESSAGE_ID": IDS[2], "_PID": "1",
+            "UNIT": unit, "PRIORITY": "6", "__REALTIME_TIMESTAMP": "10000000"})
+        };
+        let mut events = vec![restart("worker@private.service"); 2];
+        events.push(restart("worker@other.service"));
+        let mut r = Row {
+            since: 60,
+            ..Row::default()
+        };
+        summarize(&mut r, &events, 20).unwrap();
+        assert!(r.issues.is_empty());
+        events.push(restart("worker@private.service"));
+        summarize(&mut r, &events, 20).unwrap();
+        assert_eq!(r.issues.len(), 1);
+        assert!(r.issues[0].detail.contains("worker@.service"));
+        assert!(r.issues[0].next.ends_with("-u 'worker@*.service'"));
+        assert!(!r.data.to_string().contains("private"));
     }
 }

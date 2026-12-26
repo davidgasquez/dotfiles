@@ -2,9 +2,15 @@ use super::{Row, probes::*};
 use crate::Status::{Fail, Warn};
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 type Props<'a> = BTreeMap<&'a str, &'a str>;
+
+const UNIT_SUFFIXES: [&str; 5] = [".service", ".timer", ".target", ".socket", ".slice"];
+const DESKTOP_AGENT_SERVICES: [&str; 3] = ["chrome-background", "pi-roam", "t3code"];
 
 fn get<'a>(p: &Props<'a>, key: &str) -> &'a str {
     p.get(key).copied().unwrap_or("")
@@ -68,18 +74,34 @@ fn outcome(timer: &Props, job: &Props) -> &'static str {
     }
 }
 
+fn safe_unit_part(s: &str) -> bool {
+    safe(s) && !s.starts_with('-') && !s.starts_with("app-") && !s.starts_with("run-")
+}
+
 pub fn label(name: &str) -> &str {
-    if safe(name)
-        && !name.starts_with('-')
-        && !name.starts_with("app-")
-        && !name.starts_with("run-")
-        && [".service", ".timer", ".target", ".socket", ".slice"]
-            .iter()
-            .any(|s| name.ends_with(s))
-    {
+    if safe_unit_part(name) && UNIT_SUFFIXES.iter().any(|s| name.ends_with(s)) {
         name
     } else {
         "other-unit"
+    }
+}
+
+pub(super) fn template_family(name: &str) -> Option<(&str, &'static str)> {
+    let suffix = UNIT_SUFFIXES.iter().copied().find(|s| name.ends_with(s))?;
+    let stem = name.strip_suffix(suffix)?;
+    let (prefix, _) = stem.split_once('@')?;
+    (safe_unit_part(prefix) && !prefix.starts_with('.') && prefix.len() + 1 + suffix.len() <= 128)
+        .then_some((prefix, suffix))
+}
+
+pub(super) fn display_label(name: &str) -> Cow<'_, str> {
+    let exact = label(name);
+    if exact == name {
+        Cow::Borrowed(exact)
+    } else if let Some((prefix, suffix)) = template_family(name) {
+        Cow::Owned(format!("{prefix}@{suffix}"))
+    } else {
+        Cow::Borrowed("other-unit")
     }
 }
 
@@ -139,6 +161,7 @@ pub fn user(r: &mut Row) -> Result<()> {
 }
 
 fn manager(r: &mut Row, user: bool) -> Result<()> {
+    let managed = !user || r.policy["user"].is_null() || r.owner();
     let (scope, key, timers, next) = if user {
         (
             "--user",
@@ -180,13 +203,13 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
             .filter_map(Value::as_str)
             .collect::<Vec<_>>()
     };
-    let managed = !user || policy["user"].is_null() || r.owner();
     if !managed {
         r.gap("different session user");
     }
+    let desktop = user && managed && policy["desktop"] == true;
     let mut expected = if managed { configured(key) } else { vec![] };
     let timers = if managed { configured(timers) } else { vec![] };
-    let graphical = if user && managed {
+    let graphical = if desktop {
         configured("graphical")
     } else {
         vec![]
@@ -197,22 +220,19 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
         .chain(&graphical)
         .map(|s| s.to_string())
         .collect();
-    if !graphical.is_empty() {
+    if desktop {
+        names.insert("graphical-session.target".into());
         names.extend(
-            [
-                "graphical-session.target",
-                "chrome-background.service",
-                "pi-roam.service",
-                "t3code.service",
-            ]
-            .map(str::to_owned),
+            DESKTOP_AGENT_SERVICES
+                .iter()
+                .map(|name| format!("{name}.service")),
         );
     }
-    let jobs = timers
-        .iter()
-        .map(|t| format!("{}.service", t.trim_end_matches(".timer")))
-        .collect::<Vec<_>>();
-    names.extend(jobs.iter().cloned());
+    names.extend(
+        timers
+            .iter()
+            .map(|t| format!("{}.service", t.trim_end_matches(".timer"))),
+    );
     let list = r.query(
         "systemctl",
         &[
@@ -226,11 +246,11 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
             "--state=failed,auto-restart,auto-restart-queued,error,bad-setting",
         ],
     );
-    let problems = match list.and_then(|s| Ok(serde_json::from_str::<Vec<Value>>(&s)?)) {
-        Ok(v) => v,
+    let (problems, list_ok) = match list.and_then(|s| Ok(serde_json::from_str::<Vec<Value>>(&s)?)) {
+        Ok(v) => (v, true),
         Err(_) => {
             r.gap(format!("problem unit list unavailable · {next}"));
-            vec![]
+            (vec![], false)
         }
     };
     for unit in &problems {
@@ -255,18 +275,17 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
         } else {
             "restarting"
         };
-        let visible = label(name);
-        let inspect = if visible == name {
+        let visible = display_label(name);
+        let inspect = if label(name) == name {
             status(name)
+        } else if let Some((prefix, suffix)) = template_family(name) {
+            format!("systemctl {scope} status -- '{prefix}@*{suffix}'")
         } else {
             next.into()
         };
         r.issue(severity, "unit", format!("{visible} {why}"), inspect);
-        if visible == name {
-            names.insert(name.to_owned());
-        }
     }
-    if observed != failed {
+    if list_ok && observed != failed {
         r.gap("failed unit count changed");
     }
     if observed == 0 && (failed > 0 || state == "degraded") {
@@ -294,30 +313,40 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
         "--no-pager",
         "show",
         "-p",
-        "Id,LoadState,ActiveState,SubState,Result,Unit,NRestarts,ConditionResult,ConditionTimestamp,LastTriggerUSec,NextElapseUSecRealtime,ExecMainExitTimestamp,ExecMainCode,ExecMainStatus,SuccessExitStatus,NeedDaemonReload,MemoryCurrent,TasksCurrent,MainPID",
+        "Id,Names,LoadState,ActiveState,SubState,Result,Unit,NRestarts,ConditionResult,ConditionTimestamp,LastTriggerUSec,NextElapseUSecRealtime,ExecMainExitTimestamp,ExecMainCode,ExecMainStatus,SuccessExitStatus,NeedDaemonReload,MemoryCurrent,TasksCurrent,MainPID",
         "--",
     ];
     args.extend(names.iter().map(String::as_str));
     let raw = r.query("systemctl", &args)?;
-    let units = raw
-        .trim()
-        .split("\n\n")
-        .map(|block| {
-            let p: Props = block.lines().filter_map(|s| s.split_once('=')).collect();
-            (get(&p, "Id"), p)
-        })
-        .collect::<BTreeMap<_, _>>();
+    let mut units = BTreeMap::new();
+    for block in raw.trim().split("\n\n") {
+        let props: Props = block.lines().filter_map(|s| s.split_once('=')).collect();
+        // `Id` can be a canonical name when the policy requested an alias.
+        for alias in get(&props, "Names")
+            .split_whitespace()
+            .filter(|n| names.contains(*n) && *n != get(&props, "Id"))
+        {
+            units.insert(alias, props.clone());
+        }
+        units.insert(get(&props, "Id"), props);
+    }
     let empty = Props::new();
     let unit = |name: &str| units.get(name).unwrap_or(&empty);
-    if !graphical.is_empty() {
+    if desktop {
         match get(unit("graphical-session.target"), "ActiveState") {
             "active" => {
                 r.data["graphical_session"] = json!(true);
-                expected.extend(graphical);
+                for g in graphical {
+                    if !expected.contains(&g) {
+                        expected.push(g);
+                    }
+                }
             }
             "inactive" => {
                 r.data["graphical_session"] = json!(false);
-                r.data["not_applicable"] = json!(graphical);
+                if !graphical.is_empty() {
+                    r.data["not_applicable"] = json!(graphical);
+                }
             }
             _ => r.gap("graphical session state"),
         }
@@ -399,17 +428,18 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
     r.data["expected_total"] = json!(total);
     r.data["expected_timers"] = json!(timers.len());
     r.fact(format!("required {active}/{total}"));
-    if user {
-        for name in [
-            "chrome-background",
-            "pi-roam",
-            "t3code",
-            "codex-remote-control",
-        ] {
+    if user && managed {
+        let active_desktop = desktop && r.data["graphical_session"] == true;
+        for name in DESKTOP_AGENT_SERVICES
+            .into_iter()
+            .chain(["codex-remote-control"])
+        {
             let service = format!("{name}.service");
-            if !expected.contains(&service.as_str())
-                && !(r.data["graphical_session"] == true && names.contains(&service))
-            {
+            let in_expected = expected.contains(&service.as_str());
+            if !(in_expected || active_desktop && DESKTOP_AGENT_SERVICES.contains(&name)) {
+                continue;
+            }
+            if in_expected && r.data["expected_units"].get(&service).is_none() {
                 continue;
             }
             let u = unit(&service);
@@ -430,7 +460,7 @@ fn manager(r: &mut Row, user: bool) -> Result<()> {
             }
             r.data["agent_services"][name] = json!(state);
         }
-        if r.data["agent_services"]["pi-roam"] == "running" && r.data["graphical_session"] == true {
+        if active_desktop && r.data["agent_services"]["pi-roam"] == "running" {
             roam(r)?;
         }
     }
@@ -459,5 +489,33 @@ mod tests {
         job.insert("Result", "exec-condition");
         job.insert("ConditionTimestamp", "@10");
         assert_eq!(outcome(&t, &job), "skipped");
+    }
+
+    #[test]
+    fn labels_preserve_template_family_and_hide_private_names() {
+        assert_eq!(label("example.service"), "example.service");
+        assert_eq!(label("wayland-wm@hyprland.desktop.service"), "other-unit");
+        assert_eq!(display_label("example.service"), "example.service");
+        assert_eq!(
+            display_label("wayland-wm@hyprland.desktop.service"),
+            "wayland-wm@.service"
+        );
+        assert_eq!(display_label("user@1000.service"), "user@.service");
+        assert_eq!(display_label("foo@priv;ate.service"), "foo@.service");
+        for hidden in [
+            "app-secret.service",
+            "app-secret@123.service",
+            "run-u123.service",
+            "run-u123@1.service",
+            "-bad.service",
+            "-bad@inst.service",
+            ".hidden@inst.service",
+            "@inst.service",
+            "bad;prefix@inst.service",
+            "wayland-wm@hyprland.desktop.scope",
+        ] {
+            assert_eq!(label(hidden), "other-unit", "{hidden}");
+            assert_eq!(display_label(hidden), "other-unit", "{hidden}");
+        }
     }
 }
