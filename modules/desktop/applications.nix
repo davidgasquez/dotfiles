@@ -421,6 +421,11 @@ in
       "--enable-features=WaylandWindowDecorations,AcceleratedVideoEncoder"
     ];
   };
+  # UWSM also runs XDG autostart. Let NixOS's nm-applet --indicator unit own it.
+  xdg.configFile."autostart/nm-applet.desktop".text = ''
+    [Desktop Entry]
+    Hidden=true
+  '';
   xdg.desktopEntries.grok-bot = {
     name = "Grok Bot";
     exec = "${lib.getExe grokBotLauncher} %U";
