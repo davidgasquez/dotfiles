@@ -10,6 +10,11 @@ let
   agentSkills = pkgs.runCommand "agent-skills" { } ''
     cp -r ${./skills} "$out"
     chmod -R u+w "$out"
+    substituteInPlace "$out/browser/scripts/browser.mjs" \
+      --replace-fail '../../../pi-roam/plugins/browser/driver/browser.mjs' '${./pi-roam/plugins/browser/driver/browser.mjs}' \
+      --replace-fail '/usr/bin/env node' '${lib.getExe pkgs.nodejs_26}' \
+      --replace-fail "'secret-tool'" "'${pkgs.libsecret}/bin/secret-tool'"
+
     for skill in "$out"/*; do
       mkdir -p "$skill/agents"
       printf 'policy:\n  allow_implicit_invocation: false\n' > "$skill/agents/openai.yaml"

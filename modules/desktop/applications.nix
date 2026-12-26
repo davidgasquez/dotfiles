@@ -278,7 +278,6 @@ in
     PROTON_PASS_LINUX_KEYRING = "dbus";
   };
   home.packages = with pkgs; [
-    llmAgents.agent-browser
     chatgpt
     flakePackages.gogcli
     (callPackage "${inputs.nix-openclaw-tools}/nix/pkgs/wacli.nix" { })
