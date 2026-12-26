@@ -20,7 +20,13 @@ let
   # the deployed package's source.
   from = input: packages: lib.genAttrs (map storePath packages) (_: input);
   packageInputs =
-    from "self" ([ os ] ++ optional desktop flakePackages.slacrawl)
+    from "self" (
+      [
+        os
+        flakePackages.pi-roam
+      ]
+      ++ optional desktop flakePackages.slacrawl
+    )
     // from "nixpkgs" (
       [
         services.tailscale.package
@@ -124,7 +130,7 @@ let
         "pipewire-pulse.socket"
       ]
       ++ optional (!desktop && home.services ? t3code) "t3code.service";
-    # T3 Code can be closed independently of the session.
+    # Pi Roam starts on demand and T3 Code can be closed independently of the session.
     graphical = optionals desktop (
       optional services.sunshine.enable "sunshine.service"
       ++ optional (home.services ? ac-power-sync) "ac-power-sync.service"
