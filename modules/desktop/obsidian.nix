@@ -3,6 +3,7 @@
   config,
   inputs,
   lib,
+  palette,
   pkgs,
   ...
 }:
@@ -103,7 +104,12 @@ in
                 def by_id: map({(.id): .}) | add // {};
                 def merge_by_id($key):
                   .[$key] = (($dynamic[$key] // [] | by_id) * ($static[$key] | by_id) | [.[]]);
-                $dynamic * $static | merge_by_id("shell_commands") | merge_by_id("custom_shells")
+                $dynamic * $static
+                | merge_by_id("shell_commands")
+                | merge_by_id("custom_shells")
+                | del(.shell_commands[] | select(
+                    .id == "open-pi-roam-project" and .platform_specific_commands == {default: .id}
+                  ))
               ''
             else
               "$dynamic * $static";
@@ -202,8 +208,8 @@ in
         {
           pkg = extensions.obsidianPlugins.git-file-explorer-colors;
           settings = {
-            modifiedColor = "#e5c890";
-            newColor = "#a6d189";
+            modifiedColor = palette.yellow.hex;
+            newColor = palette.green.hex;
           };
         }
         {

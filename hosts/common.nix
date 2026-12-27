@@ -38,6 +38,11 @@ in
   programs.zsh = {
     enable = true;
     enableGlobalCompInit = false;
+    # Keep the SUSE fallback prompt without loading the theme framework before Starship.
+    promptInit = ''
+      PS1='%n@%m:%~/ > '
+      PS2='> '
+    '';
   };
   users.users.david = {
     isNormalUser = true;

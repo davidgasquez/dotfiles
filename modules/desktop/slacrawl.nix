@@ -23,7 +23,6 @@ buildGoModule (finalAttrs: {
   };
 
   vendorHash = "sha256-9tK/idbeqnWAC45RltFeu6Nh68hlCr9D9S3a5/suWR0=";
-  subPackages = [ "cmd/slacrawl" ];
 
   env = {
     CGO_ENABLED = 0;

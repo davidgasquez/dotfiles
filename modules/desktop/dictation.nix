@@ -10,7 +10,7 @@
 
 let
   hex = lib.getExe config.programs.hex.package;
-  vault = "${config.home.homeDirectory}/projects/personal";
+  vault = "${config.home.homeDirectory}/${config.programs.obsidian.vaults.personal.target}";
   meetings = "${vault}/meetings";
   rawExport = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9][0-9][0-9] *.md";
   fileMeetings = pkgs.writeShellApplication {

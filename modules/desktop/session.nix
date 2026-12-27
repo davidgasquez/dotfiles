@@ -13,7 +13,8 @@ let
   # Fixed commands can enter UWSM's graphical slice without desktop entry lookup.
   appScope = "${pkgs.systemd}/bin/systemd-run --user --scope --slice=app-graphical --quiet --collect --";
   recordingDirectory = "${config.xdg.userDirs.videos}/Recordings";
-  updateRecordingIndicator = "-${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGRTMIN+8 waybar.service";
+  recordingSignal = config.programs.waybar.settings.mainBar."custom/screen-record".signal;
+  updateRecordingIndicator = "-${pkgs.systemd}/bin/systemctl --user kill --kill-whom=main --signal=SIGRTMIN+${toString recordingSignal} waybar.service";
   lock = pkgs.writeShellApplication {
     name = "lock-session";
     runtimeInputs = with pkgs; [

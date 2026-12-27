@@ -35,7 +35,6 @@ let
     chmod -R u+w "$out"
     ${lib.optionalString desktop ''
       cp ${flakePackages.slacrawl.src}/.agents/skills/slacrawl/SKILL.md "$out/slacrawl/guide.md"
-      cp ${flakePackages.wacli}/share/doc/wacli/README.md "$out/wacli/guide.md"
       mkdir -p "$out/browser/node_modules"
       ln -s ${playwrightCore} "$out/browser/node_modules/playwright-core"
       substituteInPlace "$out/browser/scripts/browser.mjs" \
