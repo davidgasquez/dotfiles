@@ -43,7 +43,7 @@ in
       ];
 
       # The CLI and controller must come from the same release.
-      agentVersion = "0.10.2";
+      agentVersion = "0.10.3";
       agentRelease = "https://github.com/BANANASJIM/bitwig-agent/releases/download/v${agentVersion}";
       bitwigAgent = pkgs.python3Packages.buildPythonApplication {
         pname = "bitwig-agent";
@@ -51,7 +51,7 @@ in
         format = "wheel";
         src = pkgs.fetchurl {
           url = "${agentRelease}/bitwig_agent-${agentVersion}-py3-none-any.whl";
-          hash = "sha256-M2D3mXZpR/I4hxtmjbN7FlfhXkyvlVaz6kOhw3kK+rU=";
+          hash = "sha256-/4kSgD9RR0ZQ7MhkW+rw4H3i0LaDOGyI/OqaOJHnF7E=";
         };
 
         dependencies = with pkgs.python3Packages; [
@@ -131,7 +131,7 @@ in
 
       home.file."${extensionsDir}/BitwigAgent.bwextension".source = pkgs.fetchurl {
         url = "${agentRelease}/BitwigAgent.bwextension";
-        hash = "sha256-GXRhIsjkLmfNhoBBhDkBj/rpqkpUr5wMkaPsaJEDCyA=";
+        hash = "sha256-pJ4eCpw9fILE4TImN7pZ/30ujKWCoF6X5ahOsazx4YU=";
       };
     };
 }
