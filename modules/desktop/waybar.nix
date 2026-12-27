@@ -22,8 +22,8 @@ in
       modules-center = [ "mpris" ];
       modules-right = [
         "custom/screen-record"
-        "wireplumber"
         "group/tray-expander"
+        "wireplumber"
         "clock"
       ];
       "hyprland/workspaces" = {
