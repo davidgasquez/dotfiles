@@ -1,12 +1,16 @@
 {
   config,
+  inputs,
   lib,
   llmAgents,
   networkReady,
+  pkgs,
   ...
 }:
 
 {
+  home.packages = [ inputs.pi-roam.packages.${pkgs.stdenv.hostPlatform.system}.pi-roam ];
+
   programs.pi-coding-agent = {
     enable = true;
     package = llmAgents.pi;

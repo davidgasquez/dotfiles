@@ -320,6 +320,26 @@
         "type": "github"
       }
     },
+    "pi-roam": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798254953,
+        "narHash": "sha256-gRbqWPWk0LmD+2KFhRESpvl6gOTWfk55VbmsOPNbxNk=",
+        "owner": "AodhanHayter",
+        "repo": "pi-roam-nix",
+        "rev": "6184357c1070c9ab999a09801e548a4858d645f2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AodhanHayter",
+        "repo": "pi-roam-nix",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "catppuccin": "catppuccin",
@@ -333,7 +353,8 @@
         "nix-t3code": "nix-t3code",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_3",
-        "obsidian-extensions": "obsidian-extensions"
+        "obsidian-extensions": "obsidian-extensions",
+        "pi-roam": "pi-roam"
       }
     },
     "systems": {
