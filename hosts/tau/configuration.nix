@@ -1,11 +1,6 @@
 {
   imports = [ ./hardware.nix ];
 
-  networking.nameservers = [
-    "1.1.1.1"
-    "1.0.0.1"
-  ];
-  networking.resolvconf.extraConfig = "allow_keys=static";
   documentation.enable = false;
   fonts.fontconfig.enable = false;
   system.stateVersion = "26.11";
@@ -36,10 +31,7 @@
   };
   networking.firewall.interfaces.end0.allowedTCPPorts = [ 22 ];
 
-  services.tailscale = {
-    openFirewall = true;
-    extraSetFlags = [ "--accept-dns=false" ];
-  };
+  services.tailscale.openFirewall = true;
 
   nix.settings = {
     http2 = false;

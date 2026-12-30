@@ -64,9 +64,23 @@ in
     }
   ];
 
+  # Let Avahi announce .local and resolved handle lookups alongside MagicDNS.
+  services.resolved = {
+    enable = true;
+    settings.Resolve.MulticastDNS = "resolve";
+  };
+  services.avahi = {
+    enable = true;
+    settings.publish = {
+      disable-publishing = false;
+      publish-addresses = true;
+    };
+  };
+
   services.tailscale = {
     enable = true;
     extraSetFlags = [
+      "--accept-dns"
       "--ssh"
       "--operator=david"
     ];
