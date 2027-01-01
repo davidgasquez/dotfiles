@@ -26,6 +26,7 @@ let
       name = "Grok Bot";
       exec = lib.getExe grokBot;
       needsLibva = true;
+      service.KillMode = "mixed";
     };
     todoist = {
       name = "Todoist";
@@ -134,6 +135,10 @@ in
       keybind = [ "ctrl+enter=unbind" ];
     };
   };
+  xdg.configFile."systemd/user/app-com.mitchellh.ghostty.service.d/session.conf".text = ''
+    [Unit]
+    PartOf=graphical-session.target
+  '';
   xdg.configFile."xfce4/helpers.rc".text = ''
     TerminalEmulator=ghostty
   '';
