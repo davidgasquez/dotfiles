@@ -186,11 +186,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1798744791,
-        "narHash": "sha256-pUZrRu5XXlzrbaMy7pj47J10VEsgbP374POQPfXY8wo=",
+        "lastModified": 1798776771,
+        "narHash": "sha256-e4+iEKRHdc422ZxXpDYOyH3MiCwhgU0jB6FvkTGEX1o=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "5cab84837bbe27d9b88f10c19511ba8479690e66",
+        "rev": "0ba35a7cc90bde0fface5ade51b481387d23dcc6",
         "type": "github"
       },
       "original": {
@@ -202,11 +202,11 @@
     "nix-openclaw-tools": {
       "flake": false,
       "locked": {
-        "lastModified": 1798693032,
-        "narHash": "sha256-FYW7WtaHMWe8FlLCum5I89+MVJM/EvpLUscdLpQDPJ0=",
+        "lastModified": 1798764178,
+        "narHash": "sha256-HpMcpLWS/cZq3I2IEldgD9ockD3p/x+drDl2M14oDGg=",
         "owner": "openclaw",
         "repo": "nix-openclaw-tools",
-        "rev": "d9b222122d09110a7b2147f1fc93950495fee111",
+        "rev": "755180b69cdf724e3de5826fb20853d0d53782e6",
         "type": "github"
       },
       "original": {
@@ -223,11 +223,11 @@
         "utils": "utils"
       },
       "locked": {
-        "lastModified": 1798721915,
-        "narHash": "sha256-dEMmItnh0HMlifFf3Y9smYFN/S4Vh7DHDw+lJfvGeyk=",
+        "lastModified": 1798773485,
+        "narHash": "sha256-X98LGZmqrXHa1TxGDTCnl9lo3p3t5D6O/idTTNm8PE4=",
         "owner": "limwa",
         "repo": "nix-t3code",
-        "rev": "8799f3e34063d67006588774dd9daa561f444842",
+        "rev": "a8a6b4acd7e7a6a238ee06c98a35977880ccf3a8",
         "type": "github"
       },
       "original": {
