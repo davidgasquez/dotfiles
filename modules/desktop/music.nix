@@ -6,7 +6,7 @@ let
     version = "3.2";
 
     src = pkgs.fetchurl {
-      url = "https://www.auburnsounds.com/downloads/Graillon-FREE-${finalAttrs.version}.zip";
+      url = "https://downloads.auburnsounds.com/graillon/Graillon-FREE-${finalAttrs.version}.zip";
       hash = "sha256-2e0lS9asidXF5nA4Pewssaz0OnLGLr8uRAHQOf9r2hg=";
     };
 
